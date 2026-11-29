@@ -1,0 +1,20 @@
+.DS_Store
+__pycache__/
+# Local link to the full-size originals for previewing; not published.
+docs/media
+# The second site is local only.
+docs/h/
+# Build leftovers if a run is interrupted.
+docs/thumbs/*.tmp
+docs/thumbs/*.frame.png
+# Held by tools/upload_originals.py while it runs.
+data/.upload.lock
+# Local graphify knowledge graph.
+graphify-out/
+# Python environment for tools/detect_comics.py (see tools/requirements-comics.txt).
+.venv/
+# Private exports and caches, never published.
+*.csv
+data/private/
+tools/private/
+data/last_sync_h.json

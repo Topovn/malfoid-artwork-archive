@@ -1,0 +1,172 @@
+{
+ "_note": "Works shown only on the Timeline. 'dir' is the folder inside Malfoid/ (default '_Early Arts'). Entries without 'credit' are anonymous: their filename handles are reposters, so no names are published. 'credit' (artist name and link) and 'source' (an https link), 'title' and 'links' (extra https links, each with a label) are published; 'posted' (an ISO time) places a work on its exact day instead of under its year. 'note' is private and never published.",
+ "works": {
+  "Papa_Ph0-2107441303034495447-01.jpg": {
+   "year": 2008,
+   "label": "2008",
+   "note": "2008 art has been recovered"
+  },
+  "Papa_Ph0-2107443691803791815-01.jpg": {
+   "year": 2009,
+   "label": "2009",
+   "note": "And one from 2009!"
+  },
+  "7Cleofas-2121926991385436486-01.jpg": {
+   "year": 2011,
+   "label": "2011",
+   "note": "Reposter said 2011 or 2014; the owner confirmed 2011. 'source' is published at the owner's request.",
+   "source": "https://www.tumblr.com/questionableliterarymerit/72657725340/rule63rules-image-rule-63d-draco-malfoy"
+  },
+  "Papa_Ph0-2107320137246470622-01.jpg": {
+   "year": 2012,
+   "label": "2012",
+   "note": "Update: 2012 Malfoid art"
+  },
+  "Papa_Ph0-2107227302795051224-01.jpg": {
+   "year": 2013,
+   "label": "2013",
+   "note": "traced all the way back in 2013 on Tumblr"
+  },
+  "Papa_Ph0-2107227302795051224-02.jpg": {
+   "year": 2013,
+   "label": "2013",
+   "note": "traced all the way back in 2013 on Tumblr"
+  },
+  "Papa_Ph0-2107227302795051224-03.jpg": {
+   "year": 2013,
+   "label": "2013",
+   "note": "traced all the way back in 2013 on Tumblr"
+  },
+  "[ねむ] - HPログ (86588589) p04.jpg": {
+   "year": 2020,
+   "label": "2020",
+   "dir": "uchikaze",
+   "credit": {
+    "name": "ねむ",
+    "url": "https://www.pixiv.net/en/users/32040671"
+   },
+   "source": "https://www.pixiv.net/en/artworks/86588589"
+  },
+  "[ねむ] - HPログ (86588589) p07.jpg": {
+   "year": 2020,
+   "label": "2020",
+   "dir": "uchikaze",
+   "credit": {
+    "name": "ねむ",
+    "url": "https://www.pixiv.net/en/users/32040671"
+   },
+   "source": "https://www.pixiv.net/en/artworks/86588589"
+  },
+  "[ねむ] - HPログ (86588589) p06.jpg": {
+   "year": 2020,
+   "label": "2020",
+   "dir": "uchikaze",
+   "credit": {
+    "name": "ねむ",
+    "url": "https://www.pixiv.net/en/users/32040671"
+   },
+   "source": "https://www.pixiv.net/en/artworks/86588589"
+  },
+  "[ねむ] - HPログ (86588589) p12.jpg": {
+   "year": 2020,
+   "label": "2020",
+   "dir": "uchikaze",
+   "credit": {
+    "name": "ねむ",
+    "url": "https://www.pixiv.net/en/users/32040671"
+   },
+   "source": "https://www.pixiv.net/en/artworks/86588589"
+  },
+  "[ねむ] - HPログ② (87167988) p06.jpg": {
+   "year": 2020,
+   "label": "2020",
+   "dir": "uchikaze",
+   "credit": {
+    "name": "ねむ",
+    "url": "https://www.pixiv.net/en/users/32040671"
+   },
+   "source": "https://www.pixiv.net/en/artworks/87167988"
+  },
+  "[ねむ] - HPログ② (87167988) p10.jpg": {
+   "year": 2020,
+   "label": "2020",
+   "dir": "uchikaze",
+   "credit": {
+    "name": "ねむ",
+    "url": "https://www.pixiv.net/en/users/32040671"
+   },
+   "source": "https://www.pixiv.net/en/artworks/87167988"
+  },
+  "[ねむ] - HPログ③ (88917990) p04.jpg": {
+   "year": 2020,
+   "label": "2020",
+   "dir": "uchikaze",
+   "credit": {
+    "name": "ねむ",
+    "url": "https://www.pixiv.net/en/users/32040671"
+   },
+   "source": "https://www.pixiv.net/en/artworks/88917990"
+  },
+  "Sstar111112-2104789366220714157-01.jpg": {
+   "year": 2021,
+   "label": "2021",
+   "note": "Moved off the gallery to the Timeline at the owner's request; artist omitted. 'source' is the English Novelpia release, 'links' the Korean original.",
+   "source": "https://global.novelpia.com/novel/6589",
+   "title": "The Villainess Malfoy",
+   "links": [
+    {
+     "label": "Korean original",
+     "url": "https://novelpia.com/novel/3291"
+    }
+   ]
+  },
+  "viria-809912496878157824-01.jpg": {
+   "year": 2026,
+   "label": "2026",
+   "posted": "2026-03-01T19:19:06Z",
+   "note": "Original Tumblr post by the artist, tagged 'my art'.",
+   "credit": {
+    "name": "viria",
+    "url": "https://www.tumblr.com/viria"
+   },
+   "source": "https://www.tumblr.com/viria/809912496878157824/wlw-drarry-because-i-had-an-itch-i-needed"
+  },
+  "medlmn36-2107451785799745798-01.jpg": {
+   "year": 2006,
+   "label": "2006",
+   "note": "Reply to Papa_Ph0 linking naadi's LiveJournal post 'H/D Halloween art', dated October 31 2006: https://naadi.livejournal.com/50648.html"
+  },
+  "[朝] - Draco性転換 (28703773).jpg": {
+   "year": 2012,
+   "label": "2012",
+   "note": "Found on Pixiv; posted 2012-07-17.",
+   "credit": {
+    "name": "朝",
+    "url": "https://www.pixiv.net/en/users/4709014"
+   },
+   "source": "https://www.pixiv.net/en/artworks/28703773"
+  },
+  "[みるく] - にょたドラコ (140555039).jpg": {
+   "year": 2026,
+   "label": "2026",
+   "posted": "2026-01-30T10:34:00Z",
+   "note": "Found on Pixiv.",
+   "credit": {
+    "name": "みるく",
+    "url": "https://www.pixiv.net/en/users/92102414"
+   },
+   "source": "https://www.pixiv.net/en/artworks/140555039"
+  },
+  "[月相水螅] - Hpdm (141005134).jpg": {
+   "year": 2026,
+   "label": "2026",
+   "posted": "2026-02-10T09:48:00Z",
+   "note": "Found on Pixiv.",
+   "credit": {
+    "name": "月相水螅",
+    "url": "https://www.pixiv.net/en/users/2289238"
+   },
+   "source": "https://www.pixiv.net/en/artworks/141005134"
+  }
+ }
+}
