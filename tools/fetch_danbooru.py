@@ -12,8 +12,8 @@ Matching is per file, so every image of a multi-image tweet links to its own pos
    adding older works.
 3. By the owner's list: "Malfoid non-Twitter sources.csv" in the Malfoid folder names posts for tweets that are gone.
 
-Results are cached in data/danbooru.json, keyed by filename. Run tools/build_malfoid_gallery.py (and with
---audience h) afterwards: the build links each work to its post ("b") and gives it the post's rating ("r"),
+Results are cached in data/danbooru.json, keyed by filename. Run tools/build_malfoid_gallery.py
+afterwards: the build links each work to its post ("b") and gives it the post's rating ("r"),
 which the viewer shows and the gallery filters by.
 
 Usage:
@@ -42,7 +42,7 @@ from pathlib import Path
 from PIL import Image, ImageOps
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from site_paths import SECOND_SRC, full_manifests  # noqa: E402
+from site_paths import H_SRC, full_manifest  # noqa: E402
 from caches import read_cache, write_cache  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -110,9 +110,9 @@ def search(tags: str, limit: int) -> list[dict] | None:
     return [p for p in data if not p.get("is_deleted") and not p.get("is_banned") and p.get("rating") in RATINGS]
 
 
-def source_path(it: dict, audience: str) -> Path:
-    if audience == "h":
-        return SECOND_SRC / it["f"]
+def source_path(it: dict) -> Path:
+    if it.get("j"):
+        return H_SRC / it["f"]
     return MAIN_SRC / LOST_DIR / it["f"] if "l" in it else MAIN_SRC / it["f"]
 
 
@@ -193,13 +193,14 @@ def main() -> int:
         write_cache(CACHE, {"files": files, "tweets": tweets}, groups=("files", "tweets"),
                     separators=(",", ":"), sort_keys=True)
 
-    # Every work of both sites, with where its file lives.
+    # Every work, the H folder's included, with where its file lives.
     works: dict[str, tuple[dict, Path]] = {}
-    for audience, manifest in zip(("main", "h"), full_manifests()):
-        if manifest.exists() and (audience == "main" or SECOND_SRC):
-            for it in json.loads(manifest.read_text())["items"]:
-                works[it["f"]] = (it, source_path(it, audience))
-    files = {f: e for f, e in files.items() if f in works}  # works gone from both sites
+    manifest = full_manifest()
+    if manifest.exists():
+        for it in json.loads(manifest.read_text())["items"]:
+            if not it.get("j") or H_SRC:
+                works[it["f"]] = (it, source_path(it))
+    files = {f: e for f, e in files.items() if f in works}  # works gone from the folders
     print(f"{len(works)} works.", flush=True)
 
     # Checksums, recomputed only for files that changed.

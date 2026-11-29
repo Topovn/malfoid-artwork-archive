@@ -26,7 +26,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from site_paths import SECOND_SRC  # noqa: E402
+from site_paths import H_SRC  # noqa: E402
 from caches import read_cache, write_cache  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
@@ -34,7 +34,7 @@ DATA = REPO / "data"
 FEATURES = DATA / "comic_features.json"
 DECISIONS = DATA / "comics.json"
 HARVEST_ROOT = Path.home() / "Downloads/twitter_media_harvest"
-SOURCES = [HARVEST_ROOT / "Malfoid", HARVEST_ROOT / "Malfoid" / "_LostTweets"] + ([SECOND_SRC] if SECOND_SRC else [])
+SOURCES = [HARVEST_ROOT / "Malfoid", HARVEST_ROOT / "Malfoid" / "_LostTweets"] + ([H_SRC] if H_SRC else [])
 STILL_EXTS = {"jpg", "jpeg", "png", "webp"}
 # Bump a version when its measurements change, so every work is measured again; the other set is kept.
 PANEL_VERSION = 3

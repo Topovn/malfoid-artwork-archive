@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Hide works whose image forbids using or reposting it (a commission watermark, say) from visitors.
 
-Every work of both sites (Malfoid, its _LostTweets, and the second site's folder) and every work waiting in the Workspace sorting
+Every work (Malfoid, its _LostTweets, and the private H folder) and every work waiting in the Workspace sorting
 folders (General, Suggestive, Questionable, ElysiaLover and any
-listed in data/private/second_site.json) is read with Apple's Vision text recognition,
+listed in data/private/settings.json) is read with Apple's Vision text recognition,
 twice: as English, and with the script detected per line, which reads Japanese, Chinese and Korean (and can misread
 stylised English, so both readings count). Videos are checked on a few frames.
 
@@ -40,13 +40,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_malfoid_gallery import HARVEST_ROOT, IMAGE_EXTS, LOST_DIR, MAIN_SRC, VIDEO_EXTS  # noqa: E402
 from detect_blocked import read_text, video_frames  # noqa: E402
 from site_paths import (  # noqa: E402
-    HIDDEN_WORKS, PRIVATE, SECOND_SRC, read_hidden_works, second_site, write_hidden_works,
+    H_SRC, HIDDEN_WORKS, PRIVATE, read_hidden_works, settings, write_hidden_works,
 )  # noqa: E402
 
 SCAN = PRIVATE / "image_notices_scan.json"
 SORTING = HARVEST_ROOT / "Workspace"
-SOURCES = [MAIN_SRC, MAIN_SRC / LOST_DIR] + ([SECOND_SRC] if SECOND_SRC else []) + [
-    SORTING / f for f in ("General", "Suggestive", "Questionable", "ElysiaLover", *second_site().get("sorting", []))]
+SOURCES = [MAIN_SRC, MAIN_SRC / LOST_DIR] + ([H_SRC] if H_SRC else []) + [
+    SORTING / f for f in ("General", "Suggestive", "Questionable", "ElysiaLover", *settings().get("sorting", []))]
 VERSION = 2  # bump when the reading changes, so every work is read again
 READINGS = (False, True)  # read_text's detect_language: as English, then with the script detected
 

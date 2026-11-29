@@ -28,13 +28,13 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from site_paths import full_manifests  # noqa: E402
+from site_paths import full_manifest  # noqa: E402
 from caches import read_cache, write_cache  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 # Both sites share the cache.
 # The full manifests, so hidden artists (see tools/site_paths.py) stay current in the owner's view too.
-MANIFESTS = full_manifests()
+MANIFESTS = (full_manifest(),)
 HANDLES = ROOT / "data" / "handles.json"
 ENDPOINT = "https://cdn.syndication.twimg.com/tweet-result?id={id}&lang=en&token=0"
 WORKERS = 4

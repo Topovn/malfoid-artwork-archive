@@ -165,8 +165,7 @@ button, input, select { font: inherit; color: inherit; }
   height: 14px;
 }
 .brand-icon:hover .brand-tip,
-.brand-icon:has(:focus-visible) .brand-tip,
-.brand-tip.is-greeting {
+.brand-icon:has(:focus-visible) .brand-tip {
   opacity: 1;
   pointer-events: auto;
   transform: none;
@@ -175,26 +174,9 @@ button, input, select { font: inherit; color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   .brand-tip { transform: none; }
 }
-.brand-more {
-  display: block;
-  margin-top: 8px;
-  color: var(--accent);
-  font-weight: 600;
-  text-decoration: none;
-}
-.brand-more:hover { text-decoration: underline; text-underline-offset: 3px; }
-.brand-out {
-  display: none;
-  padding: 6px 12px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  color: var(--muted);
-  font-size: 14px;
-  font-weight: 500;
-  text-decoration: none;
-  white-space: nowrap;
-}
-.brand-out:hover { border-color: var(--accent); color: var(--accent); }
+/* The folder tools/serve.py points at holds __H.txt. */
+.brand-tip.is-h,
+.brand-tip.is-h::before { border-color: var(--tl-red); }
 /* The owner's switch between the admin view and the visitor view; only tools/serve.py shows it. */
 .admin-toggle {
   display: grid;
@@ -215,14 +197,31 @@ button, input, select { font: inherit; color: inherit; }
 .admin-toggle svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .admin-toggle[aria-pressed="true"] .eye-off,
 .admin-toggle[aria-pressed="false"] .eye { display: none; }
+/* The images folder tools/serve.py serves full-size files from; only that server shows it. */
+.folder-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  max-width: 180px;
+  height: 28px;
+  padding: 0 10px 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.folder-chip[hidden] { display: none; }
+.folder-chip:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.folder-chip:disabled { cursor: default; }
+.folder-chip[aria-busy="true"] { opacity: 0.6; cursor: progress; }
+.folder-chip svg { flex: none; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+.folder-chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* The second site: a way back out, none of the parts marked data-main-only, and its own data-h-only parts. */
-:root[data-site="h"] .brand-out { display: inline-flex; }
-:root[data-site="h"] .brand-tip,
-:root[data-site="h"] .brand-tip::before { border-color: var(--tl-red); }
-:root[data-site="h"] [data-main-only] { display: none !important; }
-:root:not([data-site="h"]) [data-h-only] { display: none !important; }
-:root[data-site="h"] .hero { padding-bottom: 8px; }
 .nav {
   display: flex;
   gap: 4px;
@@ -451,10 +450,10 @@ main { max-width: 1600px; margin: 0 auto; padding: 0 var(--gutter); }
   padding: 16px 0;
 }
 /* With no stats line or note above them, the main site's Gallery and Artists searches and Random's line start where Home's line does. */
-:root:not([data-site="h"]) .hero:has(~ #view-gallery:not([hidden])),
-:root:not([data-site="h"]) .hero:has(~ #view-artists:not([hidden])),
-:root:not([data-site="h"]) .hero:has(~ #view-random:not([hidden])) { padding-bottom: 0; }
-:root:not([data-site="h"]) :is(#toolbar, #view-artists .toolbar) { padding-top: 11px; }
+.hero:has(~ #view-gallery:not([hidden])),
+.hero:has(~ #view-artists:not([hidden])),
+.hero:has(~ #view-random:not([hidden])) { padding-bottom: 0; }
+:is(#toolbar, #view-artists .toolbar) { padding-top: 11px; }
 .field { display: flex; flex-direction: column; gap: 6px; }
 .field-inline { flex-direction: row; align-items: center; gap: 12px; }
 .field-label { color: var(--muted); font-size: 15px; white-space: nowrap; }
@@ -1131,7 +1130,7 @@ main { max-width: 1600px; margin: 0 auto; padding: 0 var(--gutter); }
   .hero-meta { font-size: 14px; margin-top: 6px; }
   .toolbar { gap: 10px; padding: 12px 0; }
   .field-label { font-size: 13px; }
-  :root:not([data-site="h"]) :is(#toolbar, #view-artists .toolbar) { padding-top: 8px; }
+  :is(#toolbar, #view-artists .toolbar) { padding-top: 8px; }
   .field-search, #toolbar .field-search { flex: 1 1 100%; max-width: none; }
   .field-search .field-label { display: none; }
   .field-search input, .select select { height: 42px; }
@@ -1171,6 +1170,7 @@ main { max-width: 1600px; margin: 0 auto; padding: 0 var(--gutter); }
 /* The four tabs share the bar with the icon, the theme button and, for the owner, the admin toggle. */
 @media (max-width: 440px) {
   .brand-text { display: none; }
+  .folder-chip { display: none; } /* no room beside the tabs; the folder is changed on the computer anyway */
   .topbar-inner { gap: 8px; }
   .brand-group { gap: 8px; }
   .nav { gap: 0; }

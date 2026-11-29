@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fetch approximate follower counts for every artist in the gallery, on both sites.
+"""Fetch approximate follower counts for every artist in the gallery, the H folder's included.
 
 X's own no-login endpoints no longer expose follower counts, so this uses the public FxTwitter API
 (https://github.com/FxEmbed/FxEmbed), which needs no login.
@@ -11,7 +11,7 @@ When an artist's profile can't be fetched, the account may have been renamed: it
 the artist's newest tweets (as tools/trace_handles.py does) and recorded in data/handles.json, and the count is
 fetched under the new handle. The site then shows the new handle; files keep the name they were saved under.
 A rename can't be found once all of an artist's tweets are deleted; data/aliases.json takes those by hand.
-Run tools/build_malfoid_gallery.py (and with --audience h) afterwards to put the counts and handles into the manifests.
+Run tools/build_malfoid_gallery.py afterwards to put the counts and handles into the manifests.
 
 Usage:
     python3 tools/fetch_followers.py                   # fetch artists never fetched or older than 30 days
@@ -35,13 +35,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from trace_handles import HANDLES, TWEETS_PER_HANDLE, trace  # noqa: E402
-from site_paths import full_manifests  # noqa: E402
+from site_paths import full_manifest  # noqa: E402
 from caches import read_cache, write_cache  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 # Both sites share the caches.
 # The full manifests, so hidden artists (see tools/site_paths.py) stay current in the owner's view too.
-MANIFESTS = full_manifests()
+MANIFESTS = (full_manifest(),)
 FOLLOWERS = ROOT / "data" / "followers.json"
 ENDPOINT = "https://api.fxtwitter.com/2/profile/{handle}"
 WORKERS = 2

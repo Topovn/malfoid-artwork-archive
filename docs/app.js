@@ -105,12 +105,8 @@
     next: $("#next"),
   };
 
-  // The second site has only the Gallery and Artists tabs, opens on the Gallery,
-  // and has no My Personal Favorite or Lost tweets filter.
-  const SECOND_SITE = document.documentElement.dataset.site === "h";
-  const VIEWS = SECOND_SITE ? ["gallery", "artists"] : ["home", "random", "gallery", "timeline", "artists", "emotes"];
-  const DEFAULT_VIEW = VIEWS[0]; // shown at the bare address; the second site then moves it to #gallery
-  const MAIN_ONLY_KINDS = new Set(["pick"]);
+  const VIEWS = ["home", "random", "gallery", "timeline", "artists", "emotes"];
+  const DEFAULT_VIEW = VIEWS[0]; // shown at the bare address
   const state = { q: "", artist: "", likes: "", date: "", followers: "", rating: "", kind: "", sort: "shuffle", seed: 0, week: "", page: 1, emotePage: 1, view: DEFAULT_VIEW };
   const PER_PAGE_OPTIONS = [50, 100, 150, 200, 250, 300];
   const DEFAULT_PER_PAGE = 100;
@@ -157,7 +153,13 @@
 
   function setupAdminToggle(res) {
     const btn = document.getElementById("admin-toggle");
-    if (!btn || res.headers.get("X-Malfoid-Admin") !== "1") return;
+    if (!btn || res.headers.get("X-Malfoid-Admin") !== "1") {
+      if (noteChoice === null && homeNoteClosed) {
+        homeNoteClosed = false; // a plain local server, not the admin view: the note starts open after all
+        showView();
+      }
+      return;
+    }
     btn.setAttribute("aria-pressed", String(!visitorView));
     btn.setAttribute("aria-label", "Admin view");
     btn.title = visitorView ? "Visitor view" : "Admin view";
@@ -227,12 +229,15 @@
   const onLocalhost = /^(localhost|127\.0\.0\.1|\[::1\]|[^.]+|.+\.ts\.net|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d+\.\d+)$/
     .test(location.hostname);
   let releaseBase = "";
+  // Set by loadLocalMedia: the server has a folder of full-size files on this machine, and the names of the files in it.
+  let localMedia = false;
+  let localFiles = null;
   const mediaUrl = (it) => {
-    const local = CONFIG.preferLocalMedia && onLocalhost;
+    const local = CONFIG.preferLocalMedia && localMedia;
     if (CONFIG.useReleases && releaseBase && it.u && !local) {
       return releaseBase + it.u.split("/").map(encodeURIComponent).join("/");
     }
-    return CONFIG.mediaBase + (it.l && !SECOND_SITE ? CONFIG.lostFolder : "") + encodeURIComponent(it.f); // the second site's lost tweets stay at the top level
+    return CONFIG.mediaBase + (it.l ? CONFIG.lostFolder : "") + encodeURIComponent(it.f);
   };
   const tweetUrl = (it) => (it.t ? `https://x.com/${encodeURIComponent(it.a)}/status/${it.t}` : "");
   const profileUrl = (it) => `https://x.com/${encodeURIComponent(it.a)}`;
@@ -293,8 +298,7 @@
     state.followers = p.get("followers") || "";
     state.rating = p.get("rating") || "";
     state.kind = p.get("type") || "";
-    if (SECOND_SITE && MAIN_ONLY_KINDS.has(state.kind)) state.kind = "";
-    const legacyRandom = !SECOND_SITE && p.get("sort") === "random";
+    const legacyRandom = p.get("sort") === "random";
     state.sort = p.get("sort") || "shuffle";
     comicArtistBefore = p.has("sort") ? null : false; // a link that names its order keeps it
     sortBeforeComicArtist = null;
@@ -723,41 +727,83 @@
       });
   }
 
-  // ---------- Second site (local only) ----------
-  // The owner's server names the link to it and any extra rating names. GitHub Pages is never asked.
-  async function loadSecondSite() {
+  // ---------- Local full-size files ----------
+  // tools/serve.py says whether it serves full-size files from a folder on this machine, and if so which files are in
+  // it: the gallery then shows only those works. Without a folder, every work but the private H folder's shows, and
+  // full-size files come from the online copy. A folder holding __H.txt changes the speech bubble's line.
+  const H_QUOTE = "Caught you gooning, Potter";
+  async function loadLocalMedia() {
+    if (!onLocalhost) return;
+    try {
+      const res = await fetch("api/media", { cache: "no-store" });
+      const body = res.ok ? await res.json() : {};
+      localMedia = body.local === true;
+      if (localMedia && Array.isArray(body.files)) localFiles = new Set(body.files);
+      if (localMedia && body.h === true) {
+        $("#brand-quote").textContent = H_QUOTE;
+        $(".brand-tip").classList.add("is-h");
+      }
+      if (res.ok) setupFolderChip(body);
+    } catch {
+      localMedia = false;
+    }
+  }
+
+  // The chip beside the admin toggle names the folder; clicking it opens the computer's own folder window.
+  function setupFolderChip(body) {
+    const btn = document.getElementById("folder-chip");
+    if (!btn || visitorView) return;
+    const name = body.local && body.name ? body.name : "Choose folder";
+    btn.querySelector(".folder-chip-name").textContent = name;
+    btn.setAttribute("aria-label", body.local ? `Images folder: ${name}` : name);
+    btn.title = body.pick ? "Change images folder" : "Change the folder on the computer running the server";
+    btn.disabled = !body.pick;
+    btn.hidden = false;
+    btn.addEventListener("click", async () => {
+      btn.setAttribute("aria-busy", "true");
+      try {
+        const res = await fetch("api/media/choose", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+        const out = await res.json().catch(() => ({}));
+        if (res.ok && out.name) {
+          location.reload();
+          return;
+        }
+        if (out.error) btn.title = out.error;
+      } catch {
+        // The server stopped: leave the chip as it was.
+      }
+      btn.removeAttribute("aria-busy");
+    });
+  }
+
+  // ---------- Owner's settings (local only) ----------
+  // The owner's server names any extra ratings. GitHub Pages is never asked.
+  async function loadSettings() {
     if (visitorView || !onLocalhost) return;
     try {
-      const res = await fetch(SECOND_SITE ? "../api/second" : "api/second", { cache: "no-store" });
+      const res = await fetch("api/settings", { cache: "no-store" });
       if (!res.ok) return;
-      const { link, ratings } = await res.json();
+      const { ratings } = await res.json();
       for (const [key, name] of Object.entries(ratings || {})) {
         RATING_NAMES[key] = name;
         el.rating.add(new Option(name, key), el.rating.querySelector('option[value="none"]'));
       }
-      if (link && !SECOND_SITE) {
-        const a = document.createElement("a");
-        a.className = "brand-more";
-        a.href = "h/";
-        a.textContent = link;
-        $(".brand-tip").append(a);
-      }
     } catch {
-      // A plain static server: no second site to offer.
+      // A plain static server: no extra ratings.
     }
   }
 
   // ---------- H marks ----------
-  // On the owner's local server (tools/serve.py), an H button under each heart marks main-site works that belong
-  // on the second site. Marks go to data/private/h_marks.json through PUT /api/hmarks; tools/private/move_h_marked.py then
-  // moves the marked files and rebuilds both sites. Visitors and the visitor view never see it.
+  // On the owner's local server (tools/serve.py), an H button under each heart marks main-folder works that belong
+  // in the private H folder. Marks go to data/private/h_marks.json through PUT /api/hmarks; tools/private/move_h_marked.py
+  // then moves the marked files and rebuilds. Visitors and the visitor view never see it.
 
   let hmarkSet = new Set();
   let hmarksEditable = false;
   let hmarkSave = Promise.resolve();
 
   async function loadHMarks() {
-    if (SECOND_SITE || visitorView || !onLocalhost) return;
+    if (visitorView || !onLocalhost) return;
     try {
       const res = await fetch("api/hmarks", { cache: "no-store" });
       if (!res.ok || res.headers.get("X-Malfoid-Edit") !== "1") return;
@@ -788,7 +834,7 @@
   function setHMark(b, it) {
     if (!b) return;
     b._item = it;
-    b.hidden = !hmarksEditable;
+    b.hidden = !hmarksEditable || it.j === 1; // the H folder's works are there already
     const on = hmarkSet.has(it.f);
     b.setAttribute("aria-pressed", String(on));
     b.setAttribute("aria-label", on ? "Unmark H" : "Mark H");
@@ -828,7 +874,7 @@
   // the viewer's Comic tag is a toggle; corrections go to data/comics.json through PUT /api/comics and
   // reach the published manifests at the next build. Everywhere else the tag is read-only.
 
-  const COMICS_API = SECOND_SITE ? "../api/comics" : "api/comics"; // the server's root, also from the second site's subfolder
+  const COMICS_API = "api/comics";
   const comicFix = { comic: new Set(), art: new Set() };
   let comicsEditable = false;
   let comicSave = Promise.resolve();
@@ -1366,7 +1412,9 @@
     el.viewerNote.hidden = true;
     const current = () => viewerList[viewerIndex] === it;
     const showMissing = () => {
-      el.viewerNote.textContent = "The full-size file isn't uploaded yet, so this is a preview.";
+      el.viewerNote.textContent = CONFIG.preferLocalMedia && localMedia
+        ? "The full-size file isn't in your images folder, so this is a preview."
+        : "The full-size file isn't uploaded yet, so this is a preview.";
       el.viewerNote.hidden = false;
     };
 
@@ -2148,8 +2196,10 @@
       });
 
     // Headline numbers, by date posted.
-    const lastPosted = [...timeline.daily].reverse().find((d) => d.posted > 0) || timeline.daily[timeline.daily.length - 1];
-    const bestWeek = Math.max(...timeline.daily.map((d) => d.posted_avg7));
+    // A folder with none of the archive's works has no days at all.
+    const lastPosted = [...timeline.daily].reverse().find((d) => d.posted > 0) || timeline.daily[timeline.daily.length - 1]
+      || { date: keyIso(Date.now()), posted_avg7: 0 };
+    const bestWeek = Math.max(0, ...timeline.daily.map((d) => d.posted_avg7));
     const before = works.filter((work) => work.posted < TIMELINE_START).length;
     const weekFrom = keyIso(keyMs(lastPosted.date) - 6 * DAY);
     const newLast7 = timeline.daily.filter((d) => d.date >= weekFrom && d.date <= lastPosted.date).reduce((n, d) => n + d.new_artists, 0);
@@ -2659,7 +2709,7 @@
   const emoteThumb = (it) => `emotes/${emoteWebp(it)}`;
   const emotePreview = (it) => `emotes/anim/${emoteWebp(it)}`; // what plays; the GIF is the download
   function emoteUrl(it) {
-    const local = CONFIG.preferLocalMedia && onLocalhost;
+    const local = CONFIG.preferLocalMedia && localMedia;
     if (CONFIG.useReleases && emoteReleaseBase && it.u && !local) {
       return emoteReleaseBase + it.u.split("/").map(encodeURIComponent).join("/");
     }
@@ -2753,14 +2803,17 @@
 
   // Home carries the stats line, whose "i" opens and closes its coverage note; the choice lasts for the browser tab's visit.
   // Every other page drops the line and shows its note outright. The main site's Gallery, Artists and Random have none.
-  const hasNote = (view) => SECOND_SITE || !["gallery", "artists", "random"].includes(view);
+  // The note starts open, except in the admin view (tools/serve.py with the eye on), which starts with it closed.
+  const hasNote = (view) => !["gallery", "artists", "random"].includes(view);
   const NOTE_CLOSED_KEY = "malfoid-note-closed-home";
-  let homeNoteClosed = false;
+  let noteChoice = null; // "1" closed, "0" opened during this visit
   try {
-    homeNoteClosed = sessionStorage.getItem(NOTE_CLOSED_KEY) === "1";
+    noteChoice = sessionStorage.getItem(NOTE_CLOSED_KEY);
   } catch {
     // Storage blocked: the choice lasts until the page is left.
   }
+  // Decided before the manifest says whether this is the admin view, so the note doesn't flash; corrected after.
+  let homeNoteClosed = noteChoice === null ? onLocalhost && !visitorView : noteChoice === "1";
 
   function setNotes(open) {
     $("#info-toggle").setAttribute("aria-expanded", String(open));
@@ -2857,30 +2910,9 @@
   window.addEventListener("popstate", restoreFromUrl);
   window.addEventListener("hashchange", restoreFromUrl);
 
-  // The second site greets each arrival with its speech bubble, as if the icon were hovered:
-  // it grows out, holds, then lingers and fades on the bubble's own transition.
-  if (SECOND_SITE) {
-    const tip = $(".brand-tip");
-    let greetTimer = 0;
-    const greet = () => {
-      clearTimeout(greetTimer);
-      tip.classList.remove("is-greeting");
-      // Two frames, so the hidden state is painted first and the bubble animates in.
-      requestAnimationFrame(() => requestAnimationFrame(() => {
-        tip.classList.add("is-greeting");
-        greetTimer = setTimeout(() => tip.classList.remove("is-greeting"), 1500);
-      }));
-    };
-    greet();
-    // Coming back with the Back button restores the page from cache without rerunning this script.
-    window.addEventListener("pageshow", (e) => e.persisted && greet());
-  }
-
   for (const a of document.querySelectorAll(".nav a[data-view], .brand")) {
     a.addEventListener("click", (e) => {
       e.preventDefault();
-      // On the second site the icon leads nowhere new (its home is the gallery), so it keeps the gallery as it is.
-      if (SECOND_SITE && a.classList.contains("brand")) return;
       enterView(a.dataset.view || DEFAULT_VIEW);
       writeUrl(undefined, true);
       window.scrollTo({ top: 0 });
@@ -3095,7 +3127,7 @@
 
     let data;
     try {
-      const [res] = await Promise.all([fetch(dataUrl("data/manifest.json")), loadPicks(), loadEarly(), loadComicFixes(), loadHMarks(), loadSecondSite()]);
+      const [res] = await Promise.all([fetch(dataUrl("data/manifest.json")), loadPicks(), loadEarly(), loadComicFixes(), loadHMarks(), loadSettings(), loadLocalMedia()]);
       setupAdminToggle(res);
       if (!res.ok) throw new Error(res.status + " " + res.statusText);
       data = await res.json();
@@ -3106,9 +3138,14 @@
       return;
     }
 
-    items = data.items;
+    // With a folder, the works found in it show, the private H folder's ("j") included; without one, all but those.
+    items = data.items.filter((it) => (localFiles ? localFiles.has(it.f) : !it.j));
     const t = data.totals;
-    if (t && Number.isInteger(t.works) && Number.isInteger(t.artists)) manifestTotals = t;
+    // The site's numbers count the main folder's works only: when all of them are shown, the manifest's totals stand
+    // (an H folder work that is also in the main folder doesn't change them); otherwise count the works shown.
+    const mainCount = data.items.reduce((n, it) => n + (it.j ? 0 : 1), 0);
+    const allHere = items.reduce((n, it) => n + (it.j ? 0 : 1), 0) === mainCount;
+    if (allHere && t && Number.isInteger(t.works) && Number.isInteger(t.artists)) manifestTotals = t;
     for (const it of items) itemByFile.set(it.f, it);
     applyComicFixes();
     if (data.releaseBase && isSafeUrl(data.releaseBase)) releaseBase = data.releaseBase;

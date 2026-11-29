@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
 """Build a Malfoid Artwork Archive site and thumbnails.
 
-The main build scans the top level of the Malfoid folder plus its _LostTweets subfolder. It writes the site in docs/.
-The second build (--audience h) is local only and never published. It scans only the top level of its own source folder; its subfolders are ignored.
-A work there counts as a lost tweet when the lost-tweet log (_LostTweets.csv) lists it.
-That site shares the main site's code, styles and icons and adds only its own data and thumbnails.
-Malfoid AI/ is never scanned by either build.
+The build scans the top level of the Malfoid folder plus its _LostTweets subfolder, and writes the site in docs/.
+It also scans the top level of the private H folder named in data/private/settings.json (its subfolders are ignored).
+The H folder's works go only into the full copy below, never into docs/, and never count in the site's numbers;
+tools/serve.py shows them when the folder it serves full-size files from holds them. A work there counts as a lost
+tweet when a lost-tweet log (_LostTweets.csv) lists it. Malfoid AI/ is never scanned.
 
-In both builds, a tweet with half or more of its still images tagged as comics has the rest tagged too.
+A tweet with half or more of its still images tagged as comics has the rest tagged too.
 
 Writes data/manifest.json and one WebP thumbnail per work into the chosen site folder.
-Works by blocked artists are skipped as if they weren't in the folder, and the main build also skips any work
-that is in the second site's folder.
+Works by blocked artists are skipped as if they weren't in the folder, and a work in both folders counts as the
+H folder's.
 Works by hidden artists, and single hidden works (see tools/site_paths.py), stay out of it: the build also writes a full copy of the site's
 manifest, post texts and the hidden works' thumbnails to data/private/site/, which only the owner's
 local server shows. A work in the hidden works file's "kept" list stays public even when its artist is hidden.
@@ -19,7 +19,6 @@ Thumbnails are only regenerated when the source file is newer, so reruns are che
 
 Usage:
     python3 tools/build_malfoid_gallery.py
-    python3 tools/build_malfoid_gallery.py --audience h
 """
 
 from __future__ import annotations
@@ -34,7 +33,6 @@ import subprocess
 import sys
 from collections import Counter
 from functools import cache
-from html import escape
 from concurrent.futures import ProcessPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -47,21 +45,14 @@ import detect_comics  # noqa: E402
 from caches import read_cache  # noqa: E402
 from fetch_likes import SETTLE_DAYS  # noqa: E402
 from site_paths import (  # noqa: E402
-    FULL_SITES, HARVEST_ROOT, SECOND_SRC, audience_arg, blocked_handles, hidden_handles, read_hidden_works, second_site,
+    FULL_SITE, H_SRC, HARVEST_ROOT, blocked_handles, hidden_handles, read_hidden_works,
 )
 
 REPO = Path(__file__).resolve().parent.parent
 DEFAULT_SITE = REPO / "docs"  # the main site; GitHub Pages publishes this folder
-SECOND_SITE = DEFAULT_SITE / "h"  # the second site, local only
 DATA = REPO / "data"  # working caches (likes, followers, handles, releases); never published
 MAIN_SRC = HARVEST_ROOT / "Malfoid"
 AI_SRC = HARVEST_ROOT / "Malfoid AI"
-# Relative links in the main index.html that the second site keeps pointing at its own folder.
-OWN_PATH_PREFIXES = ("data/", "thumbs/", "media/")
-MAIN_TITLE = "The Malfoid Artwork Archive"
-MAIN_QUOTE = "Since when have you been collecting my artwork, Potter?"
-NOTE_SLOT = 'id="h-coverage" data-h-only><span></span>'
-ASSET_REF_RE = re.compile(r'\b(href|src)="([^"#?:]+)(\?[^"]*)?"')
 
 # Archive Activity counts days in this time zone from this date on, as docs/app.js does.
 ACTIVITY_TZ = ZoneInfo("Australia/Sydney")
@@ -221,66 +212,32 @@ def make_thumb(job: tuple[str, str, str]) -> tuple[str, int, int, float | None, 
         return dst_p.name, 0, 0, seconds, str(exc)[:200]
 
 
-def source_files(src: Path, audience: str = "main") -> list[tuple[Path, bool]]:
-    """Every work the chosen site should show, as (path, is lost tweet), in a stable order.
+def h_source_for(src: Path) -> Path | None:
+    """The H folder to build along with src: whenever src is the main folder (tools/upload_originals.py names it
+    with --src too), and never for a test build of another folder."""
+    return H_SRC if src.resolve() == MAIN_SRC.resolve() else None
 
-    The main site reads the top level and _LostTweets; the second site reads only the top level of its folder.
-    Works by blocked artists are left out. The source files always stay where the owner put them.
+
+def source_files(src: Path, h_src: Path | None) -> list[tuple[Path, bool, bool]]:
+    """Every work the build reads, as (path, is lost tweet, from the H folder), in a stable order.
+
+    The main folder is read at its top level and _LostTweets; the H folder only at its top level.
+    A file in both counts as the H folder's. Works by blocked artists are left out.
+    The source files always stay where the owner put them.
     """
     blocked = blocked_handles()
-    second = set()
-    if audience == "main" and SECOND_SRC and SECOND_SRC.is_dir():
-        second = {p.name for p in SECOND_SRC.iterdir() if p.is_file()}
-    folders = [(src, False)] if audience == "h" else [(src, False), (src / LOST_DIR, True)]
-    files: list[tuple[Path, bool]] = []
-    for folder, lost in folders:
+    h_names = {p.name for p in h_src.iterdir() if p.is_file()} if h_src and h_src.is_dir() else set()
+    folders = [(src, False, False), (src / LOST_DIR, True, False)] + ([(h_src, False, True)] if h_names else [])
+    files: list[tuple[Path, bool, bool]] = []
+    for folder, lost, from_h in folders:
         if not folder.is_dir():
             continue
         for p in sorted(folder.iterdir()):
             ext = p.suffix.lower().lstrip(".")
-            if p.is_file() and not p.name.startswith(".") and ext in IMAGE_EXTS | VIDEO_EXTS and p.name not in second and not is_blocked(p.name, blocked):
-                files.append((p, lost))
+            if (p.is_file() and not p.name.startswith(".") and ext in IMAGE_EXTS | VIDEO_EXTS
+                    and (from_h or p.name not in h_names) and not is_blocked(p.name, blocked)):
+                files.append((p, lost, from_h))
     return files
-
-
-def write_second_page() -> None:
-    """Write the second site's index.html from the main one, so both pages always share one layout.
-
-    It is the main page marked with data-site="h", with the shared code, styles and icons
-    loaded from the main site one folder up. Its data, thumbnails and media stay in its own folder.
-    """
-    html = (DEFAULT_SITE / "index.html").read_text(encoding="utf-8")
-    cfg = second_site()
-
-    def shared(m: re.Match) -> str:
-        attr, path, query = m.group(1), m.group(2), m.group(3) or ""
-        if path.startswith(OWN_PATH_PREFIXES) or not (DEFAULT_SITE / path).is_file():
-            return m.group(0)
-        return f'{attr}="../{path}{query}"'
-
-    html, marked = re.subn(r"<html\b", '<html data-site="h"', html, count=1)
-    if not marked:
-        sys.exit("docs/index.html has no <html> tag.")
-    html = ASSET_REF_RE.sub(shared, html)
-    html = html.replace(MAIN_TITLE, cfg.get("title", MAIN_TITLE))  # the tab title, the heading and the home link's label
-    if MAIN_QUOTE not in html:
-        sys.exit("docs/index.html no longer has the speech bubble quote; update MAIN_QUOTE.")
-    html = html.replace(MAIN_QUOTE, cfg.get("quote", MAIN_QUOTE))  # the speech bubble under the icon
-    if NOTE_SLOT not in html:
-        sys.exit("docs/index.html no longer has the second site's note slot; update NOTE_SLOT.")
-    html = html.replace(NOTE_SLOT, NOTE_SLOT.replace("<span></span>", f"<span>{escape(cfg.get('note', ''))}</span>"))
-    SECOND_SITE.mkdir(parents=True, exist_ok=True)
-    (SECOND_SITE / "index.html").write_text(html, encoding="utf-8")
-    # The page also asks for My Pick and the Timeline's early works; neither exists there.
-    for name, empty in (("picks.json", {"picks": []}), ("early.json", {"early": []})):
-        path = SECOND_SITE / "data" / name
-        if not path.exists():
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(json.dumps(empty) + "\n", encoding="utf-8")
-    # A local link to the originals for previewing full-size files, like docs/media; never published.
-    media = SECOND_SITE / "media"
-    if not media.exists() and not media.is_symlink():
-        media.symlink_to(SECOND_SRC, target_is_directory=True)
 
 
 def activity_totals(items: list[dict]) -> dict:
@@ -353,41 +310,35 @@ def tag_tweet_comics(items: list[dict], decisions: dict) -> None:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--src", help="main-build source folder (default Malfoid/)")
-    ap.add_argument("--audience", type=audience_arg, choices=("main", "h"), default="main")
-    ap.add_argument("--site", help="main-build output folder (default docs/)")
+    ap.add_argument("--src", help="source folder for a test build (default Malfoid/, with the H folder)")
+    ap.add_argument("--site", help="output folder (default docs/)")
     args = ap.parse_args()
 
-    if args.audience == "h":
-        if args.src or args.site:
-            sys.exit("--src and --site are only for the main build.")
-        if not SECOND_SRC:
-            sys.exit("data/private/second_site.json is missing, so there is no second site here.")
-        src = SECOND_SRC
-    else:
-        src = Path(args.src).expanduser() if args.src else MAIN_SRC
+    src = Path(args.src).expanduser() if args.src else MAIN_SRC
     if src.resolve() == AI_SRC.resolve():
         sys.exit("Malfoid AI/ is never built.")
-    if args.audience == "main" and SECOND_SRC and src.resolve() == SECOND_SRC.resolve():
-        sys.exit("That folder is for the second site; use --audience h.")
+    if H_SRC and src.resolve() == H_SRC.resolve():
+        sys.exit("That's the private H folder; the default build already includes it.")
+    h_src = h_source_for(src)
 
-    site = SECOND_SITE if args.audience == "h" else Path(args.site).expanduser() if args.site else DEFAULT_SITE
+    site = Path(args.site).expanduser() if args.site else DEFAULT_SITE
     if not site.is_absolute():
         site = REPO / site
     thumbs = site / "thumbs"
     site_data = site / "data"
-    # The full copy, with the hidden artists' works; a test build to another folder keeps its own next to it.
-    full_site = FULL_SITES[args.audience] if site in (DEFAULT_SITE, SECOND_SITE) else site.with_name(site.name + "-full")
+    # The full copy, with the hidden artists' and the H folder's works; a test build to another folder keeps its own next to it.
+    full_site = FULL_SITE if site == DEFAULT_SITE else site.with_name(site.name + "-full")
     full_thumbs = full_site / "thumbs"
     hidden = hidden_handles()
     if not src.is_dir():
         sys.exit(f"Source folder not found: {src}")
 
-    # Lost tweets moved to the second site's folder keep their row in the main folder's log.
-    lost_logs = [MAIN_SRC, src] if args.audience == "h" else [src]
+    # Lost tweets moved to the H folder keep their row in the main folder's log.
+    lost_logs = [src] + ([h_src] if h_src else [])
     lost_meta = {row["file"]: row for folder in lost_logs for row in read_csv(folder / LOST_DIR / f"{LOST_DIR}.csv")}
 
-    files = source_files(src, args.audience)
+    files = source_files(src, h_src)
+    h_files = {p.name for p, _, from_h in files if from_h}
 
     def artist(p: Path) -> tuple[str, str | None]:
         """(saved handle, current handle if the account was renamed) of one work."""
@@ -396,7 +347,7 @@ def main() -> int:
     # Hidden from visitors: works by hidden artists, and single works the owner keeps off (data/private/hidden_works.json).
     # A work in that file's "kept" list is shown anyway, even when its artist is hidden.
     record = read_hidden_works()
-    hidden_files = {p.name for p, _ in files
+    hidden_files = {p.name for p, _, _ in files
                     if p.name not in record["kept"]
                     and (any(h and h.lower() in hidden for h in artist(p)) or p.name in record["files"])}
 
@@ -405,10 +356,11 @@ def main() -> int:
     DATA.mkdir(parents=True, exist_ok=True)
 
     jobs = []
-    for p, _ in files:
+    for p, _, _ in files:
         kind = "video" if p.suffix.lower().lstrip(".") in VIDEO_EXTS else "image"
         name = f"{p.name}.webp"
-        dst, other = (full_thumbs, thumbs) if p.name in hidden_files else (thumbs, full_thumbs)
+        private = p.name in hidden_files or p.name in h_files
+        dst, other = (full_thumbs, thumbs) if private else (thumbs, full_thumbs)
         if (other / name).exists() and not (dst / name).exists():
             os.replace(other / name, dst / name)  # an artist was hidden or unhidden: move the thumbnail over
         jobs.append((str(p), str(dst / name), kind))
@@ -434,7 +386,7 @@ def main() -> int:
     # Full-size originals uploaded by tools/upload_originals.py, as "tag/asset name".
     rel_path = DATA / "releases.json"
     rel = json.loads(rel_path.read_text()) if rel_path.exists() else {}
-    released = {} if args.audience == "h" else rel.get("assets", {})  # the second site's originals stay local
+    released = rel.get("assets", {})
     # Each file's Danbooru post and rating from tools/fetch_danbooru.py.
     danbooru_path = DATA / "danbooru.json"
     danbooru = read_cache(danbooru_path, groups=("files", "tweets")).get("files", {})
@@ -453,9 +405,9 @@ def main() -> int:
 
     items = []
     young_tweets: set[str] = set()  # like count taken during the tweet's first week
-    for p, lost in files:
-        if args.audience == "h":
-            lost = p.name in lost_meta  # the second site has no _LostTweets folder
+    for p, lost, from_h in files:
+        if from_h:
+            lost = p.name in lost_meta  # the H folder has no _LostTweets folder
         ext = p.suffix.lower().lstrip(".")
         w, h, seconds = results.get(f"{p.name}.webp", (0, 0, None))
         if not w:
@@ -504,10 +456,12 @@ def main() -> int:
             fetched = likes[tweet].get("at")
             if fetched and fetched * 1000 - posted_ms(tweet) < SETTLE_DAYS * 86400 * 1000:
                 young_tweets.add(tweet)
-        if p.name in released:
+        if p.name in released and not from_h:  # the H folder's originals stay local
             item["u"] = f"{released[p.name]['tag']}/{released[p.name]['name']}"
         if p.name in hidden_files:
             item["z"] = 1  # by a hidden artist, or a hidden work: in the full copy only
+        if from_h:
+            item["j"] = 1  # from the private H folder: in the full copy only, and never counted
         items.append(item)
 
     tag_tweet_comics(items, comic_fixes)
@@ -533,21 +487,20 @@ def main() -> int:
 
     texts_path = DATA / "texts.json"
     text_cache = read_cache(texts_path)
-    public = [it for it in items if "z" not in it]
+    public = [it for it in items if "z" not in it and "j" not in it]
 
     def copy_totals(works: list[dict]) -> dict:
         return {"works": len(works), "posts": len({it["t"] or it["f"] for it in works}),
                 "artists": len({it["a"].lower() for it in works}), **activity_totals(works)}
 
-    # Each copy counts only its own works: visitors' numbers leave out hidden artists, the owner's full copy has all.
+    # Each copy counts only its own works: visitors' numbers leave out hidden artists, the owner's full copy has them.
+    # Neither counts the H folder's works.
     write_site_data(site_data, public, followers, rel, text_cache, copy_totals(public))
-    write_site_data(full_site / "data", items, followers, rel, text_cache, copy_totals(items))
-    # The second site copies the main index.html, so either build refreshes it once it exists.
-    if args.audience == "h" or SECOND_SITE.is_dir():
-        write_second_page()
+    write_site_data(full_site / "data", items, followers, rel, text_cache, copy_totals([it for it in items if "j" not in it]))
 
-    print(f"Wrote {len(public)} {args.audience} works ({sum(1 for i in public if 'l' in i)} lost tweets) to {site}, "
-          f"and {len(items) - len(public)} more by hidden artists to {full_site}.")
+    n_h = sum(1 for it in items if "j" in it)
+    print(f"Wrote {len(public)} works ({sum(1 for i in public if 'l' in i)} lost tweets) to {site}, "
+          f"and {len(items) - len(public) - n_h} more by hidden artists plus {n_h} from the H folder to {full_site}.")
     if errors:
         print(f"{len(errors)} files failed:")
         for name, err in errors:

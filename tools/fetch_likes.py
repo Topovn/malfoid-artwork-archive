@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fetch approximate like counts for every tweet in the gallery, on both sites.
+"""Fetch approximate like counts for every tweet in the gallery, the H folder's included.
 
 Uses X's public embed endpoint (the one that powers embedded tweets), which needs no login.
 That endpoint hides sensitive (age-restricted) tweets behind an empty tombstone, so those are
@@ -8,7 +8,7 @@ Both are undocumented, so requests are paced gently and retried on rate limits.
 Results are cached in data/likes.json, and tweets fetched recently are skipped, so reruns are cheap.
 A count taken during a tweet's first week is still climbing, so those tweets are fetched again on every run
 until a count is taken after their first week.
-Run tools/build_malfoid_gallery.py (and with --audience h) afterwards to put the counts into the manifests.
+Run tools/build_malfoid_gallery.py afterwards to put the counts into the manifests.
 
 Usage:
     python3 tools/fetch_likes.py                  # fetch tweets never fetched, fetched young, or older than 7 days
@@ -29,13 +29,13 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from site_paths import full_manifests  # noqa: E402
+from site_paths import full_manifest  # noqa: E402
 from caches import read_cache, write_cache  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 # Both sites share the caches.
 # The full manifests, so hidden artists (see tools/site_paths.py) stay current in the owner's view too.
-MANIFESTS = full_manifests()
+MANIFESTS = (full_manifest(),)
 LIKES = ROOT / "data" / "likes.json"
 ENDPOINT = "https://cdn.syndication.twimg.com/tweet-result?id={id}&lang=en&token=0"
 FALLBACK = "https://api.fxtwitter.com/status/{id}"

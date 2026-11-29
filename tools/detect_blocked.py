@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Find works that may belong on the block list, for the owner to review.
 
-Every work of both sites (Malfoid, its _LostTweets, and the second site's folder) is scanned for two signs:
+Every work (Malfoid, its _LostTweets, and the private H folder) is scanned for two signs:
   - a trans pride flag (light blue, pink, white, pink, light blue stripes, as on a pin or badge), found by
     walking each pixel column and row of the image for that stripe sequence;
   - a blocked word ("Galfoy") anywhere in the art, read with Apple's Vision text recognition.
@@ -38,12 +38,12 @@ from PIL import Image, ImageOps
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_malfoid_gallery import IMAGE_EXTS, LOST_DIR, MAIN_SRC, VIDEO_EXTS, work_handles  # noqa: E402
-from site_paths import BLOCKLIST, PRIVATE, SECOND_SRC, blocked_handles, read_blocklist, write_blocklist  # noqa: E402
+from site_paths import BLOCKLIST, H_SRC, PRIVATE, blocked_handles, read_blocklist, write_blocklist  # noqa: E402
 
 SCAN = PRIVATE / "blocklist_scan.json"
 REVIEW = PRIVATE / "blocklist_review.html"
 FRAMES = PRIVATE / "blocklist_frames"  # stills of flagged videos, for the review page
-SOURCES = [MAIN_SRC, MAIN_SRC / LOST_DIR] + ([SECOND_SRC] if SECOND_SRC else [])
+SOURCES = [MAIN_SRC, MAIN_SRC / LOST_DIR] + ([H_SRC] if H_SRC else [])
 VERSION = 1  # bump when the detection changes, so every work is scanned again
 
 # Blocked words, with the letters text recognition commonly confuses (G/C/6, L/I/1, O/0). Kept that strict,

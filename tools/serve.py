@@ -10,14 +10,25 @@ data/picks.json. This server serves the gallery folder like `python3 -m http.ser
     PUT /api/comics  replace them (stored in data/comics.json, applied to the manifests by the next build)
     GET /api/hmarks  main-site works the owner marked H, {"marks": [...]}
     PUT /api/hmarks  replace them (stored in data/private/h_marks.json; tools/private/move_h_marked.py moves them)
-    GET /api/second  the local-only second site's link label and extra rating names
+    GET /api/settings  the extra rating names from the owner's private settings, {"ratings": {...}}
+    GET /api/media   {"local": true, "files": [...], "name": "<folder>", "h": <holds __H.txt>} when full-size files
+                     come from a folder on this machine, else {"local": false}; "pick" says whether this browser may
+                     change the folder
+    POST /api/media/choose  open this computer's folder window and switch to the folder picked, {"name": ...} or
+                     {"cancelled": true}; only from this machine, since the window opens on its screen
+
+Full-size files (media/...) come from a folder of images on this machine, in any layout: each is found by its file
+name (see tools/media_folder.py). The folder is --media, else the one this port saved last time (also saved by the
+folder button), else the docs/media link, else the server asks for it when it starts. The gallery then shows only the works found in it. Without one, the page
+shows every work and loads full-size files from the online copy.
 
 Responses for data/picks.json and /api/comics carry an X-Malfoid-Edit header, which tells the page
 to show the heart buttons and the Comic tag toggle.
 
-It also shows the full copy of each site (see tools/site_paths.py): the manifest and post texts come from
+It also shows the full copy of the site (see tools/site_paths.py): the manifest and post texts come from
 data/private/site/, and thumbnails missing from docs/ are looked up there, so the hidden artists' works appear
-here, marked Hidden, while the published site never has them. Those responses carry an X-Malfoid-Admin header,
+here, marked Hidden, and so do the private H folder's works when the chosen folder holds them, while the published
+site never has either. Those responses carry an X-Malfoid-Admin header,
 which shows the page's admin toggle; with ?view=visitor they come from docs/ instead, so the owner can see the
 site exactly as visitors do.
 It listens on 127.0.0.1, refuses requests addressed to any other host name (DNS rebinding),
@@ -32,7 +43,7 @@ second listener on this machine's Tailscale address that answers only the listed
 "names" are the extra host names the page may be opened under, besides the "listen" address itself.
 
 Usage:
-    python3 tools/serve.py [--port 8770]
+    python3 tools/serve.py [--port 8770] [--media <folder with your images>]
     then open http://127.0.0.1:8770/ (or http://<machine>:8770/ from a listed device) and tap the heart on any work.
 
 Publishing: commit and push data/picks.json; rebuild for Comic corrections. On the live site both are read-only.
@@ -54,22 +65,26 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from site_paths import FULL_SITES, second_site  # noqa: E402
+from site_paths import FULL_SITE, settings  # noqa: E402
 from caches import folder_keys, read_cache, write_cache  # noqa: E402
+from media_folder import MediaIndex, can_ask, choose_folder, pick_folder, save_folder  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "docs"  # serve only the published site, never tools/ or the working caches
-FULL = FULL_SITES["main"]  # the full copy, laid out like docs/ (the second site in its own subfolder)
-FULL_FILES = {"/data/manifest.json", "/data/texts.json", "/h/data/manifest.json", "/h/data/texts.json"}
-FULL_FALLBACK = ("/thumbs/", "/h/thumbs/")
+FULL = FULL_SITE  # the full copy, laid out like docs/
+FULL_FILES = {"/data/manifest.json", "/data/texts.json"}
+FULL_FALLBACK = ("/thumbs/",)
 PICKS = SITE / "data" / "picks.json"
 COMICS = ROOT / "data" / "comics.json"  # the owner's Comic corrections; private, applied by the next build
-HMARKS = ROOT / "data" / "private" / "h_marks.json"  # works marked for the second site; never published
+HMARKS = ROOT / "data" / "private" / "h_marks.json"  # works marked to move into the H folder; never published
 MAX_PICKS = 20000
 MAX_BODY = 4 * 1024 * 1024
 EDIT_PATHS = {"/data/picks.json", "/api/picks", "/api/comics", "/api/hmarks"}
 API_PATHS = ("/api/picks", "/api/comics", "/api/hmarks")
 ALLOW = ROOT / "data" / "private" / "serve_allow.json"  # the owner's Tailscale devices; never published
+MEDIA_CHOICE = ROOT / "data" / "private" / "serve_media.json"  # the images folder chosen last time; never published
+MEDIA_PREFIX = "/media/"
+H_MARKER = "__H.txt"  # a folder holding this file gets the H speech bubble line
 LOOPBACK = "127.0.0.1"
 
 
@@ -173,6 +188,9 @@ class Handler(SimpleHTTPRequestHandler):
     _range: tuple[int, int] | None = None  # (start, length) of the part being sent
     _ranges_ok = False  # the response is a plain file, so Accept-Ranges is advertised
     names: set[str] = set()  # host names the page may be opened under, besides 127.0.0.1 and localhost
+    media: MediaIndex | None = None  # the folder full-size files come from, or None for the online copy
+    picker = staticmethod(pick_folder)  # opens the folder window; tests swap it
+    pick_lock = threading.Lock()  # one folder window at a time
 
     def _path(self) -> str:
         return self.path.split("?", 1)[0].split("#", 1)[0]
@@ -182,6 +200,10 @@ class Handler(SimpleHTTPRequestHandler):
         local = super().translate_path(path)
         rel = urllib.parse.unquote(path.split("?", 1)[0].split("#", 1)[0])
         query = urllib.parse.parse_qs(urllib.parse.urlsplit(path).query)
+        if rel.startswith(MEDIA_PREFIX):
+            found = self.media.find(rel[len(MEDIA_PREFIX):]) if self.media else None
+            # A path that can't exist, so a work missing from the folder is a plain 404.
+            return str(found) if found else str(Path(self.directory) / ".missing")
         if rel in FULL_FILES and query.get("view") == ["visitor"]:
             return local  # the admin toggle is off: the published copy
         if rel in FULL_FILES or (rel.startswith(FULL_FALLBACK) and not os.path.exists(local)):
@@ -307,22 +329,62 @@ class Handler(SimpleHTTPRequestHandler):
             self._json(HTTPStatus.OK, read_comics())
         elif self._path() == "/api/hmarks":
             self._json(HTTPStatus.OK, {"marks": read_hmarks()})
-        elif self._path() == "/api/second":
-            cfg = second_site()
-            self._json(HTTPStatus.OK, {"link": cfg.get("link", ""), "ratings": cfg.get("ratings", {})})
+        elif self._path() == "/api/media":
+            m = self.media
+            body = {"local": True, "files": m.names(), "name": m.root.name or str(m.root),
+                    "h": (m.root / H_MARKER).is_file()} if m else {"local": False}
+            self._json(HTTPStatus.OK, {**body, "pick": self._from_this_machine()})
+        elif self._path() == "/api/settings":
+            self._json(HTTPStatus.OK, {"ratings": settings().get("ratings", {})})
         else:
             super().do_GET()
+
+    def _same_site(self) -> bool:
+        """Refuse writes started by other websites open in the same browser."""
+        origin = self.headers.get("Origin")
+        if origin and origin not in {f"http://{h}" for h in self._allowed_hosts()}:
+            self.send_error(HTTPStatus.FORBIDDEN, "cross-site request")
+            return False
+        return True
+
+    def _from_this_machine(self) -> bool:
+        return self.client_address[0] == LOOPBACK
+
+    def do_POST(self) -> None:
+        if self._path() != "/api/media/choose":
+            self.send_error(HTTPStatus.NOT_FOUND)
+            return
+        if not (self._host_ok() and self._same_site()):
+            return
+        if not self._from_this_machine():
+            self.send_error(HTTPStatus.FORBIDDEN, "the folder window opens on the computer running the server")
+            return
+        self.rfile.read(min(int(self.headers.get("Content-Length") or 0), MAX_BODY))
+        if not Handler.pick_lock.acquire(blocking=False):
+            self._json(HTTPStatus.CONFLICT, {"error": "a folder window is already open"})
+            return
+        try:
+            start = self.media.root if self.media else Path.home()
+            folder = type(self).picker(start)
+        except RuntimeError as err:
+            self._json(HTTPStatus.NOT_IMPLEMENTED, {"error": str(err)})
+            return
+        finally:
+            Handler.pick_lock.release()
+        if folder is None or not folder.is_dir():
+            self._json(HTTPStatus.OK, {"cancelled": True})
+            return
+        Handler.media = MediaIndex(folder)
+        save_folder(MEDIA_CHOICE, self.server.server_address[1], Handler.media.root)
+        m = Handler.media
+        print(f"Full-size files from {m.root} ({m.files} files, {m.duplicates} duplicate names)", flush=True)
+        self._json(HTTPStatus.OK, {"name": m.root.name or str(m.root)})
 
     def do_PUT(self) -> None:
         if self._path() not in API_PATHS:
             self.send_error(HTTPStatus.NOT_FOUND)
             return
-        if not self._host_ok():
-            return
-        # Refuse writes started by other websites open in the same browser.
-        origin = self.headers.get("Origin")
-        if origin and origin not in {f"http://{h}" for h in self._allowed_hosts()}:
-            self.send_error(HTTPStatus.FORBIDDEN, "cross-site request")
+        if not (self._host_ok() and self._same_site()):
             return
         if not (self.headers.get("Content-Type") or "").startswith("application/json"):
             self.send_error(HTTPStatus.UNSUPPORTED_MEDIA_TYPE)
@@ -371,7 +433,20 @@ class TailnetServer(ThreadingHTTPServer):
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--port", type=int, default=8770)
+    ap.add_argument("--media", metavar="FOLDER", help="folder with your full-size images; remembered for next time")
     args = ap.parse_args()
+    try:
+        ask = input if can_ask(sys.stdin) else None
+        folder = choose_folder(args.media, SITE / "media", MEDIA_CHOICE, ask, print, port=args.port)
+    except KeyboardInterrupt:
+        print()
+        return
+    Handler.media = MediaIndex(folder) if folder else None
+    if Handler.media:
+        m = Handler.media
+        print(f"Full-size files from {m.root} ({m.files} files, {m.duplicates} duplicate names)", flush=True)
+    else:
+        print("Full-size files from the online copy", flush=True)
     listen, names, clients = read_allow()
     Handler.names = names
     servers = [ThreadingHTTPServer((LOOPBACK, args.port), partial(Handler, directory=str(SITE)))]

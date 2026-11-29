@@ -1,8 +1,12 @@
-"""Where each site's files live, shared by the build and the tools around it.
+"""Where the site's files live, shared by the build and the tools around it.
 
-Each site has two copies:
-- the public copy in docs/ (the second site in a subfolder), which GitHub Pages publishes, and
+The site has two copies:
+- the public copy in docs/, which GitHub Pages publishes, and
 - the full copy in data/private/site/, laid out the same, which is gitignored and served only by tools/serve.py.
+
+The full copy also holds the works of the private H folder, named in data/private/settings.json ("h_src"). They never
+reach the public copy and never count in the site's numbers; tools/serve.py shows them when the folder it serves
+full-size files from holds them, like any other folder.
 
 The full copy holds everything the public one does plus the works of hidden artists: artists whose X bio forbids
 reposting or using their art (see tools/fetch_bios.py). Their works are marked "z" in the full manifest, and their
@@ -29,48 +33,43 @@ BIO_FLAGS = PRIVATE / "bio_flags.json"
 BLOCKLIST = PRIVATE / "blocklist.json"
 HIDDEN_WORKS = PRIVATE / "hidden_works.json"
 
-PUBLIC_SITES = {"main": ROOT / "docs", "h": ROOT / "docs" / "h"}  # docs/h/ is local only (gitignored)
-FULL_SITES = {"main": PRIVATE / "site", "h": PRIVATE / "site" / "h"}
+PUBLIC_SITE = ROOT / "docs"
+FULL_SITE = PRIVATE / "site"
 HARVEST_ROOT = Path.home() / "Downloads/twitter_media_harvest"
-# The local-only second site's settings: its source folder under HARVEST_ROOT ("src"), page "title", speech bubble
-# "quote", hero "note", the "link" to it from the main page, extra rating names and extra sorting folders.
-SECOND_CONFIG = PRIVATE / "second_site.json"
+# The owner's private settings: the H folder under HARVEST_ROOT ("h_src"), extra rating names the local server adds
+# ("ratings") and extra Danbooru sorting folders ("sorting").
+SETTINGS = PRIVATE / "settings.json"
 
 
-def second_site() -> dict:
-    """The second site's settings, or {} on a machine without them."""
-    return json.loads(SECOND_CONFIG.read_text(encoding="utf-8")) if SECOND_CONFIG.exists() else {}
+def settings() -> dict:
+    """The private settings, or {} on a machine without them."""
+    return json.loads(SETTINGS.read_text(encoding="utf-8")) if SETTINGS.exists() else {}
 
 
-def audience_arg(value: str) -> str:
-    """An --audience value, where the private config's "alias" also names the second site."""
-    return "h" if value == second_site().get("alias") else value
+def h_source() -> Path | None:
+    """The private H folder, or None on a machine without one."""
+    name = settings().get("h_src")
+    return HARVEST_ROOT / name if name else None
 
 
-SECOND_SRC = HARVEST_ROOT / second_site()["src"] if second_site().get("src") else None
+H_SRC = h_source()
 
 
-def manifest_path(audience: str, full: bool = False) -> Path:
-    return (FULL_SITES if full else PUBLIC_SITES)[audience] / "data" / "manifest.json"
+def manifest_path(full: bool = False) -> Path:
+    return (FULL_SITE if full else PUBLIC_SITE) / "data" / "manifest.json"
 
 
-def full_manifests() -> tuple[Path, ...]:
-    """Each site's full manifest, or its public one before the first build that wrote a full copy."""
-    return tuple(
-        manifest_path(a, full=True) if manifest_path(a, full=True).exists() else manifest_path(a)
-        for a in PUBLIC_SITES
-    )
+def full_manifest() -> Path:
+    """The full manifest, or the public one before the first build that wrote a full copy."""
+    return manifest_path(full=True) if manifest_path(full=True).exists() else manifest_path()
 
 
 def hidden_files() -> set[str]:
-    """Filenames of the works by hidden artists, as marked in the full manifests."""
-    return {
-        it["f"]
-        for audience in FULL_SITES
-        if (path := manifest_path(audience, full=True)).exists()
-        for it in json.loads(path.read_text())["items"]
-        if it.get("z")
-    }
+    """Filenames of the works by hidden artists, as marked in the full manifest."""
+    path = manifest_path(full=True)
+    if not path.exists():
+        return set()
+    return {it["f"] for it in json.loads(path.read_text())["items"] if it.get("z") and not it.get("j")}
 
 
 def hidden_handles() -> set[str]:

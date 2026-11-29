@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fetch the post text of every live tweet in the gallery, on both sites.
+"""Fetch the post text of every live tweet in the gallery, the H folder's included.
 
 Uses the public FxTwitter API, which needs no login, sees sensitive (age-restricted) tweets,
 and returns clean text: entities decoded, t.co links expanded, media links dropped and long posts in full.
@@ -7,7 +7,7 @@ When FxTwitter fails on a tweet, X's public embed endpoint fills in, except for 
 Lost tweets are skipped, since the site never shows their text.
 A tweet's text barely changes after posting, so each tweet is fetched once and cached in data/texts.json;
 only tweets never fetched or whose last fetch failed are fetched again.
-Run tools/build_malfoid_gallery.py (and with --audience h) afterwards to publish the texts.
+Run tools/build_malfoid_gallery.py afterwards to publish the texts.
 
 Usage:
     python3 tools/fetch_texts.py            # fetch tweets never fetched or that failed last time

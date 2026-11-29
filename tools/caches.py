@@ -1,6 +1,6 @@
 """Working caches in data/, split so the public repo holds only what the main site uses.
 
-An entry (keyed by filename, tweet ID or lowercased handle) that only the local-only second site uses is saved
+An entry (keyed by filename, tweet ID or lowercased handle) that only the private H folder's works use is saved
 under data/private/second/ instead. Reading merges the two, so the tools see one cache.
 """
 
@@ -13,7 +13,7 @@ from functools import cache
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from site_paths import HARVEST_ROOT, PRIVATE, SECOND_SRC  # noqa: E402
+from site_paths import H_SRC, HARVEST_ROOT, PRIVATE  # noqa: E402
 
 PRIVATE_CACHES = PRIVATE / "second"
 MAIN_FOLDERS = (HARVEST_ROOT / "Malfoid", HARVEST_ROOT / "Malfoid" / "_LostTweets")
@@ -21,8 +21,8 @@ MAIN_FOLDERS = (HARVEST_ROOT / "Malfoid", HARVEST_ROOT / "Malfoid" / "_LostTweet
 
 @cache
 def folder_keys() -> tuple[set[str], set[str]]:
-    """(keys of the second site's files, keys of the main site's files)."""
-    if not SECOND_SRC or not SECOND_SRC.is_dir():
+    """(keys of the H folder's files, keys of the main site's files)."""
+    if not H_SRC or not H_SRC.is_dir():
         return set(), set()
     from build_malfoid_gallery import parse_name  # imported here: the build itself imports this module
 
@@ -44,7 +44,7 @@ def folder_keys() -> tuple[set[str], set[str]]:
         return out
 
     main = (p for folder in MAIN_FOLDERS if folder.is_dir() for p in folder.iterdir())
-    return keys(SECOND_SRC.rglob("*")), keys(main)
+    return keys(H_SRC.rglob("*")), keys(main)
 
 
 def _load(path: Path, default):
@@ -76,7 +76,7 @@ def read_cache(path: Path, default=None, groups: tuple[str, ...] = ()):
 
 
 def write_cache(path: Path, data: dict, groups: tuple[str, ...] = (), **dump) -> None:
-    """Save the cache, moving the second site's entries to data/private/. "dump" is passed to json.dumps."""
+    """Save the cache, moving the H folder's entries to data/private/. "dump" is passed to json.dumps."""
     second, main = folder_keys()
     # What was private stays private, even once its file is gone, until the main site has it too.
     old = _load(PRIVATE_CACHES / path.name, {})

@@ -15,7 +15,7 @@ Usage:
     python3 tools/upload_originals.py --audience emotes # the Emotes page's GIFs (run tools/build_emotes.py first)
 
 Run tools/build_malfoid_gallery.py (for the main site) first so the manifest lists the current works.
-The local-only second site is never uploaded.
+The private H folder's works are never uploaded.
 The manifest is rebuilt at the end so the site points at the uploaded files.
 """
 
