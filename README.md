@@ -12,4 +12,4 @@ Whip up a gallery view website because viewing thousands of images on Google Dri
 
 ## Run it locally
 
-Browse your own saved images full-size, offline: see [docs/run-locally.md](docs/run-locally.md).
+Browse your own saved Malfoid images offline: see [docs/run-locally.md](docs/run-locally.md).
