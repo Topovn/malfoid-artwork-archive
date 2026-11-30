@@ -1463,6 +1463,12 @@
   "id": "1637257169585475584",
   "status": "ok"
  },
+ "artcelesh": {
+  "at": 1796051398,
+  "current": "ArtCelesh",
+  "id": "1898876022419816448",
+  "status": "ok"
+ },
  "artelphe": {
   "at": 1795170617,
   "current": "ArtElphe",
@@ -2243,6 +2249,12 @@
   "id": "3247770080",
   "status": "ok"
  },
+ "cakehashbrown": {
+  "at": 1796041645,
+  "current": "caKehAshbrOwn",
+  "id": "2017526850537590786",
+  "status": "ok"
+ },
  "cakenyamnyamz": {
   "at": 1795170638,
   "current": "cakenyamnyamz",
@@ -2337,6 +2349,12 @@
   "at": 1795170641,
   "current": "cat_war_alex",
   "id": "1267393860",
+  "status": "ok"
+ },
+ "catholic_comedy": {
+  "at": 1796041645,
+  "current": "catholic_comedy",
+  "id": "1392155728375259143",
   "status": "ok"
  },
  "catholicxenu": {
@@ -2929,6 +2947,12 @@
   "at": 1795170656,
   "current": "dairen_bo",
   "id": "1872144785219497984",
+  "status": "ok"
+ },
+ "daisybelle_y": {
+  "at": 1796051398,
+  "current": "daisybelle_y",
+  "id": "1655136467587588097",
   "status": "ok"
  },
  "dakini_tencho": {
@@ -3921,6 +3945,10 @@
   "id": "1699753455727132672",
   "status": "ok"
  },
+ "fabryto_shiro": {
+  "at": 1796042244,
+  "status": "gone"
+ },
  "faded_brush": {
   "at": 1795170684,
   "current": "Faded_Brush",
@@ -4033,6 +4061,12 @@
   "at": 1795170687,
   "current": "Ferraz_verso",
   "id": "1743050356316090368",
+  "status": "ok"
+ },
+ "fff_0711": {
+  "at": 1796041646,
+  "current": "fff_0711",
+  "id": "1860288419458404352",
   "status": "ok"
  },
  "fiction8619": {
@@ -4381,6 +4415,12 @@
   "id": "2053013316990369792",
   "status": "ok"
  },
+ "gemini_sigil": {
+  "at": 1796051398,
+  "current": "Gemini_sigil",
+  "id": "1322422407970267136",
+  "status": "ok"
+ },
  "genfleur0108": {
   "at": 1795170698,
   "current": "genfleur0108",
@@ -4590,7 +4630,7 @@
   "status": "ok"
  },
  "gremlinfoid": {
-  "at": 1796019016,
+  "at": 1796051400,
   "status": "gone"
  },
  "grimoire_eis": {
@@ -5412,7 +5452,7 @@
   "status": "ok"
  },
  "iam2bshusband": {
-  "at": 1796019015,
+  "at": 1796051399,
   "status": "gone"
  },
  "iamosix2": {
@@ -5833,6 +5873,12 @@
   "at": 1795170739,
   "current": "Izeartwo",
   "id": "2088533794186002432",
+  "status": "ok"
+ },
+ "izouumisfw": {
+  "at": 1796041647,
+  "current": "IzouumiSFW",
+  "id": "2081523842858520576",
   "status": "ok"
  },
  "izumiaug": {
@@ -6497,6 +6543,12 @@
   "at": 1795170757,
   "current": "kampfwagen_I",
   "id": "1252442394986819590",
+  "status": "ok"
+ },
+ "kamuo98": {
+  "at": 1796051400,
+  "current": "Kamuo98",
+  "id": "879181860231839750",
   "status": "ok"
  },
  "kan_cce": {
@@ -7886,7 +7938,7 @@
   "status": "gone"
  },
  "littleevillily": {
-  "at": 1796019017,
+  "at": 1796051400,
   "status": "gone"
  },
  "lizhiyan360": {
@@ -8223,6 +8275,12 @@
   "at": 1795170805,
   "current": "M0R1T4_0994",
   "id": "1972584441722834945",
+  "status": "ok"
+ },
+ "m0shy_h4t3": {
+  "at": 1796041649,
+  "current": "M0shY_h4t3",
+  "id": "1680283870619467777",
   "status": "ok"
  },
  "m1o_0112": {
@@ -8688,7 +8746,7 @@
   "status": "ok"
  },
  "megaowch": {
-  "at": 1796019018,
+  "at": 1796051401,
   "status": "gone"
  },
  "megaseafood087": {
@@ -9045,6 +9103,12 @@
   "at": 1795170826,
   "current": "mirxclesss",
   "id": "761914086",
+  "status": "ok"
+ },
+ "mister_blueee": {
+  "at": 1796041649,
+  "current": "Mister_Blueee",
+  "id": "1238133830755762177",
   "status": "ok"
  },
  "misterryo12": {
@@ -9564,7 +9628,7 @@
   "status": "ok"
  },
  "mura2v": {
-  "at": 1796019018,
+  "at": 1796051402,
   "status": "gone"
  },
  "murasakiuczq": {
@@ -11125,6 +11189,12 @@
   "id": "1132469210158731264",
   "status": "ok"
  },
+ "pictomante": {
+  "at": 1796041651,
+  "current": "pictomante",
+  "id": "1530209693678829569",
+  "status": "ok"
+ },
  "pietheunusual": {
   "at": 1795170884,
   "current": "PietheUnusual",
@@ -11495,6 +11565,12 @@
   "id": "1993444350517559301",
   "status": "ok"
  },
+ "pyrusmole": {
+  "at": 1796041651,
+  "current": "Pyrusmole",
+  "id": "242918894",
+  "status": "ok"
+ },
  "pyy_tato": {
   "at": 1795170895,
   "current": "Pyy_Tato",
@@ -11690,8 +11766,14 @@
   "status": "ok"
  },
  "rakerra22": {
-  "at": 1796019018,
+  "at": 1796051402,
   "status": "gone"
+ },
+ "rakkarts": {
+  "at": 1796041652,
+  "current": "Rakkarts",
+  "id": "1625382374115782656",
+  "status": "ok"
  },
  "raku29_shi": {
   "at": 1795170900,
@@ -12594,7 +12676,7 @@
   "status": "ok"
  },
  "sanyazhao3n": {
-  "at": 1796019019,
+  "at": 1796051402,
   "status": "gone"
  },
  "sarikarip": {
@@ -13708,7 +13790,7 @@
   "status": "ok"
  },
  "sydusartslinks": {
-  "at": 1796019019,
+  "at": 1796051403,
   "status": "gone"
  },
  "syhan__": {
@@ -13794,7 +13876,7 @@
   "status": "ok"
  },
  "tabedayotabe": {
-  "at": 1796019020,
+  "at": 1796051403,
   "status": "gone"
  },
  "tagtefy": {
@@ -14651,6 +14733,12 @@
   "at": 1795170981,
   "current": "uni_lattes2",
   "id": "1786720410106761216",
+  "status": "ok"
+ },
+ "unidondoon": {
+  "at": 1796042249,
+  "current": "UniDonDoon",
+  "id": "1735846150903853056",
   "status": "ok"
  },
  "unikotoast": {
@@ -15965,6 +16053,12 @@
   "at": 1795171017,
   "current": "zluchka_kruchka",
   "id": "2035465650316234752",
+  "status": "ok"
+ },
+ "zokete91860": {
+  "at": 1796051403,
+  "current": "zokete91860",
+  "id": "1772301017746419712",
   "status": "ok"
  },
  "zollll_a": {
