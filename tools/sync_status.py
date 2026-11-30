@@ -85,7 +85,7 @@ def scan(src: Path) -> dict:
         "gone_from_folder": sorted(on_site - set(files)),
         "not_uploaded": sorted(set(files) - uploaded - too_big),
         "too_big": sorted(too_big),
-        # Originals of works moved to Malfoid AI/ or by blocked artists (tools/prune_originals.py).
+        # Originals of works moved to Malfoid AI/ or by skipped artists (tools/prune_originals.py).
         "prunable_on_releases": sorted(e["tag"] + "/" + e["name"] for e in prunable_assets().values()),
     }
 
@@ -121,7 +121,7 @@ def main() -> int:
             listing("Not on the site yet", s["missing_from_site"])
             listing("On the site but gone from the folder", s["gone_from_folder"])
             listing("Originals not on GitHub Releases yet", s["not_uploaded"])
-            listing("AI or blocked works still on GitHub Releases", s["prunable_on_releases"])
+            listing("AI or skipped works still on GitHub Releases", s["prunable_on_releases"])
             sys.exit("Sync is not finished, so the date was not recorded. Use --force to record it anyway.")
         tmp = LAST_SYNC.with_suffix(".json.tmp")
         tmp.write_text(json.dumps({"synced_at": at.isoformat(timespec="seconds"), "works": len(s["files"])},
@@ -141,7 +141,7 @@ def main() -> int:
     listing("Not on the site yet", s["missing_from_site"])
     listing("On the site but gone from the folder", s["gone_from_folder"])
     listing("Originals not on GitHub Releases yet", s["not_uploaded"])
-    listing("AI or blocked works still on GitHub Releases", s["prunable_on_releases"])
+    listing("AI or skipped works still on GitHub Releases", s["prunable_on_releases"])
     if s["too_big"]:
         listing("Over the 2 GiB release asset limit (stay local)", s["too_big"])
     print(f"Upload running: {'yes' if upload_running() else 'no'}")

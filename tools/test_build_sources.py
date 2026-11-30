@@ -30,7 +30,7 @@ class SourceFilesTest(unittest.TestCase):
         ):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(b"x")
-        patch = mock.patch.object(build, "blocked_handles", return_value={"blocked"})
+        patch = mock.patch.object(build, "skipped_handles", return_value={"blocked"})
         patch.start()
         self.addCleanup(patch.stop)
 
@@ -51,7 +51,7 @@ class SourceFilesTest(unittest.TestCase):
         got = self.names(self.h)
         self.assertEqual([x for x in got if x[0] == "both-2100000000000000004-01.jpg"], [("both-2100000000000000004-01.jpg", False, True)])
 
-    def test_blocked_skipped(self):
+    def test_skipped_artist(self):
         self.assertNotIn("blocked-2100000000000000005-01.jpg", [n for n, _, _ in self.names(self.h)])
 
     def test_h_folder_kept_whenever_main_folder_is_built(self):

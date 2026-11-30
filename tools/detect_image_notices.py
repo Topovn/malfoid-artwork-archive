@@ -30,6 +30,7 @@ import argparse
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
 import unicodedata
@@ -38,7 +39,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_malfoid_gallery import HARVEST_ROOT, IMAGE_EXTS, LOST_DIR, MAIN_SRC, VIDEO_EXTS  # noqa: E402
-from detect_blocked import read_text, video_frames  # noqa: E402
 from site_paths import (  # noqa: E402
     H_SRC, HIDDEN_WORKS, PRIVATE, read_hidden_works, settings, write_hidden_works,
 )  # noqa: E402
@@ -72,6 +72,52 @@ NO_REPOST = re.compile("|".join([
 WITH_CREDIT = re.compile(r"^\W*(?:\w+\W+){0,3}?(?:without|w/?o)\W+(?:\w+\W+)?credit", re.I)
 CHECKS = (("do not use", DO_NOT_USE, AI_ONLY), ("no reposting", NO_REPOST, WITH_CREDIT))
 REASONS = {reason for reason, _, _ in CHECKS}
+VIDEO_POINTS = (0.1, 0.5, 0.9)  # fractions of a video's length to read
+
+
+def read_text(path: Path, detect_language: bool = False) -> list[tuple[str, list[float]]]:
+    """Every line of text Vision finds, with its box [x0, y0, x1, y1] as fractions from the top left.
+
+    By default the text is read as English; detect_language lets Vision pick the script per line instead, which reads
+    Japanese, Chinese and Korean but can misread stylised English.
+    """
+    import Vision
+    from Foundation import NSURL
+
+    req = Vision.VNRecognizeTextRequest.alloc().init()
+    req.setRecognitionLevel_(Vision.VNRequestTextRecognitionLevelAccurate)
+    req.setUsesLanguageCorrection_(False)
+    if detect_language:
+        req.setAutomaticallyDetectsLanguage_(True)
+    handler = Vision.VNImageRequestHandler.alloc().initWithURL_options_(NSURL.fileURLWithPath_(str(path)), None)
+    ok, _ = handler.performRequests_error_([req], None)
+    lines = []
+    for obs in (req.results() or []) if ok else []:
+        cand = obs.topCandidates_(1)
+        if not cand:
+            continue
+        r = obs.boundingBox()  # normalised, origin at the bottom left
+        x, y, w, h = r.origin.x, r.origin.y, r.size.width, r.size.height
+        lines.append((str(cand[0].string()), [round(x, 4), round(1 - y - h, 4), round(x + w, 4), round(1 - y, 4)]))
+    return lines
+
+
+def video_frames(path: Path, out: Path) -> list[Path]:
+    """Stills of a video at VIDEO_POINTS, saved into `out`."""
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)],
+                       capture_output=True, text=True)
+    try:
+        length = float(r.stdout.strip())
+    except ValueError:
+        length = 0.0
+    frames = []
+    for i, at in enumerate(VIDEO_POINTS):
+        frame = out / f"{i}.png"
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{length * at:.2f}", "-i", str(path),
+                        "-frames:v", "1", str(frame)], capture_output=True)
+        if frame.exists():
+            frames.append(frame)
+    return frames
 
 
 def read_file(path: Path) -> list[list[str]]:

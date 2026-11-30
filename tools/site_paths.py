@@ -16,8 +16,8 @@ the manifest, post texts and hidden thumbnails, and tools/serve.py fills in the 
 Single works can be hidden the same way: those listed in data/private/hidden_works.json, such as works whose image
 forbids using or reposting it (see tools/detect_image_notices.py).
 
-Blocked artists (data/private/blocklist.json, reviewed with tools/detect_blocked.py) go further: the build leaves
-their works out of both copies and out of the totals, as if the files weren't in the folders at all.
+Skipped artists (data/private/skip_artists.txt, one X handle per line) go further: the build leaves their works out
+of both copies and out of the totals, as if the files weren't in the folders at all.
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
 PRIVATE = DATA / "private"
 BIO_FLAGS = PRIVATE / "bio_flags.json"
-BLOCKLIST = PRIVATE / "blocklist.json"
+SKIP_ARTISTS = PRIVATE / "skip_artists.txt"
 HIDDEN_WORKS = PRIVATE / "hidden_works.json"
 
 PUBLIC_SITE = ROOT / "docs"
@@ -102,23 +102,12 @@ def write_hidden_works(record: dict) -> None:
     tmp.replace(HIDDEN_WORKS)
 
 
-def read_blocklist() -> dict:
-    """The block list: {"artists": [handles], "cleared": [filenames reviewed as fine]}.
+def skipped_handles() -> set[str]:
+    """Lowercased handles of the skipped artists: one per line in skip_artists.txt, '#' starts a comment.
 
-    Refuses to go on without it, so a build on a machine without the file can never publish blocked artists.
+    Refuses to go on without the file, so a build on a machine without it can never publish skipped artists.
     """
-    if not BLOCKLIST.exists():
-        sys.exit(f"{BLOCKLIST.relative_to(ROOT)} is missing, so blocked artists can't be left out of the sites.")
-    return json.loads(BLOCKLIST.read_text())
-
-
-def write_blocklist(record: dict) -> None:
-    record = {"artists": sorted(record["artists"], key=str.lower), "cleared": sorted(record.get("cleared", []))}
-    tmp = BLOCKLIST.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(record, indent=1) + "\n")
-    tmp.replace(BLOCKLIST)
-
-
-def blocked_handles() -> set[str]:
-    """Lowercased handles of the blocked artists."""
-    return {h.lower() for h in read_blocklist()["artists"]}
+    if not SKIP_ARTISTS.exists():
+        sys.exit(f"{SKIP_ARTISTS.relative_to(ROOT)} is missing, so skipped artists can't be left out of the sites.")
+    lines = (line.split("#", 1)[0].strip() for line in SKIP_ARTISTS.read_text().splitlines())
+    return {line.lower() for line in lines if line}

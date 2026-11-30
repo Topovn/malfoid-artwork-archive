@@ -10,7 +10,7 @@ tweet when a lost-tweet log (_LostTweets.csv) lists it. Malfoid AI/ is never sca
 A tweet with half or more of its still images tagged as comics has the rest tagged too.
 
 Writes data/manifest.json and one WebP thumbnail per work into the chosen site folder.
-Works by blocked artists are skipped as if they weren't in the folder, and a work in both folders counts as the
+Works by skipped artists are skipped as if they weren't in the folder, and a work in both folders counts as the
 H folder's.
 Works by hidden artists, and single hidden works (see tools/site_paths.py), stay out of it: the build also writes a full copy of the site's
 manifest, post texts and the hidden works' thumbnails to data/private/site/, which only the owner's
@@ -45,7 +45,7 @@ import detect_comics  # noqa: E402
 from caches import read_cache  # noqa: E402
 from fetch_likes import SETTLE_DAYS  # noqa: E402
 from site_paths import (  # noqa: E402
-    FULL_SITE, H_SRC, HARVEST_ROOT, blocked_handles, hidden_handles, read_hidden_works,
+    FULL_SITE, H_SRC, HARVEST_ROOT, skipped_handles, hidden_handles, read_hidden_works,
 )
 
 REPO = Path(__file__).resolve().parent.parent
@@ -113,8 +113,8 @@ def work_handles(filename: str, saved: str | None = None) -> tuple[str, str | No
     return saved, renames().get(saved.lower())
 
 
-def is_blocked(filename: str, blocked: set[str]) -> bool:
-    return any(h and h.lower() in blocked for h in work_handles(filename))
+def is_skipped(filename: str, skipped: set[str]) -> bool:
+    return any(h and h.lower() in skipped for h in work_handles(filename))
 
 
 def posted_ms(tweet_id: str) -> int:
@@ -222,10 +222,10 @@ def source_files(src: Path, h_src: Path | None) -> list[tuple[Path, bool, bool]]
     """Every work the build reads, as (path, is lost tweet, from the H folder), in a stable order.
 
     The main folder is read at its top level and _LostTweets; the H folder only at its top level.
-    A file in both counts as the H folder's. Works by blocked artists are left out.
+    A file in both counts as the H folder's. Works by skipped artists are left out.
     The source files always stay where the owner put them.
     """
-    blocked = blocked_handles()
+    skipped = skipped_handles()
     h_names = {p.name for p in h_src.iterdir() if p.is_file()} if h_src and h_src.is_dir() else set()
     folders = [(src, False, False), (src / LOST_DIR, True, False)] + ([(h_src, False, True)] if h_names else [])
     files: list[tuple[Path, bool, bool]] = []
@@ -235,7 +235,7 @@ def source_files(src: Path, h_src: Path | None) -> list[tuple[Path, bool, bool]]
         for p in sorted(folder.iterdir()):
             ext = p.suffix.lower().lstrip(".")
             if (p.is_file() and not p.name.startswith(".") and ext in IMAGE_EXTS | VIDEO_EXTS
-                    and (from_h or p.name not in h_names) and not is_blocked(p.name, blocked)):
+                    and (from_h or p.name not in h_names) and not is_skipped(p.name, skipped)):
                 files.append((p, lost, from_h))
     return files
 
