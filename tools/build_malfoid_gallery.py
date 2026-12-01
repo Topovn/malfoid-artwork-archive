@@ -8,6 +8,7 @@ tools/serve.py shows them when the folder it serves full-size files from holds t
 tweet when a lost-tweet log (_LostTweets.csv) lists it. Malfoid AI/ is never scanned.
 
 A tweet with half or more of its still images tagged as comics has the rest tagged too.
+For the artists in COMIC_BY_IMAGE_COUNT, a tweet's size decides instead: big enough, all its still images are comics.
 
 Writes data/manifest.json and one WebP thumbnail per work into the chosen site folder.
 Works by skipped artists are skipped as if they weren't in the folder, and a work in both folders counts as the
@@ -293,19 +294,38 @@ def write_site_data(site_data: Path, items: list[dict], followers: dict, rel: di
     (site_data / "texts.json").write_text(json.dumps(texts, separators=(",", ":"), ensure_ascii=False))
 
 
+# Artists whose tweets are comics exactly when they hold at least this many images, whatever the measurements say:
+# they post single panels one or two at a time and comics as one tweet of many images. Keyed by lowercased handle.
+COMIC_BY_IMAGE_COUNT = {"vlakdra": 3}
+
+
 def tag_tweet_comics(items: list[dict], decisions: dict) -> None:
     """When half or more of a tweet's still images are comics, tag the rest too: they were uploaded as one.
-    A work the owner marked as not a comic stays untagged."""
+    A tweet by an artist in COMIC_BY_IMAGE_COUNT is tagged by its size instead. Either way the owner's corrections win.
+
+    A tweet's size is its number of works here, or its highest image number when that is more, since works the
+    owner left out of the folder still count."""
     tweets: dict[str, list[dict]] = {}
     for it in items:
-        if it["t"] and it["x"] in detect_comics.STILL_EXTS:
+        if it["t"]:
             tweets.setdefault(it["t"], []).append(it)
-    not_comic = set(decisions.get("art", []))
-    for stills in tweets.values():
-        if 2 * sum("c" in it for it in stills) >= len(stills):
-            for it in stills:
-                if it["f"] not in not_comic:
-                    it["c"] = 1
+    comic, not_comic = set(decisions.get("comic", [])), set(decisions.get("art", []))
+    for works in tweets.values():
+        stills = [it for it in works if it["x"] in detect_comics.STILL_EXTS]
+        if not stills:
+            continue
+        least = COMIC_BY_IMAGE_COUNT.get(stills[0]["a"].lower())
+        if least is not None:
+            on = max(len(works), *(it.get("i") or 0 for it in works)) >= least
+        else:
+            on = 2 * sum("c" in it for it in stills) >= len(stills)
+            if not on:
+                continue  # the measured tags stand
+        for it in stills:
+            if it["f"] in comic or (on and it["f"] not in not_comic):
+                it["c"] = 1
+            else:
+                it.pop("c", None)
 
 
 def main() -> int:

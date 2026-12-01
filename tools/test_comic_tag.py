@@ -12,7 +12,7 @@ def works(*spec, tweet="2100000000000000001"):
     """One tweet's works from (filename, tagged as comic) pairs."""
     items = []
     for name, comic in spec:
-        item = {"f": name, "t": tweet, "x": name.rsplit(".", 1)[1]}
+        item = {"f": name, "t": tweet, "a": "artist", "x": name.rsplit(".", 1)[1]}
         if comic:
             item["c"] = 1
         items.append(item)
@@ -53,6 +53,57 @@ class TweetComicTest(unittest.TestCase):
         items = works(("a.jpg", True), ("b.jpg", False), tweet="")
         build.tag_tweet_comics(items, {})
         self.assertEqual(tagged(items), ["a.jpg"])
+
+
+
+def numbered(artist, *spec, tweet="2100000000000000002"):
+    """One tweet's works by artist from (image number, extension, measured as comic) triples."""
+    items = []
+    for i, ext, comic in spec:
+        item = {"f": f"{artist}-{tweet}-{i:02}.{ext}", "t": tweet, "a": artist, "i": i, "x": ext}
+        if comic:
+            item["c"] = 1
+        items.append(item)
+    return items
+
+
+class ImageCountComicTest(unittest.TestCase):
+    """Vlakdra's tweets are comics exactly when they hold three images or more."""
+
+    def test_one_or_two_images_are_not_comics_even_when_measured_so(self):
+        items = numbered("Vlakdra", (1, "jpg", True), tweet="1") + numbered("Vlakdra", (1, "jpg", True), (2, "png", True), tweet="2")
+        build.tag_tweet_comics(items, {})
+        self.assertEqual(tagged(items), [])
+
+    def test_three_images_or_more_are_comics_even_when_measured_not(self):
+        items = numbered("Vlakdra", (1, "jpg", False), (2, "jpg", True), (3, "jpg", False))
+        build.tag_tweet_comics(items, {})
+        self.assertEqual(len(tagged(items)), 3)
+
+    def test_a_high_image_number_counts_images_left_out(self):
+        items = numbered("Vlakdra", (2, "jpg", False), (4, "jpg", False), tweet="1") + numbered("Vlakdra", (15, "jpg", False), tweet="2")
+        build.tag_tweet_comics(items, {})
+        self.assertEqual(len(tagged(items)), 3)
+
+    def test_animations_count_towards_the_size_but_are_not_tagged(self):
+        items = numbered("Vlakdra", (1, "jpg", False), (2, "jpg", False), (3, "mp4", False))
+        build.tag_tweet_comics(items, {})
+        self.assertEqual([f.rsplit(".", 1)[1] for f in tagged(items)], ["jpg", "jpg"])
+
+    def test_the_owners_corrections_win(self):
+        items = numbered("Vlakdra", (1, "jpg", False), tweet="1") + numbered("Vlakdra", (1, "jpg", True), (2, "jpg", True), (3, "jpg", True), tweet="2")
+        build.tag_tweet_comics(items, {"comic": [items[0]["f"]], "art": [items[2]["f"]]})
+        self.assertEqual(tagged(items), [items[0]["f"], items[1]["f"], items[3]["f"]])
+
+    def test_the_handle_matches_in_any_case(self):
+        items = numbered("vlakdra", (1, "jpg", True))
+        build.tag_tweet_comics(items, {})
+        self.assertEqual(tagged(items), [])
+
+    def test_other_artists_keep_the_half_rule(self):
+        items = numbered("someone", (1, "jpg", True), tweet="1") + numbered("someone", (1, "jpg", True), (2, "jpg", False), (3, "jpg", False), tweet="2")
+        build.tag_tweet_comics(items, {})
+        self.assertEqual(tagged(items), [items[0]["f"], items[1]["f"]])
 
 
 if __name__ == "__main__":
