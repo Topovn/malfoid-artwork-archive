@@ -67,6 +67,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from site_paths import FULL_SITE, settings  # noqa: E402
 from caches import folder_keys, read_cache, write_cache  # noqa: E402
+# caches.folder_keys imports the build on its first call; loading it now, with the rest, keeps a server that runs for
+# days from pairing these modules with a newer build that no longer fits them (the save then fails with no answer).
+import build_malfoid_gallery  # noqa: E402, F401
 from media_folder import MediaIndex, can_ask, choose_folder, pick_folder, save_folder  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent

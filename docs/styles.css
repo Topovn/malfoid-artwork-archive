@@ -963,6 +963,21 @@ main { max-width: 1600px; margin: 0 auto; padding: 0 var(--gutter); }
 .viewer-nav:disabled { opacity: 0.25; cursor: default; }
 .viewer-nav.prev { left: 12px; }
 .viewer-nav.next { right: 12px; }
+/* Page dots under the picture for a tweet with more than one image. */
+.viewer:not(.immersive) .paged .viewer-media { padding-bottom: 44px; }
+.viewer-pages {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  pointer-events: none;
+  opacity: calc(1 - var(--dismiss, 0) * 5);
+}
+.viewer-pages[hidden], .viewer.immersive .viewer-pages { display: none; }
+.viewer-page { width: 8px; height: 8px; border-radius: 50%; background: rgb(255 255 255 / 32%); }
+.viewer-page.current { background: #fff; }
 .viewer-info {
   position: relative;
   padding: 56px 24px 24px;
@@ -1072,6 +1087,8 @@ main { max-width: 1600px; margin: 0 auto; padding: 0 var(--gutter); }
   :root { --gutter: 16px; }
   .viewer[open] { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; }
   .viewer-media { padding: 8px; }
+  .viewer:not(.immersive) .paged .viewer-media { padding-bottom: 30px; }
+  .viewer-pages { bottom: 11px; }
   .viewer-nav { width: 36px; height: 56px; margin-top: -28px; font-size: 26px; background: rgb(0 0 0 / 45%); }
   .viewer-nav:disabled { opacity: 0; }
   .viewer-nav::before { content: none; } /* the arrows sit over the picture here, where swipes need the room */

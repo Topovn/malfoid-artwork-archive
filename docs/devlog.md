@@ -1,5 +1,6 @@
 # Devlog
 
+- **01/12/2026**: The viewer steps through every image of a multi-image post, from the home shelves and Random too, with page dots under the picture
 - **29/11/2026**: The archive now supports running locally in any folder layout, showing the works your folder holds full-size offline, with a folder button to switch folders (see run-locally.md)
 - **27/11/2026**: An Emotes page added with an animated gallery of emotes by u/CuteAssTigerENVtuber to view and download, and Timeline, Random and Emotes sit under a new More menu
 - **24/11/2026**: Gallery search finds works by their post text, the work viewer is rebuilt for phones and saves full-size originals, and Random gets a week picker

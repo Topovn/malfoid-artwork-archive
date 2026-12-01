@@ -91,6 +91,7 @@
     artists: $("#artist-list"),
     viewer: $("#viewer"),
     viewerMedia: $("#viewer-media"),
+    viewerPages: $("#viewer-pages"),
     viewerPos: $("#viewer-pos"),
     viewerArtist: $("#viewer-artist"),
     viewerLink: $("#viewer-link"),
@@ -182,6 +183,7 @@
   const totalWorks = () => manifestTotals?.works ?? items.length;
   const totalArtists = () => manifestTotals?.artists ?? artistStats.size;
   const itemByFile = new Map();
+  const tweetPages = new Map(); // tweet ID -> the tweet's works in the archive, in tweet order
   let artistStats = new Map(); // lowercased handle -> {key, handle, count, latest, cover}
   const formerHandles = new Map(); // lowercased former handle -> lowercased current handle
   const resolveHandle = (h) => formerHandles.get(h) || h;
@@ -192,6 +194,8 @@
   let perPage = readPerPage();
   let viewerList = [];
   let viewerIndex = -1;
+  let viewerBase = []; // the list the viewer was opened on; viewerList is a copy of it while it shows a tweet's later image
+  const tweetLists = new WeakSet(); // home shelves holding one card per tweet, whose viewer steps through each tweet's images
   let viewerReturnFocus = null;
   let viewerPushed = false; // the open viewer owns a history entry that closing should leave
   let restoring = false; // history restoration must not write more history entries
@@ -1145,6 +1149,7 @@
     const byArtist = new Map();
     for (const it of items) {
       if (state.week && postedWeek(it) !== state.week) continue;
+      if (it.t && tweetPages.get(it.t)[0] !== it) continue; // a tweet takes one card, its first image; the viewer shows the rest
       let group = byArtist.get(it._al);
       if (!group) byArtist.set(it._al, (group = []));
       group.push(it);
@@ -1155,6 +1160,7 @@
       .slice(0, RANDOM_SIZE)
       .map(({ group }) => group.reduce((best, it) => (!best || randomRank(it, seed) < randomRank(best, seed) ? it : best), null))
       .sort((a, b) => randomRank(a, seed) - randomRank(b, seed) || (a.f < b.f ? -1 : 1));
+    tweetLists.add(randomList);
     randomGrid.setData(randomList);
   }
 
@@ -1239,6 +1245,7 @@
 
   function openViewer(index, list = viewerList, from = null, push = true) {
     if (index < 0 || index >= list.length) return;
+    if (list !== viewerList) viewerBase = list;
     viewerList = list;
     viewerIndex = index;
     if (from) viewerReturnFocus = from;
@@ -1252,7 +1259,7 @@
     }
     if (push) viewerPushed = true;
     writeUrl(it.f, push);
-    preloadNeighbours(index);
+    preloadNeighbours();
   }
 
   function closeViewer(suppressHistory = false) {
@@ -1270,15 +1277,15 @@
     document.documentElement.style.overflow = "";
     const pushClose = viewerPushed && !restoring;
     viewerPushed = false;
-    if (state.view === "timeline" && viewerList === tlView.list) {
+    if (state.view === "timeline" && viewerBase === tlView.list) {
       if (!restoring) writeUrl(undefined, pushClose);
       requestAnimationFrame(() => focusTimelineCard(viewerIndex));
       viewerReturnFocus = null;
       return;
     }
     const g =
-      state.view === "gallery" && viewerList === filtered ? grid
-      : state.view === "random" && viewerList === randomList ? randomGrid
+      state.view === "gallery" && viewerBase === filtered ? grid
+      : state.view === "random" && viewerBase === randomList ? randomGrid
       : null;
     // The viewer may have stepped onto another page; show that page so the work is visible.
     if (g === grid && viewerIndex >= 0) {
@@ -1378,6 +1385,7 @@
     el.viewerNote.hidden = true;
     const alt = it.credit ? `Work by ${it.credit.name}, ${it.label}` : `Early Malfoid art, ${it.label}`;
     el.viewerMedia.replaceChildren(viewerImage(alt, it.e.thumb, it.e.full, it.e.w, it.e.h));
+    renderPages(null);
     el.viewerPos.textContent = `${numberFmt.format(viewerIndex + 1)} of ${numberFmt.format(viewerList.length)}`;
     // The heading names the artist, or else the work's title (linked to its source).
     const heading = it.credit ? { text: it.credit.name, url: it.credit.url } : it.title && it.source ? { text: it.title, url: it.source } : null;
@@ -1404,8 +1412,8 @@
       setLabel(el.viewerExtra, extra.label + " ↗");
     }
     el.viewerMore.hidden = true;
-    el.prev.disabled = viewerIndex <= 0;
-    el.next.disabled = viewerIndex >= viewerList.length - 1;
+    el.prev.disabled = !stepTarget(-1);
+    el.next.disabled = !stepTarget(1);
     renderViewerPick(null);
   }
 
@@ -1441,6 +1449,7 @@
       });
     }
     el.viewerMedia.replaceChildren(media);
+    renderPages(it);
 
     el.viewerPos.textContent = `${numberFmt.format(viewerIndex + 1)} of ${numberFmt.format(viewerList.length)}`;
     el.viewerArtist.textContent = "@" + it.a;
@@ -1497,9 +1506,67 @@
     el.viewerMore.hidden = state.view === "gallery" && state.artist.toLowerCase() === it._al;
     setLabel(el.viewerMore, `All ${plural(n, "work", "works")} by @${it.a}`, `All ${plural(n, "work", "works")}`);
 
-    el.prev.disabled = viewerIndex <= 0;
-    el.next.disabled = viewerIndex >= viewerList.length - 1;
+    el.prev.disabled = !stepTarget(-1);
+    el.next.disabled = !stepTarget(1);
     renderViewerPick(it);
+  }
+
+  // A dot under the picture for each image of a tweet with more than one, the shown one lit.
+  function renderPages(it) {
+    const pages = (it && it.t && tweetPages.get(it.t)) || [];
+    const many = pages.length > 1;
+    el.viewerPages.hidden = !many;
+    el.viewerPages.parentElement.classList.toggle("paged", many);
+    if (many) el.viewerPages.setAttribute("aria-label", `Image ${pages.indexOf(it) + 1} of ${pages.length} in this tweet`);
+    el.viewerPages.replaceChildren(
+      ...(many ? pages : []).map((p) => {
+        const dot = document.createElement("span");
+        dot.className = "viewer-page";
+        if (p === it) dot.classList.add("current");
+        return dot;
+      })
+    );
+  }
+
+  // A tweet's images, when the viewer's list holds one card per tweet and so steps through them; none otherwise.
+  const bundledPages = (it) => (tweetLists.has(viewerBase) && it?.t && tweetPages.get(it.t)) || [];
+
+  // Where a step lands, as [slot, work], or null past either end. On a list of tweets it goes through the shown
+  // tweet's images before the next tweet, and stepping back onto a tweet lands on its last image.
+  function stepTarget(dir) {
+    const it = viewerList[viewerIndex];
+    const pages = bundledPages(it);
+    const k = pages.indexOf(it) + dir;
+    if (pages.length && k >= 0 && k < pages.length) return [viewerIndex, pages[k]];
+    const j = viewerIndex + dir;
+    if (j < 0 || j >= viewerBase.length) return null;
+    const into = bundledPages(viewerBase[j]);
+    return [j, dir < 0 && into.length ? into[into.length - 1] : viewerBase[j]];
+  }
+
+  function stepViewer(dir) {
+    const target = stepTarget(dir);
+    if (target) openInSlot(viewerBase, ...target);
+  }
+
+  // Opens the viewer on a work in a slot of a list. A tweet's later image takes the tweet's slot in a copy,
+  // so the list itself stays as it is.
+  function openInSlot(base, j, it, push = true) {
+    let list = base;
+    if (base[j] !== it) {
+      list = base.slice();
+      list[j] = it;
+    }
+    openViewer(j, list, null, push);
+    viewerBase = base;
+  }
+
+  // Where a work's file sits in a list: its own slot, or on a list of tweets its tweet's slot. -1 when absent.
+  function slotOf(list, file) {
+    const i = list.findIndex((it) => it.f === file);
+    if (i >= 0 || !tweetLists.has(list)) return i;
+    const t = itemByFile.get(file)?.t;
+    return t ? list.findIndex((it) => it.t === t) : -1;
   }
 
   // The first idea's artwork opens in the viewer like any card; that pair hides if the work leaves the archive.
@@ -1512,9 +1579,9 @@
     b.querySelector("span").textContent = on ? "Remove from Favorite" : "Add to Favorite";
   }
 
-  function preloadNeighbours(index) {
-    for (const j of [index + 1, index - 1]) {
-      const it = viewerList[j];
+  function preloadNeighbours() {
+    for (const dir of [1, -1]) {
+      const it = stepTarget(dir)?.[1];
       if (it && it._early) new Image().src = it.e.thumb;
       else if (it && it.k !== "anim") new Image().src = thumbUrl(it);
     }
@@ -1524,8 +1591,8 @@
     const it = viewerList[viewerIndex];
     if (it) togglePick(it);
   });
-  el.prev.addEventListener("click", () => openViewer(viewerIndex - 1));
-  el.next.addEventListener("click", () => openViewer(viewerIndex + 1));
+  el.prev.addEventListener("click", () => stepViewer(-1));
+  el.next.addEventListener("click", () => stepViewer(1));
   $("#close").addEventListener("click", closeViewer);
   el.viewerMore.addEventListener("click", () => {
     const it = viewerList[viewerIndex];
@@ -1539,14 +1606,14 @@
       showGallery(all);
     }
     // The close handler scrolls back to this work in the new list.
-    viewerList = filtered;
+    viewerList = viewerBase = filtered;
     viewerIndex = filtered.indexOf(it);
     closeViewer(true); // setArtist/showGallery already recorded the new view
   });
   el.viewer.addEventListener("keydown", (e) => {
     if (e.target instanceof HTMLVideoElement && (e.key === "ArrowLeft" || e.key === "ArrowRight")) return;
-    if (e.key === "ArrowLeft") openViewer(viewerIndex - 1);
-    else if (e.key === "ArrowRight") openViewer(viewerIndex + 1);
+    if (e.key === "ArrowLeft") stepViewer(-1);
+    else if (e.key === "ArrowRight") stepViewer(1);
   });
   // Whether a point falls on the picture itself. Images fill the stage with object-fit: contain,
   // so the bars beside a tall image (or above a wide one) belong to the <img> without being picture.
@@ -1717,7 +1784,7 @@
       zoom = { s: zoom.s, x: clamp(gesture.from.x + dx, -lx, lx), y: clamp(gesture.from.y + dy, -ly, ly) };
       applyZoom(media);
     } else if (gesture.kind === "swipe") {
-      const end = dx > 0 ? viewerIndex <= 0 : viewerIndex >= viewerList.length - 1;
+      const end = !stepTarget(dx > 0 ? -1 : 1);
       media.classList.remove("settle");
       media.style.transform = `translateX(${end ? dx / 4 : dx}px)`; // the first and last works resist
     } else if (gesture.kind === "dismiss") {
@@ -1751,9 +1818,8 @@
     if (g.kind === "pending") {
       if (e.timeStamp - g.t0 < TAP_MS) onTap(e, g.target);
     } else if (g.kind === "swipe") {
-      const step = dx < 0 ? 1 : -1;
-      const target = viewerIndex + step;
-      if (Math.abs(dx) > SWIPE_STEP && target >= 0 && target < viewerList.length) openViewer(target);
+      const dir = dx < 0 ? 1 : -1;
+      if (Math.abs(dx) > SWIPE_STEP && stepTarget(dir)) stepViewer(dir);
       else settle();
     } else if (g.kind === "dismiss") {
       if (dy > DISMISS_DIST || (g.vy > DISMISS_SPEED && dy > 30)) closeViewer();
@@ -1976,6 +2042,7 @@
       meta.append(handle, likes);
       btn.append(meta);
       btn.addEventListener("click", () => openViewer(i, list, btn));
+      if (name !== "pick" && name !== "added") tweetLists.add(list); // the others hold one card per tweet
       const pickEl = makePick();
       const hmark = makeHMark();
       card.append(btn, pickEl, hmark);
@@ -2889,7 +2956,7 @@
       : state.view === "timeline" ? tlView.list
       : state.view === "gallery" ? filtered
       : null;
-    const idx = work && list ? list.findIndex((it) => it.f === work) : -1;
+    const idx = work && list ? slotOf(list, work) : -1;
     viewerPushed = false;
     restoring = true; // opening or closing the viewer here must not write history
     if (idx >= 0) {
@@ -2902,7 +2969,7 @@
       } else if (state.view === "timeline") {
         $(`#tl-list .tl-card[data-index="${idx}"]`)?.scrollIntoView({ block: "center" });
       }
-      openViewer(idx, list, null, false);
+      openInSlot(list, idx, list[idx].f === work ? list[idx] : itemByFile.get(work), false);
     } else if (el.viewer.open) {
       el.viewer.close();
     }
@@ -3151,7 +3218,13 @@
     const mainCount = data.items.reduce((n, it) => n + (it.j ? 0 : 1), 0);
     const allHere = items.reduce((n, it) => n + (it.j ? 0 : 1), 0) === mainCount;
     if (allHere && t && Number.isInteger(t.works) && Number.isInteger(t.artists)) manifestTotals = t;
-    for (const it of items) itemByFile.set(it.f, it);
+    for (const it of items) {
+      itemByFile.set(it.f, it);
+      if (!it.t) continue;
+      if (!tweetPages.has(it.t)) tweetPages.set(it.t, []);
+      tweetPages.get(it.t).push(it);
+    }
+    for (const pages of tweetPages.values()) pages.sort((a, b) => a.i - b.i || byFile(a, b));
     applyComicFixes();
     if (data.releaseBase && isSafeUrl(data.releaseBase)) releaseBase = data.releaseBase;
     const followers = data.followers || {};
@@ -3199,7 +3272,7 @@
 
     if (workParam) {
       const list = state.view === "random" ? randomList : state.view === "timeline" ? tlView.list : filtered;
-      const idx = list.findIndex((it) => it.f === workParam);
+      const idx = slotOf(list, workParam);
       if (idx >= 0) {
         if (state.view === "gallery") {
           // Open on the page that holds the work.
@@ -3209,7 +3282,7 @@
         }
         if (state.view === "random") randomGrid.scrollToIndex(idx);
         if (state.view === "timeline") $(`#tl-list .tl-card[data-index="${idx}"]`)?.scrollIntoView({ block: "center" });
-        openViewer(idx, list, null, false); // the work URL is already the current entry
+        openInSlot(list, idx, list[idx].f === workParam ? list[idx] : itemByFile.get(workParam), false); // the work URL is already the current entry
       }
     }
   }
