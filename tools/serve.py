@@ -11,7 +11,10 @@ data/picks.json. This server serves the gallery folder like `python3 -m http.ser
     GET /api/hmarks  main-site works the owner marked H, {"marks": [...]}
     PUT /api/hmarks  replace them (stored in data/private/h_marks.json; tools/private/move_h_marked.py moves them)
     GET /api/settings  the extra rating names from the owner's private settings, {"ratings": {...}}
-    GET /api/media   {"local": true, "files": [...], "name": "<folder>", "h": <holds __H.txt>} when full-size files
+    GET /api/31days  the #31Days page's posts, kept by tools/private/days31.py in data/private/31days/posts.json,
+                     and GET /api/31days/thumbs/<name>.jpg their previews
+    GET /api/media   {"local": true, "files": [...], "name": "<folder>", "h": <holds __H.txt>, "a": <holds ___A.txt>}
+                     when full-size files
                      come from a folder on this machine, else {"local": false}; "pick" says whether this browser may
                      change the folder
     POST /api/media/choose  open this computer's folder window and switch to the folder picked, {"name": ...} or
@@ -88,6 +91,10 @@ ALLOW = ROOT / "data" / "private" / "serve_allow.json"  # the owner's Tailscale 
 MEDIA_CHOICE = ROOT / "data" / "private" / "serve_media.json"  # the images folder chosen last time; never published
 MEDIA_PREFIX = "/media/"
 H_MARKER = "__H.txt"  # a folder holding this file gets the H speech bubble line
+A_MARKER = "___A.txt"  # the owner's folder; any other folder hides the home page's Archive Activity
+DAYS31 = ROOT / "data" / "private" / "31days"  # the admin view's #31Days page; never published
+DAYS31_THUMBS = "/api/31days/thumbs/"
+DAYS31_THUMB_RE = re.compile(r"[\w-]+\.jpg")
 LOOPBACK = "127.0.0.1"
 
 
@@ -207,6 +214,10 @@ class Handler(SimpleHTTPRequestHandler):
             found = self.media.find(rel[len(MEDIA_PREFIX):]) if self.media else None
             # A path that can't exist, so a work missing from the folder is a plain 404.
             return str(found) if found else str(Path(self.directory) / ".missing")
+        if rel.startswith(DAYS31_THUMBS):
+            name = rel[len(DAYS31_THUMBS):]
+            ok = DAYS31_THUMB_RE.fullmatch(name)
+            return str(DAYS31 / "thumbs" / name) if ok else str(Path(self.directory) / ".missing")
         if rel in FULL_FILES and query.get("view") == ["visitor"]:
             return local  # the admin toggle is off: the published copy
         if rel in FULL_FILES or (rel.startswith(FULL_FALLBACK) and not os.path.exists(local)):
@@ -335,10 +346,13 @@ class Handler(SimpleHTTPRequestHandler):
         elif self._path() == "/api/media":
             m = self.media
             body = {"local": True, "files": m.names(), "name": m.root.name or str(m.root),
-                    "h": (m.root / H_MARKER).is_file()} if m else {"local": False}
+                    "h": (m.root / H_MARKER).is_file(), "a": (m.root / A_MARKER).is_file()} if m else {"local": False}
             self._json(HTTPStatus.OK, {**body, "pick": self._from_this_machine()})
         elif self._path() == "/api/settings":
             self._json(HTTPStatus.OK, {"ratings": settings().get("ratings", {})})
+        elif self._path() == "/api/31days":
+            posts = DAYS31 / "posts.json"
+            self._json(HTTPStatus.OK, json.loads(posts.read_text()) if posts.is_file() else {"scanned": "", "posts": []})
         else:
             super().do_GET()
 

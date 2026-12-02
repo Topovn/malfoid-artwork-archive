@@ -260,6 +260,14 @@ button, input, select { font: inherit; color: inherit; }
 .nav-menu[hidden] { display: none; }
 .nav .nav-menu a { padding: 10px; }
 
+/* #31Days (admin view): one grid of posts per challenge day; the cards reuse the gallery card's look */
+.d31-day { margin-top: 24px; }
+.d31-day h3 { margin: 0 0 12px; font-size: 18px; }
+.d31-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.d31-grid .d31-card { position: relative; aspect-ratio: 3 / 4; contain: content; }
+.d31-card .card-hit { cursor: pointer; }
+.badges .badge-saved { background: #2f7d4f; margin-left: auto; }
+
 /* Emotes */
 .emotes { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin: 0; padding: 16px 0 0; list-style: none; }
 .emote {

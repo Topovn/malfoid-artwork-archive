@@ -362,13 +362,29 @@ class ServeMediaTest(TempDirTest):
 
     def test_api_media_local(self):
         self.assertEqual(json.loads(self.get("/api/media")[1]),
-                         {"local": True, "files": ["w.jpg"], "name": "images", "h": False, "pick": True})
+                         {"local": True, "files": ["w.jpg"], "name": "images", "h": False, "a": False, "pick": True})
 
     def test_api_media_marks_h_folder(self):
         touch(self.root / "__H.txt", b"")
         body = json.loads(self.get("/api/media")[1])
         self.assertTrue(body["h"])
         self.assertEqual(body["files"], ["__H.txt", "w.jpg"])
+
+    def test_api_media_marks_activity_folder(self):
+        touch(self.root / "___A.txt", b"")
+        body = json.loads(self.get("/api/media")[1])
+        self.assertEqual((body["a"], body["h"]), (True, False))
+
+    def test_api_31days(self):
+        days = self.tmp / "31days"
+        with mock.patch.object(self.serve, "DAYS31", days):
+            self.assertEqual(json.loads(self.get("/api/31days")[1]), {"scanned": "", "posts": []})
+            touch(days / "posts.json", b'{"scanned": "x", "posts": [{"id": "1"}]}')
+            touch(days / "thumbs" / "HYb3w-K_u.jpg", b"preview")
+            self.assertEqual(json.loads(self.get("/api/31days")[1])["posts"], [{"id": "1"}])
+            self.assertEqual(self.get("/api/31days/thumbs/HYb3w-K_u.jpg"), (200, b"preview"))
+            self.assertEqual(self.get("/api/31days/thumbs/..%2Fposts.json")[0], 404)
+            self.assertEqual(self.get("/api/31days/thumbs/posts.json")[0], 404)
 
     def test_api_settings_ratings(self):
         with mock.patch.object(self.serve, "settings", return_value={"ratings": {"e": "Explicit"}, "h_src": "x"}):

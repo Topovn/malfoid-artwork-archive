@@ -16,3 +16,5 @@ graphify-out/
 data/private/
 tools/private/
 data/last_sync_h.json
+# Marks the owner's images folder; tools/serve.py hides Archive Activity for any other folder.
+___A.txt

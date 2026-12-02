@@ -111,7 +111,7 @@
     next: $("#next"),
   };
 
-  const VIEWS = ["home", "random", "gallery", "timeline", "artists", "emotes"];
+  const VIEWS = ["home", "random", "gallery", "timeline", "artists", "emotes", "days31"];
   const DEFAULT_VIEW = VIEWS[0]; // shown at the bare address
   const state = { q: "", artist: "", likes: "", date: "", followers: "", rating: "", kind: "", sort: "shuffle", seed: 0, week: "", page: 1, emotePage: 1, view: DEFAULT_VIEW };
   const PER_PAGE_OPTIONS = [50, 100, 150, 200, 250, 300];
@@ -166,6 +166,7 @@
       }
       return;
     }
+    $("#nav-days31").hidden = visitorView;
     btn.setAttribute("aria-pressed", String(!visitorView));
     btn.setAttribute("aria-label", "Admin view");
     btn.title = visitorView ? "Visitor view" : "Admin view";
@@ -739,11 +740,14 @@
   // ---------- Local full-size files ----------
   // tools/serve.py says whether it serves full-size files from a folder on this machine, and if so which files are in
   // it: the gallery then shows only those works. Without a folder, every work but the private H folder's shows, and
-  // full-size files come from the online copy. A folder holding __H.txt changes the speech bubble's line.
+  // full-size files come from the online copy. A folder holding __H.txt changes the speech bubble's line. Archive
+  // Activity tracks the owner's whole collection, so a folder without ___A.txt (a cloner's own images) hides it; the
+  // section starts hidden and shows everywhere else.
   const H_QUOTE = "Caught you gooning, Potter";
   async function loadLocalMedia() {
-    if (!onLocalhost) return;
+    let activity = true;
     try {
+      if (!onLocalhost) return;
       const res = await fetch("api/media", { cache: "no-store" });
       const body = res.ok ? await res.json() : {};
       localMedia = body.local === true;
@@ -752,9 +756,12 @@
         $("#brand-quote").textContent = H_QUOTE;
         $(".brand-tip").classList.add("is-h");
       }
+      activity = !localMedia || body.a === true;
       if (res.ok) setupFolderChip(body);
     } catch {
       localMedia = false;
+    } finally {
+      $("#timeline").hidden = !activity;
     }
   }
 
@@ -2873,6 +2880,89 @@
     $("#emote-viewer").focus();
   }
 
+  // ---------- #31Days ----------
+  // The owner's #31DaysOfMalfoid watch, in the admin view only: posts with the tag by artists already in the Malfoid
+  // folder, kept by tools/private/days31.py and served by tools/serve.py. Each card opens the post on X. Anywhere the
+  // list can't load (the published site, the visitor view) the page sends the visitor home.
+  let days31Request = null;
+
+  function leaveDays31() {
+    if (state.view !== "days31") return;
+    state.view = DEFAULT_VIEW;
+    showView();
+    writeUrl();
+  }
+
+  function days31Card(post) {
+    const li = document.createElement("li");
+    li.className = "card d31-card";
+    const a = document.createElement("a");
+    a.className = "card-hit";
+    a.href = `https://x.com/${encodeURIComponent(post.a)}/status/${encodeURIComponent(post.id)}`;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    a.setAttribute("aria-label", `@${post.a}, Day ${post.day}`);
+    const img = document.createElement("img");
+    img.alt = "";
+    img.decoding = "async";
+    img.loading = "lazy";
+    img.addEventListener("load", () => img.classList.add("ready"));
+    img.src = "api/31days/thumbs/" + encodeURIComponent(post.m[0].f);
+    const badges = document.createElement("span");
+    badges.className = "badges";
+    if (post.m[0].v) badges.append(badge("Video", true));
+    if (post.m.length > 1) badges.append(badge(`${post.m.length} images`, false));
+    if (post.saved) badges.append(badge("Saved", false, "badge-saved"));
+    const meta = document.createElement("span");
+    meta.className = "card-meta";
+    const handle = document.createElement("span");
+    handle.className = "card-handle";
+    handle.textContent = "@" + post.a;
+    meta.append(handle);
+    a.append(img, badges, meta);
+    li.append(a);
+    return li;
+  }
+
+  function renderDays31(posts) {
+    const days = new Map();
+    for (const post of posts) {
+      if (!post.m?.length) continue;
+      if (!days.has(post.day)) days.set(post.day, []);
+      days.get(post.day).push(post);
+    }
+    $("#days31-list").replaceChildren(
+      ...[...days.keys()].sort((a, b) => b - a).map((day) => {
+        const section = document.createElement("section");
+        section.className = "d31-day";
+        const h = document.createElement("h3");
+        h.textContent = `Day ${day}`;
+        const list = document.createElement("ul");
+        list.className = "d31-grid";
+        list.append(...days.get(day).sort((a, b) => b.p - a.p).map(days31Card));
+        section.append(h, list);
+        return section;
+      })
+    );
+  }
+
+  function loadDays31() {
+    if (visitorView || !onLocalhost) return leaveDays31();
+    days31Request ||= fetch("api/31days", { cache: "no-store" })
+      .then((res) => {
+        if (!res.ok) throw new Error(res.status + " " + res.statusText);
+        return res.json();
+      })
+      .then((data) => renderDays31(data.posts || []))
+      .catch((err) => {
+        console.error(err);
+        leaveDays31();
+      })
+      .finally(() => {
+        days31Request = null; // every visit rereads the list, which a scan may have grown
+      });
+  }
+
   // Home carries the stats line, whose "i" opens and closes its coverage note; the choice lasts for the browser tab's visit.
   // Every other page drops the line and shows its note outright. The main site's Gallery, Artists and Random have none.
   // The note starts open, except in the admin view (tools/serve.py with the eye on), which starts with it closed.
@@ -2899,8 +2989,9 @@
     for (const v of VIEWS) $(`#view-${v}`).hidden = state.view !== v;
     // The Timeline gathers early works from every platform, so it has its own coverage note.
     $("#tl-coverage").hidden = state.view !== "timeline";
-    $("#x-coverage").hidden = state.view === "timeline" || state.view === "emotes";
+    $("#x-coverage").hidden = ["timeline", "emotes", "days31"].includes(state.view);
     $("#emote-coverage").hidden = state.view !== "emotes";
+    $("#days31-coverage").hidden = state.view !== "days31";
     for (const a of document.querySelectorAll(".nav a[data-view]")) {
       if (a.dataset.view === state.view) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
@@ -2911,6 +3002,7 @@
       if (emotes.length) renderEmotes();
       else loadEmotes();
     }
+    if (state.view === "days31") loadDays31();
     if (state.view === "gallery") grid.relayout();
     else grid.schedule(); // drops grid nodes while hidden
     if (state.view === "random") randomGrid.relayout();

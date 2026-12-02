@@ -21,10 +21,10 @@
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=40">
+  <link rel="stylesheet" href="styles.css?v=41">
   <script src="theme.js?v=2"></script>
   <script src="config.js"></script>
-  <script src="app.js?v=46" defer></script>
+  <script src="app.js?v=47" defer></script>
 </head>
 <body>
 
@@ -58,6 +58,7 @@
             <a href="#timeline" data-view="timeline">Timeline</a>
             <a href="#random" data-view="random">Random</a>
             <a href="#emotes" data-view="emotes">Emotes</a>
+            <a href="#days31" data-view="days31" id="nav-days31" hidden>#31Days</a>
           </div>
         </div>
       </nav>
@@ -76,6 +77,7 @@
         <div class="hero-notes-inner">
           <p class="hero-coverage" id="tl-coverage" hidden><span>Below are all the works I can find predates Oct 2026, counting all the platforms, DM me <a href="https://x.com/Topovn" target="_blank" rel="noopener noreferrer">@Topovn</a> if I missed any, especially those predates September 23 2026<br>Before Malfoid became a thing, she appeared as genderbent Draco Malfoy in #drarry or #hpdm tag across platforms</span></p>
           <p class="hero-coverage" id="x-coverage"><span>Covers wholesome hand-drawn artwork only, posted on Twitter (X). NO AI and 18+. Art on Pixiv, Instagram and other sites isn't tracked (maybe one day)<br>This is not every art out there on Twitter nor I have every pieces of every artists on this site, DM me <a href="https://x.com/Topovn" target="_blank" rel="noopener noreferrer">@Topovn</a> if I missed your art or you found any AI/18+ arts that doesn't belong here<br>Or if you want your artwork to be removed please DM me too</span></p>
+          <p class="hero-coverage" id="days31-coverage" hidden><span><a href="https://www.reddit.com/r/Malfoid/comments/1y8z6bm/31daysofmalfoid_decemberchristmas_challenge/" target="_blank" rel="noopener noreferrer">#31DaysOfMalfoid December/Christmas Challenge</a> on <a href="https://www.reddit.com/r/Malfoid/" target="_blank" rel="noopener noreferrer">r/Malfoid</a></span></p>
           <p class="hero-coverage" id="emote-coverage" hidden><span><a href="https://www.reddit.com/user/CuteAssTigerENVtuber/" target="_blank" rel="noopener noreferrer">u/CuteAssTigerENVtuber</a> made these lovely Malfoid emotes to <a href="https://www.reddit.com/r/Malfoid/comments/1xplte7/comment/19t7jo4o5ppxf/?context=1&amp;screen_view_count=2" target="_blank" rel="noopener noreferrer">r/Malfoid</a>, feel free to download and use them</span></p>
         </div>
       </div>
@@ -333,7 +335,7 @@
         <p class="ideas-note">I'm currently doing a Malfoid doing Vocaloid daily challenge on my Twitter for 30+ days, if you are interested you can <a href="https://x.com/Topovn" target="_blank" rel="noopener noreferrer">follow me</a> to see what I draw next!</p>
       </section>
 
-      <section class="timeline" id="timeline" aria-labelledby="timeline-title">
+      <section class="timeline" id="timeline" aria-labelledby="timeline-title" hidden>
         <div class="shelf-head">
           <div>
             <h2 id="timeline-title">Archive Activity</h2>
@@ -535,6 +537,13 @@
     <section id="view-emotes" class="view" hidden>
       <ul id="emote-list" class="emotes" aria-label="Emotes"></ul>
       <nav class="pager" id="emote-pager" aria-label="Emote pages" hidden></nav>
+    </section>
+
+    <section id="view-days31" class="view" hidden>
+      <div class="tl-intro">
+        <h2>#31Days</h2>
+      </div>
+      <div id="days31-list" class="d31"></div>
     </section>
 
     <section id="view-artists" class="view" hidden>
