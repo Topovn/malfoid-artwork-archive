@@ -28,6 +28,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from tls import SSL_CONTEXT  # noqa: E402
 from site_paths import full_manifest  # noqa: E402
 from caches import read_cache, write_cache  # noqa: E402
 
@@ -40,13 +41,6 @@ ENDPOINT = "https://cdn.syndication.twimg.com/tweet-result?id={id}&lang=en&token
 WORKERS = 4
 MIN_INTERVAL = 0.15  # seconds between requests across all workers
 TWEETS_PER_HANDLE = 3  # tweets tried per handle, newest first, in case some were deleted
-
-try:  # python.org builds on macOS ship without system certificates
-    import certifi
-
-    SSL_CONTEXT = ssl.create_default_context(cafile=certifi.where())
-except ImportError:
-    SSL_CONTEXT = ssl.create_default_context()
 
 _lock = threading.Lock()
 _next_slot = 0.0

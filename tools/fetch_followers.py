@@ -34,6 +34,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from tls import SSL_CONTEXT  # noqa: E402
 from trace_handles import HANDLES, TWEETS_PER_HANDLE, trace  # noqa: E402
 from site_paths import full_manifest  # noqa: E402
 from caches import read_cache, write_cache  # noqa: E402
@@ -47,13 +48,6 @@ ENDPOINT = "https://api.fxtwitter.com/2/profile/{handle}"
 WORKERS = 2
 MIN_INTERVAL = 0.3  # seconds between requests across all workers
 HANDLE_RE = re.compile(r"^[A-Za-z0-9_]{1,15}$")
-
-try:  # python.org builds on macOS ship without system certificates
-    import certifi
-
-    SSL_CONTEXT = ssl.create_default_context(cafile=certifi.where())
-except ImportError:
-    SSL_CONTEXT = ssl.create_default_context()
 
 _lock = threading.Lock()
 _next_slot = 0.0

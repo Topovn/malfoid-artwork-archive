@@ -29,6 +29,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from tls import SSL_CONTEXT  # noqa: E402
 from site_paths import full_manifest  # noqa: E402
 from caches import read_cache, write_cache  # noqa: E402
 
@@ -43,13 +44,6 @@ SETTLE_DAYS = 7  # a count taken before the tweet is this old is refetched on ev
 SNOWFLAKE_EPOCH_MS = 1288834974657  # X tweet IDs carry their creation time in milliseconds since this epoch
 WORKERS = 4
 MIN_INTERVAL = 0.15  # seconds between requests across all workers
-
-try:  # python.org builds on macOS ship without system certificates
-    import certifi
-
-    SSL_CONTEXT = ssl.create_default_context(cafile=certifi.where())
-except ImportError:
-    SSL_CONTEXT = ssl.create_default_context()
 
 _lock = threading.Lock()
 _next_slot = 0.0

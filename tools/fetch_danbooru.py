@@ -42,6 +42,7 @@ from pathlib import Path
 from PIL import Image, ImageOps
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from tls import SSL_CONTEXT  # noqa: E402
 from site_paths import H_SRC, full_manifest  # noqa: E402
 from caches import read_cache, write_cache  # noqa: E402
 
@@ -59,13 +60,6 @@ RECHECK_DAYS = 30  # an unmatched tweet is searched again after this many days, 
 HASH_MAX_DISTANCE = 10  # of 64 bits: previews this close to the local image are the same picture
 IMAGE_EXTS = {"jpg", "jpeg", "png", "webp", "gif"}
 RATINGS = {"g", "s", "q", "e"}
-
-try:  # python.org builds on macOS ship without system certificates
-    import certifi
-
-    SSL_CONTEXT = ssl.create_default_context(cafile=certifi.where())
-except ImportError:
-    SSL_CONTEXT = ssl.create_default_context()
 
 _last_request = 0.0
 
