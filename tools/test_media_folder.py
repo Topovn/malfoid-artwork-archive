@@ -386,6 +386,22 @@ class ServeMediaTest(TempDirTest):
             self.assertEqual(self.get("/api/31days/thumbs/..%2Fposts.json")[0], 404)
             self.assertEqual(self.get("/api/31days/thumbs/posts.json")[0], 404)
 
+    def test_api_31days_reddit(self):
+        days, folder = self.tmp / "31days", self.tmp / "31Days"
+        url = "https://www.reddit.com/r/Malfoid/comments/1/gift/"
+        touch(days / "reddit.json", json.dumps({"posts": [{"u": "Niilack", "title": "Gift", "url": url}]}).encode())
+        for name in ("Gift 10.png", "Gift 02.png", "Gift 01.png", "Other 01.png", "Gift notes.txt"):
+            touch(folder / "u:Niilack" / name, b"panel " + name.encode())
+        touch(self.tmp / "secret.png", b"secret")
+        with mock.patch.object(self.serve, "DAYS31", days), mock.patch.object(self.serve, "DAYS31_FOLDER", folder):
+            reddit = json.loads(self.get("/api/31days")[1])["reddit"]
+            self.assertEqual(reddit, [{"u": "Niilack", "title": "Gift", "url": url,
+                                       "files": ["u:Niilack/Gift 01.png", "u:Niilack/Gift 02.png", "u:Niilack/Gift 10.png"]}])
+            self.assertEqual(self.get("/api/31days/files/u%3ANiilack/Gift%2001.png"), (200, b"panel Gift 01.png"))
+            self.assertEqual(self.get("/api/31days/files/u%3ANiilack/Gift%20notes.txt")[0], 404)
+            self.assertEqual(self.get("/api/31days/files/..%2Fsecret.png")[0], 404)
+            self.assertEqual(self.get("/api/31days/files/u%3ANiilack/..%2F..%2Fsecret.png")[0], 404)
+
     def test_api_settings_ratings(self):
         with mock.patch.object(self.serve, "settings", return_value={"ratings": {"e": "Explicit"}, "h_src": "x"}):
             self.assertEqual(json.loads(self.get("/api/settings")[1]), {"ratings": {"e": "Explicit"}})

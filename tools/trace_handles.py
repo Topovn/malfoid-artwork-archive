@@ -17,6 +17,7 @@ Then run tools/fetch_followers.py and tools/build_malfoid_gallery.py.
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import ssl
 import sys
@@ -82,7 +83,7 @@ def tweet_user(tweet_id: str) -> tuple[dict | None, str]:
                 raise SystemExit(f"TLS error talking to X: {e.reason}. Install certifi (pip install certifi).")
             time.sleep(backoff)
             backoff *= 2
-        except (TimeoutError, json.JSONDecodeError):
+        except (OSError, http.client.HTTPException, json.JSONDecodeError):  # dropped connection, timeout, cut-off reply
             time.sleep(backoff)
             backoff *= 2
     return None, "failed"

@@ -18,6 +18,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import ssl
 import sys
@@ -79,7 +80,7 @@ def get_json(url: str) -> tuple[int, dict | None]:
                 raise SystemExit(f"TLS error: {e.reason}. Install certifi (pip install certifi).")
             time.sleep(backoff)
             backoff *= 2
-        except (TimeoutError, json.JSONDecodeError):
+        except (OSError, http.client.HTTPException, json.JSONDecodeError):  # dropped connection, timeout, cut-off reply
             time.sleep(backoff)
             backoff *= 2
     return 0, None

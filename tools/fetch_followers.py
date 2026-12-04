@@ -21,6 +21,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import re
 import ssl
@@ -97,7 +98,7 @@ def fetch_profile(handle: str) -> tuple[str, dict | None, str]:
                 raise SystemExit(f"TLS error talking to FxTwitter: {e.reason}. Install certifi (pip install certifi).")
             time.sleep(backoff)
             backoff *= 2
-        except (TimeoutError, json.JSONDecodeError):
+        except (OSError, http.client.HTTPException, json.JSONDecodeError):  # dropped connection, timeout, cut-off reply
             time.sleep(backoff)
             backoff *= 2
     return key, None, "failed"

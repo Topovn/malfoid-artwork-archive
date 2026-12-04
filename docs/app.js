@@ -111,8 +111,18 @@
     next: $("#next"),
   };
 
-  const VIEWS = ["home", "random", "gallery", "timeline", "artists", "emotes", "days31"];
+  const VIEWS = ["home", "random", "gallery", "timeline", "artists", "emotes", "days31", "websites"];
   const DEFAULT_VIEW = VIEWS[0]; // shown at the bare address
+  const VIEW_TITLES = {
+    home: "The Malfoid Artwork Archive",
+    gallery: "Gallery View",
+    artists: "Artist Lookup",
+    timeline: "Malfoid History",
+    random: "Random Works",
+    emotes: "Malfoid Emotes",
+    days31: "#31DaysOfMalfoid",
+    websites: "Other Malfoid websites",
+  };
   const state = { q: "", artist: "", likes: "", date: "", followers: "", rating: "", kind: "", sort: "shuffle", seed: 0, week: "", page: 1, emotePage: 1, view: DEFAULT_VIEW };
   const PER_PAGE_OPTIONS = [50, 100, 150, 200, 250, 300];
   const DEFAULT_PER_PAGE = 100;
@@ -268,7 +278,7 @@
   function savePerPage(n) {
     try {
       localStorage.setItem("perPage", String(n));
-    } catch {}
+    } catch { }
   }
 
   const newSeed = () => 1 + Math.floor(Math.random() * (2 ** 32 - 1));
@@ -426,11 +436,11 @@
       if (state.rating && (state.rating === "none" ? !!it.r : it.r !== state.rating)) return false;
       const kindOk =
         state.kind === "lost" ? !!it.l
-        : state.kind === "pick" ? pickSet.has(it.f)
-        : state.kind === "comic" ? !!it.c
-        : state.kind === "video" ? isVideo(it)
-        : state.kind === "anim" ? it.k === "anim" && !isVideo(it)
-        : !state.kind || it.k === state.kind;
+          : state.kind === "pick" ? pickSet.has(it.f)
+            : state.kind === "comic" ? !!it.c
+              : state.kind === "video" ? isVideo(it)
+                : state.kind === "anim" ? it.k === "anim" && !isVideo(it)
+                  : !state.kind || it.k === state.kind;
       if (!kindOk) return false;
       if (q) {
         // An exact former handle finds the whole artist, including works saved under the new handle.
@@ -485,8 +495,8 @@
       out.length === items.length
         ? `${total} works by ${numberFmt.format(totalArtists())} artists`
         : state.artist
-        ? `${numberFmt.format(out.length)} of ${total} works` // the artist chip already names the one artist
-        : `${numberFmt.format(out.length)} of ${total} works · ${plural(artistsShown, "artist", "artists")}`;
+          ? `${numberFmt.format(out.length)} of ${total} works` // the artist chip already names the one artist
+          : `${numberFmt.format(out.length)} of ${total} works · ${plural(artistsShown, "artist", "artists")}`;
     el.empty.hidden = out.length > 0;
 
     renderChips();
@@ -1258,6 +1268,7 @@
     if (from) viewerReturnFocus = from;
     const it = list[index];
     resetGestures();
+    el.viewer.classList.toggle("bare", Boolean(it._bare));
     renderViewer(it);
     if (!el.viewer.open) {
       el.viewer.showModal();
@@ -1280,7 +1291,7 @@
     el.viewerMedia.replaceChildren(); // stops any playing video
     resetGestures();
     clearTimeout(tapTimer);
-    el.viewer.classList.remove("immersive");
+    el.viewer.classList.remove("immersive", "bare");
     document.documentElement.style.overflow = "";
     const pushClose = viewerPushed && !restoring;
     viewerPushed = false;
@@ -1292,8 +1303,8 @@
     }
     const g =
       state.view === "gallery" && viewerBase === filtered ? grid
-      : state.view === "random" && viewerBase === randomList ? randomGrid
-      : null;
+        : state.view === "random" && viewerBase === randomList ? randomGrid
+          : null;
     // The viewer may have stepped onto another page; show that page so the work is visible.
     if (g === grid && viewerIndex >= 0) {
       const page = Math.floor(viewerIndex / perPage) + 1;
@@ -1326,7 +1337,7 @@
     let host = "";
     try {
       host = new URL(url).hostname.toLowerCase();
-    } catch {}
+    } catch { }
     const site = SOURCE_SITES.find(([re]) => re.test(host));
     return site ? [`View on ${site[1]} ↗`, `${site[1]} ↗`] : ["View source ↗", "Source ↗"];
   }
@@ -1392,7 +1403,7 @@
     el.viewerNote.hidden = true;
     const alt = it.credit ? `Work by ${it.credit.name}, ${it.label}` : `Early Malfoid art, ${it.label}`;
     el.viewerMedia.replaceChildren(viewerImage(alt, it.e.thumb, it.e.full, it.e.w, it.e.h));
-    renderPages(null);
+    renderPages(it, it._bare ? viewerList : []);
     el.viewerPos.textContent = `${numberFmt.format(viewerIndex + 1)} of ${numberFmt.format(viewerList.length)}`;
     // The heading names the artist, or else the work's title (linked to its source).
     const heading = it.credit ? { text: it.credit.name, url: it.credit.url } : it.title && it.source ? { text: it.title, url: it.source } : null;
@@ -1518,13 +1529,12 @@
     renderViewerPick(it);
   }
 
-  // A dot under the picture for each image of a tweet with more than one, the shown one lit.
-  function renderPages(it) {
-    const pages = (it && it.t && tweetPages.get(it.t)) || [];
+  // A dot under the picture for each image of a tweet with more than one, or each page of a bare comic, the shown one lit.
+  function renderPages(it, pages = (it.t && tweetPages.get(it.t)) || []) {
     const many = pages.length > 1;
     el.viewerPages.hidden = !many;
     el.viewerPages.parentElement.classList.toggle("paged", many);
-    if (many) el.viewerPages.setAttribute("aria-label", `Image ${pages.indexOf(it) + 1} of ${pages.length} in this tweet`);
+    if (many) el.viewerPages.setAttribute("aria-label", `Page ${pages.indexOf(it) + 1} of ${pages.length}`);
     el.viewerPages.replaceChildren(
       ...(many ? pages : []).map((p) => {
         const dot = document.createElement("span");
@@ -1535,20 +1545,43 @@
     );
   }
 
-  // A tweet's images, when the viewer's list holds one card per tweet and so steps through them; none otherwise.
-  const bundledPages = (it) => (tweetLists.has(viewerBase) && it?.t && tweetPages.get(it.t)) || [];
+  // A tweet of several images most of which are comic pages, so the viewer reads them in order.
+  function isComicTweet(pages) {
+    return pages.length > 1 && pages.filter((p) => p.c).length * 2 > pages.length;
+  }
 
-  // Where a step lands, as [slot, work], or null past either end. On a list of tweets it goes through the shown
-  // tweet's images before the next tweet, and stepping back onto a tweet lands on its last image.
+  // A tweet's images, when the viewer steps through them as one: on a list holding one card per tweet, or for
+  // a comic anywhere. None otherwise.
+  function bundledPages(it) {
+    const pages = (it?.t && tweetPages.get(it.t)) || [];
+    return tweetLists.has(viewerBase) || isComicTweet(pages) ? pages : [];
+  }
+
+  // A bundled tweet's slot: where its first card sits in the list.
+  const tweetSlot = (t) => viewerBase.findIndex((it) => it.t === t);
+
+  // Where a step lands, as [slot, work], or null past either end. A bundled tweet stands at its first card's slot:
+  // a step goes through its images before leaving that slot, stepping back onto it lands on its last image, and
+  // its other cards further down the list are passed over. An image keeps its own slot when the list has it.
   function stepTarget(dir) {
     const it = viewerList[viewerIndex];
     const pages = bundledPages(it);
     const k = pages.indexOf(it) + dir;
-    if (pages.length && k >= 0 && k < pages.length) return [viewerIndex, pages[k]];
-    const j = viewerIndex + dir;
-    if (j < 0 || j >= viewerBase.length) return null;
-    const into = bundledPages(viewerBase[j]);
-    return [j, dir < 0 && into.length ? into[into.length - 1] : viewerBase[j]];
+    let from = pages.length ? tweetSlot(it.t) : -1;
+    if (from < 0) from = viewerIndex;
+    if (pages.length && k >= 0 && k < pages.length) {
+      const own = viewerBase.indexOf(pages[k]);
+      return [own >= 0 ? own : from, pages[k]];
+    }
+    for (let j = from + dir; j >= 0 && j < viewerBase.length; j += dir) {
+      const into = bundledPages(viewerBase[j]);
+      if (!into.length) return [j, viewerBase[j]];
+      if (tweetSlot(viewerBase[j].t) !== j) continue;
+      const page = dir < 0 ? into[into.length - 1] : into[0];
+      const own = viewerBase.indexOf(page);
+      return [own >= 0 ? own : j, page];
+    }
+    return null;
   }
 
   function stepViewer(dir) {
@@ -1598,8 +1631,8 @@
     const it = viewerList[viewerIndex];
     if (it) togglePick(it);
   });
-  el.prev.addEventListener("click", () => stepViewer(-1));
-  el.next.addEventListener("click", () => stepViewer(1));
+  el.prev.addEventListener("click", () => slideStep(-1));
+  el.next.addEventListener("click", () => slideStep(1));
   $("#close").addEventListener("click", closeViewer);
   el.viewerMore.addEventListener("click", () => {
     const it = viewerList[viewerIndex];
@@ -1619,8 +1652,8 @@
   });
   el.viewer.addEventListener("keydown", (e) => {
     if (e.target instanceof HTMLVideoElement && (e.key === "ArrowLeft" || e.key === "ArrowRight")) return;
-    if (e.key === "ArrowLeft") stepViewer(-1);
-    else if (e.key === "ArrowRight") stepViewer(1);
+    if (e.key === "ArrowLeft") slideStep(-1);
+    else if (e.key === "ArrowRight") slideStep(1);
   });
   // Whether a point falls on the picture itself. Images fill the stage with object-fit: contain,
   // so the bars beside a tall image (or above a wide one) belong to the <img> without being picture.
@@ -1663,6 +1696,13 @@
   const TAP_SLOP = 10; // px a finger may wander and still tap
   const DOUBLE_TAP_MS = 260;
   const SWIPE_STEP = 60; // px sideways that step to the next work
+  const SWIPE_FLICK = 0.4; // px/ms: a quick flick steps sooner
+  const SLIDE_GAP = 16; // px between the picture and its neighbour sliding in beside it
+  const SLIDE_MS = 320; // a released swipe, which carries on at the finger's pace and eases off
+  const SLIDE_EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)";
+  const STEP_MS = 420; // a step from rest by the arrows or keys, which picks up and eases off
+  const STEP_EASE = "cubic-bezier(0.65, 0, 0.35, 1)";
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const DISMISS_DIST = 110; // px down that close the viewer
   const DISMISS_SPEED = 0.6; // px/ms: a quick flick closes it sooner
   const touches = new Map(); // pointerId -> { x, y }
@@ -1721,6 +1761,71 @@
     const media = viewerClip();
     if (media) applyZoom(media, true);
     el.viewer.style.removeProperty("--dismiss");
+    dropPeek(true);
+  }
+
+  // ---------- Swipe carousel ----------
+  // While a finger swipes, the work a step would land on rides in beside the picture as its preview. On letting
+  // go the two slide on together: the picture out, the new work in from where its preview was.
+  let peek = null; // { dir, it, node, w } the neighbour beside the picture
+
+  const slideWidth = () => el.viewerMedia.clientWidth + SLIDE_GAP;
+  // A picture leaving the stage holds its last frame until it is removed.
+  const slide = (node, from, to, { duration = SLIDE_MS, easing = SLIDE_EASE, fill = "none" } = {}) =>
+    node.animate([{ transform: `translateX(${from}px)` }, { transform: `translateX(${to}px)` }], { duration, easing, fill });
+
+  // Lays a passing picture over the stage in the box the shown work has, unmoved by its transform.
+  function ghost(node, box) {
+    node.classList.add("viewer-ghost");
+    for (const k of ["left", "top", "width", "height"]) node.style[k] = box[k] + "px";
+    el.viewerMedia.append(node);
+    return node;
+  }
+  const boxOf = (media) => ({ left: media.offsetLeft, top: media.offsetTop, width: media.offsetWidth, height: media.offsetHeight });
+
+  function showPeek(dir, it, media, dx) {
+    if (!it || reduceMotion.matches) return dropPeek(false);
+    if (peek?.dir !== dir || peek.it !== it) {
+      dropPeek(false);
+      const img = document.createElement("img");
+      img.alt = "";
+      img.src = it._early ? it.e.thumb : thumbUrl(it);
+      peek = { dir, it, node: ghost(img, boxOf(media)), w: slideWidth() };
+    }
+    peek.node.style.transform = `translateX(${dx + dir * peek.w}px)`;
+  }
+
+  // Sends the neighbour back off the stage, or away at once.
+  function dropPeek(animate) {
+    if (!peek) return;
+    const { node, dir, w } = peek;
+    peek = null;
+    if (!animate) return node.remove();
+    const from = new DOMMatrix(getComputedStyle(node).transform).m41;
+    slide(node, from, dir * w, { duration: 220, fill: "forwards" }).onfinish = () => node.remove();
+  }
+
+  // Steps with the picture and its neighbour sliding on together, from where a finger let go or from rest for the
+  // arrows and keys. A step taken mid-slide first lands the one running.
+  function slideStep(dir, dx = 0) {
+    if (!stepTarget(dir)) return;
+    finishSlides();
+    const old = viewerClip();
+    const box = old && boxOf(old);
+    const w = peek?.w || slideWidth();
+    peek = null; // the step clears the stage, preview and all
+    stepViewer(dir);
+    if (!old || reduceMotion.matches) return;
+    if (old instanceof HTMLVideoElement) old.pause();
+    const pace = dx ? {} : { duration: STEP_MS, easing: STEP_EASE };
+    slide(ghost(old, box), dx, -dir * w, { ...pace, fill: "forwards" }).onfinish = () => old.remove();
+    const media = viewerClip();
+    if (media) slide(media, dx + dir * w, 0, pace);
+  }
+
+  // A new touch catches up with any slide still running.
+  function finishSlides() {
+    for (const a of el.viewerMedia.getAnimations({ subtree: true })) a.finish();
   }
 
   function pinchStart() {
@@ -1731,6 +1836,7 @@
   el.viewerMedia.addEventListener("pointerdown", (e) => {
     if (touches.size === 0) suppressClick = false; // a moved gesture leaves no click behind to clear it
     if (e.pointerType === "mouse") return;
+    if (touches.size === 0) finishSlides();
     el.viewerMedia.setPointerCapture(e.pointerId);
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (touches.size === 1) {
@@ -1741,6 +1847,7 @@
       el.viewer.style.removeProperty("--dismiss");
       if (!isImmersive()) setImmersive(true);
       else applyZoom(viewerImg()); // drop any half-done swipe offset
+      dropPeek(false);
       gesture = pinchStart();
     }
   });
@@ -1780,9 +1887,9 @@
       suppressClick = true;
       gesture.kind =
         zoom.s > 1 ? "pan"
-        : Math.abs(dx) > Math.abs(dy) ? "swipe"
-        : dy > 0 ? "dismiss"
-        : "none";
+          : Math.abs(dx) > Math.abs(dy) ? "swipe"
+            : dy > 0 ? "dismiss"
+              : "none";
     }
     if (gesture.kind === "pan") {
       const f = fit(media);
@@ -1791,9 +1898,11 @@
       zoom = { s: zoom.s, x: clamp(gesture.from.x + dx, -lx, lx), y: clamp(gesture.from.y + dy, -ly, ly) };
       applyZoom(media);
     } else if (gesture.kind === "swipe") {
-      const end = !stepTarget(dx > 0 ? -1 : 1);
+      const dir = dx > 0 ? -1 : 1;
+      const target = stepTarget(dir);
       media.classList.remove("settle");
-      media.style.transform = `translateX(${end ? dx / 4 : dx}px)`; // the first and last works resist
+      media.style.transform = `translateX(${target ? dx : dx / 4}px)`; // the first and last works resist
+      showPeek(dir, target?.[1], media, dx);
     } else if (gesture.kind === "dismiss") {
       const y = Math.max(0, dy);
       const p = Math.min(1, y / (window.innerHeight * 0.5));
@@ -1826,7 +1935,8 @@
       if (e.timeStamp - g.t0 < TAP_MS) onTap(e, g.target);
     } else if (g.kind === "swipe") {
       const dir = dx < 0 ? 1 : -1;
-      if (Math.abs(dx) > SWIPE_STEP && stepTarget(dir)) stepViewer(dir);
+      const flick = Math.abs(dx) > TAP_SLOP * 2 && Math.abs(dx) / (e.timeStamp - g.t0) > SWIPE_FLICK;
+      if ((Math.abs(dx) > SWIPE_STEP || flick) && stepTarget(dir)) slideStep(dir, dx);
       else settle();
     } else if (g.kind === "dismiss") {
       if (dy > DISMISS_DIST || (g.vy > DISMISS_SPEED && dy > 30)) closeViewer();
@@ -1865,6 +1975,7 @@
   function resetGestures() {
     touches.clear();
     gesture = null;
+    peek = null; // the new work's render clears the stage
     zoom = { s: 1, x: 0, y: 0 };
     el.viewer.style.removeProperty("--dismiss");
   }
@@ -2009,8 +2120,8 @@
         name === "pick"
           ? "Tap ♥ on any work to pick it"
           : name === "small"
-          ? "Follower counts haven't been fetched yet. Run tools/fetch_followers.py and rebuild."
-          : "Like counts haven't been fetched yet. Run tools/fetch_likes.py and rebuild.";
+            ? "Follower counts haven't been fetched yet. Run tools/fetch_followers.py and rebuild."
+            : "Like counts haven't been fetched yet. Run tools/fetch_likes.py and rebuild.";
       track.append(p);
     }
     list.forEach((it, i) => {
@@ -2703,14 +2814,14 @@
       by === "name"
         ? a.key < b.key ? -1 : a.key > b.key ? 1 : 0
         : by === "recent"
-        ? b.latest - a.latest
-        : by === "followers"
-        ? (b.followers ?? -1) - (a.followers ?? -1) || (a.key < b.key ? -1 : 1)
-        : by === "likes"
-        ? b.likes - a.likes || (a.key < b.key ? -1 : 1)
-        : by === "random"
-        ? artistRank(a.key, artistSeed) - artistRank(b.key, artistSeed) || (a.key < b.key ? -1 : 1)
-        : b.count - a.count || (a.key < b.key ? -1 : 1)
+          ? b.latest - a.latest
+          : by === "followers"
+            ? (b.followers ?? -1) - (a.followers ?? -1) || (a.key < b.key ? -1 : 1)
+            : by === "likes"
+              ? b.likes - a.likes || (a.key < b.key ? -1 : 1)
+              : by === "random"
+                ? artistRank(a.key, artistSeed) - artistRank(b.key, artistSeed) || (a.key < b.key ? -1 : 1)
+                : b.count - a.count || (a.key < b.key ? -1 : 1)
     );
     el.artistCount.textContent = plural(list.length === artistStats.size ? totalArtists() : list.length, "artist", "artists");
 
@@ -2882,8 +2993,9 @@
 
   // ---------- #31Days ----------
   // The owner's #31DaysOfMalfoid watch, in the admin view only: posts with the tag by artists already in the Malfoid
-  // folder, kept by tools/private/days31.py and served by tools/serve.py. Each card opens the post on X. Anywhere the
-  // list can't load (the published site, the visitor view) the page sends the visitor home.
+  // folder, kept by tools/private/days31.py and served by tools/serve.py. Each card opens the post on X. Comics posted
+  // on Reddit come first, each shown whole: every panel at once, in reading order. Anywhere the list can't load (the
+  // published site, the visitor view) the page sends the visitor home.
   let days31Request = null;
 
   function leaveDays31() {
@@ -2924,7 +3036,50 @@
     return li;
   }
 
-  function renderDays31(posts) {
+  function days31Comic(comic) {
+    const section = document.createElement("section");
+    section.className = "d31-comic";
+    const h = document.createElement("h3");
+    const link = document.createElement("a");
+    link.href = comic.url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    const title = document.createElement("b");
+    title.textContent = comic.title;
+    link.append(title, ` by u/${comic.u}`);
+    h.append(link);
+    const panels = document.createElement("ol");
+    panels.className = "d31-panels";
+    // The viewer shows the comic bare: the page, the arrows and its page dots, with none of a work's details.
+    const pages = comic.files.map((file, i) => {
+      const src = "api/31days/files/" + file.split("/").map(encodeURIComponent).join("/");
+      return { _early: true, _bare: true, e: { thumb: src, full: src }, label: `${comic.title}, page ${i + 1}`, links: [] };
+    });
+    panels.append(
+      ...pages.map(({ e: { full: src } }, i) => {
+        const li = document.createElement("li");
+        const a = document.createElement("a");
+        a.href = src;
+        a.addEventListener("click", (ev) => {
+          if (ev.button || ev.metaKey || ev.ctrlKey || ev.shiftKey) return; // a new tab when asked for
+          ev.preventDefault();
+          openViewer(i, pages, a);
+        });
+        const img = document.createElement("img");
+        img.alt = `Panel ${i + 1}`;
+        img.decoding = "async";
+        img.loading = "lazy";
+        img.src = src;
+        a.append(img);
+        li.append(a);
+        return li;
+      })
+    );
+    section.append(h, panels);
+    return section;
+  }
+
+  function renderDays31(posts, comics) {
     const days = new Map();
     for (const post of posts) {
       if (!post.m?.length) continue;
@@ -2932,6 +3087,7 @@
       days.get(post.day).push(post);
     }
     $("#days31-list").replaceChildren(
+      ...comics.map(days31Comic),
       ...[...days.keys()].sort((a, b) => b - a).map((day) => {
         const section = document.createElement("section");
         section.className = "d31-day";
@@ -2953,7 +3109,7 @@
         if (!res.ok) throw new Error(res.status + " " + res.statusText);
         return res.json();
       })
-      .then((data) => renderDays31(data.posts || []))
+      .then((data) => renderDays31(data.posts || [], data.reddit || []))
       .catch((err) => {
         console.error(err);
         leaveDays31();
@@ -2964,9 +3120,9 @@
   }
 
   // Home carries the stats line, whose "i" opens and closes its coverage note; the choice lasts for the browser tab's visit.
-  // Every other page drops the line and shows its note outright. The main site's Gallery, Artists and Random have none.
+  // Every other page drops the line and shows its note outright. The main site's Gallery, Artists, Random and Websites have none.
   // The note starts open, except in the admin view (tools/serve.py with the eye on), which starts with it closed.
-  const hasNote = (view) => !["gallery", "artists", "random"].includes(view);
+  const hasNote = (view) => !["gallery", "artists", "random", "websites"].includes(view);
   const NOTE_CLOSED_KEY = "malfoid-note-closed-home";
   let noteChoice = null; // "1" closed, "0" opened during this visit
   try {
@@ -2983,6 +3139,7 @@
   }
 
   function showView() {
+    $("#hero-title").textContent = VIEW_TITLES[state.view];
     el.heroMeta.hidden = state.view !== "home";
     $("#hero-notes").hidden = !hasNote(state.view);
     setNotes(hasNote(state.view) && !(state.view === "home" && homeNoteClosed));
@@ -3045,9 +3202,9 @@
 
     const list =
       state.view === "random" ? randomList
-      : state.view === "timeline" ? tlView.list
-      : state.view === "gallery" ? filtered
-      : null;
+        : state.view === "timeline" ? tlView.list
+          : state.view === "gallery" ? filtered
+            : null;
     const idx = work && list ? slotOf(list, work) : -1;
     viewerPushed = false;
     restoring = true; // opening or closing the viewer here must not write history
@@ -3085,14 +3242,11 @@
 
   // ---------- Theme ----------
 
+  // The switch at the bottom of the More menu: on is dark.
   const themeBtn = $("#theme-toggle");
   const systemDark = window.matchMedia("(prefers-color-scheme: dark)");
   const currentTheme = () => document.documentElement.dataset.theme || (systemDark.matches ? "dark" : "light");
-  const labelTheme = () => {
-    const next = currentTheme() === "dark" ? "light" : "dark";
-    themeBtn.setAttribute("aria-label", `Switch to ${next} theme`);
-    themeBtn.title = `Switch to ${next} theme`;
-  };
+  const labelTheme = () => themeBtn.setAttribute("aria-checked", String(currentTheme() === "dark"));
   themeBtn.addEventListener("click", () => {
     const next = currentTheme() === "dark" ? "light" : "dark";
     document.documentElement.dataset.theme = next;
@@ -3278,7 +3432,7 @@
       el.lostNote.append(
         strong,
         " are works whose original post on Twitter is gone: either deleted by the artist, account no longer exists or suspended. " +
-          "The art was saved before it disappeared, so it stays here with an orange tag, but its link to Twitter no longer opens"
+        "The art was saved before it disappeared, so it stays here with an orange tag, but its link to Twitter no longer opens"
       );
     }
   }

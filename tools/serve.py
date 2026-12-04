@@ -12,7 +12,9 @@ data/picks.json. This server serves the gallery folder like `python3 -m http.ser
     PUT /api/hmarks  replace them (stored in data/private/h_marks.json; tools/private/move_h_marked.py moves them)
     GET /api/settings  the extra rating names from the owner's private settings, {"ratings": {...}}
     GET /api/31days  the #31Days page's posts, kept by tools/private/days31.py in data/private/31days/posts.json,
-                     and GET /api/31days/thumbs/<name>.jpg their previews
+                     and GET /api/31days/thumbs/<name>.jpg their previews; "reddit" adds the challenge's Reddit comics
+                     listed in data/private/31days/reddit.json, with their panels from Malfoid/31Days/u:<user>/
+                     at GET /api/31days/files/u:<user>/<title> <NN>.<ext>
     GET /api/media   {"local": true, "files": [...], "name": "<folder>", "h": <holds __H.txt>, "a": <holds ___A.txt>}
                      when full-size files
                      come from a folder on this machine, else {"local": false}; "pick" says whether this browser may
@@ -68,7 +70,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from site_paths import FULL_SITE, settings  # noqa: E402
+from site_paths import FULL_SITE, HARVEST_ROOT, settings  # noqa: E402
 from caches import folder_keys, read_cache, write_cache  # noqa: E402
 # caches.folder_keys imports the build on its first call; loading it now, with the rest, keeps a server that runs for
 # days from pairing these modules with a newer build that no longer fits them (the save then fails with no answer).
@@ -95,6 +97,9 @@ A_MARKER = "___A.txt"  # the owner's folder; any other folder hides the home pag
 DAYS31 = ROOT / "data" / "private" / "31days"  # the admin view's #31Days page; never published
 DAYS31_THUMBS = "/api/31days/thumbs/"
 DAYS31_THUMB_RE = re.compile(r"[\w-]+\.jpg")
+DAYS31_FOLDER = HARVEST_ROOT / "Malfoid" / "31Days"  # the challenge's downloads; Reddit ones sit in u:<user>/
+DAYS31_FILES = "/api/31days/files/"
+PANEL_EXTS = (".png", ".jpg", ".jpeg", ".webp", ".gif")
 LOOPBACK = "127.0.0.1"
 
 
@@ -182,6 +187,21 @@ def read_comics() -> dict:
     return {k: [f for f in data.get(k, []) if isinstance(f, str)] for k in ("comic", "art")}
 
 
+def reddit_comics() -> list[dict]:
+    """The #31Days Reddit comics listed in reddit.json ({"posts": [{"u", "title", "url"}]}), each with its panels:
+    the files named "<title> <NN>.<ext>" in Malfoid/31Days/u:<user>/, in number order. A comic with none is left out."""
+    listed = DAYS31 / "reddit.json"
+    comics = []
+    for post in json.loads(listed.read_text()).get("posts", []) if listed.is_file() else []:
+        folder = DAYS31_FOLDER / f"u:{post['u']}"
+        panel = re.compile(re.escape(post["title"]) + r" (\d+)(\.\w+)", re.I)
+        found = sorted((int(m[1]), f.name) for f in folder.glob("*") if (m := panel.fullmatch(f.name))
+                       and m[2].lower() in PANEL_EXTS) if folder.is_dir() else []
+        if found:
+            comics.append({**post, "files": [f"u:{post['u']}/{name}" for _, name in found]})
+    return comics
+
+
 def validate_comics(body: object) -> dict:
     if not isinstance(body, dict):
         raise ValueError('expected {"comic": [...], "art": [...]}')
@@ -214,6 +234,11 @@ class Handler(SimpleHTTPRequestHandler):
             found = self.media.find(rel[len(MEDIA_PREFIX):]) if self.media else None
             # A path that can't exist, so a work missing from the folder is a plain 404.
             return str(found) if found else str(Path(self.directory) / ".missing")
+        if rel.startswith(DAYS31_FILES):
+            folder = DAYS31_FOLDER.resolve()
+            found = (folder / rel[len(DAYS31_FILES):]).resolve()
+            ok = found.is_relative_to(folder) and found.suffix.lower() in PANEL_EXTS and found.is_file()
+            return str(found) if ok else str(Path(self.directory) / ".missing")
         if rel.startswith(DAYS31_THUMBS):
             name = rel[len(DAYS31_THUMBS):]
             ok = DAYS31_THUMB_RE.fullmatch(name)
@@ -352,7 +377,9 @@ class Handler(SimpleHTTPRequestHandler):
             self._json(HTTPStatus.OK, {"ratings": settings().get("ratings", {})})
         elif self._path() == "/api/31days":
             posts = DAYS31 / "posts.json"
-            self._json(HTTPStatus.OK, json.loads(posts.read_text()) if posts.is_file() else {"scanned": "", "posts": []})
+            data = json.loads(posts.read_text()) if posts.is_file() else {"scanned": "", "posts": []}
+            reddit = reddit_comics()
+            self._json(HTTPStatus.OK, {**data, "reddit": reddit} if reddit else data)
         else:
             super().do_GET()
 

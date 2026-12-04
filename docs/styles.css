@@ -267,6 +267,15 @@ button, input, select { font: inherit; color: inherit; }
 .d31-grid .d31-card { position: relative; aspect-ratio: 3 / 4; contain: content; }
 .d31-card .card-hit { cursor: pointer; }
 .badges .badge-saved { background: #2f7d4f; margin-left: auto; }
+/* A Reddit comic, shown whole: its panels in reading order, four across on wide screens and two on phones */
+.d31-comic { margin-top: 24px; }
+.d31-comic h3 { margin: 0 0 12px; font-size: 18px; font-weight: 400; }
+.d31-comic h3 a { color: var(--text); text-decoration: none; }
+.d31-comic h3 a::after { content: " \2197"; color: var(--muted); }
+.d31-comic h3 a:hover b { color: var(--accent); }
+.d31-panels { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(calc(50% - 3px), 300px), 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
+.d31-panels a { display: block; overflow: hidden; border: 1px solid var(--border); border-radius: 6px; background: #fff; }
+.d31-panels img { display: block; width: 100%; height: auto; }
 
 /* Emotes */
 .emotes { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin: 0; padding: 16px 0 0; list-style: none; }
@@ -336,28 +345,75 @@ button, input, select { font: inherit; color: inherit; }
 .emote-stage img { -webkit-user-drag: none; }
 .emote-viewer .emote-download { grid-column: 2; border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
 .emote-viewer .emote-download:hover { filter: brightness(1.08); }
-.theme-toggle {
-  display: grid;
-  place-items: center;
+/* The theme switch closes the More menu; on is dark, and the knob carries the sun or the moon. */
+.nav-menu-theme {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 4px;
+  padding: 10px 10px 6px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 500;
+}
+.theme-switch {
+  position: relative;
   flex: none;
-  width: 36px;
-  height: 36px;
+  width: 46px;
+  height: 26px;
   padding: 0;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 999px;
+  background: var(--border);
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+.theme-switch:hover { border-color: var(--accent); }
+.theme-switch[aria-checked="true"] { border-color: var(--accent); background: var(--accent); }
+.theme-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
   background: var(--surface);
   color: var(--text);
-  cursor: pointer;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 25%);
+  transition: transform 0.15s ease;
 }
-.theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
-.theme-toggle svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.theme-toggle .sun { display: none; }
-:root[data-theme="dark"] .theme-toggle .sun { display: block; }
-:root[data-theme="dark"] .theme-toggle .moon { display: none; }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .theme-toggle .sun { display: block; }
-  :root:not([data-theme="light"]) .theme-toggle .moon { display: none; }
+.theme-switch[aria-checked="true"] .theme-knob { transform: translateX(20px); color: var(--accent); }
+.theme-knob svg { grid-area: 1 / 1; width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; }
+.theme-switch[aria-checked="true"] .sun, .theme-switch[aria-checked="false"] .moon { display: none; }
+
+/* Websites */
+.sites { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 16px 0 0; list-style: none; }
+.site {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  height: 100%;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
 }
+.site:hover { border-color: var(--accent); }
+.site img, .site-blank { display: block; width: 100%; height: auto; aspect-ratio: 1200 / 630; margin-bottom: 6px; border-radius: 8px; object-fit: cover; background: var(--surface-2); }
+.site-blank { display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 16px 24px; }
+.site-blank-name { color: var(--accent); font-size: 28px; font-weight: 700; letter-spacing: -0.01em; }
+.site-blank-tagline { color: var(--text); font-size: 15px; }
+.site-title, .site-brief { padding: 0 4px; }
+.site-title::after { content: " \2197"; color: var(--muted); }
+.site-name { font-size: 16px; font-weight: 600; }
+.site-by, .site-brief { color: var(--muted); font-size: 14px; }
+.site-brief { padding-bottom: 2px; line-height: 1.4; }
 
 /* Hero */
 main { max-width: 1600px; margin: 0 auto; padding: 0 var(--gutter); }
@@ -938,8 +994,11 @@ main { max-width: 1600px; margin: 0 auto; padding: 0 var(--gutter); }
   justify-content: center;
   padding: 24px 72px;
   touch-action: none; /* the viewer handles swipes and pinches itself */
+  overflow-x: clip; /* a neighbour sliding in stays on the stage */
 }
 .viewer-media .settle { transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
+/* A picture sliding on or off the stage beside the shown one, in that work's box. */
+.viewer-media .viewer-ghost { position: absolute; pointer-events: none; }
 .viewer-info { opacity: calc(1 - var(--dismiss, 0) * 5); } /* gone early in a swipe down, so its text never sits over the page */
 .viewer-media img, .viewer-media video {
   width: 100%;
@@ -971,6 +1030,10 @@ main { max-width: 1600px; margin: 0 auto; padding: 0 var(--gutter); }
 .viewer-nav:disabled { opacity: 0.25; cursor: default; }
 .viewer-nav.prev { left: 12px; }
 .viewer-nav.next { right: 12px; }
+/* A bare comic page: the picture, its arrows and page dots, and a close button where the details would be. */
+.viewer.bare[open] { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+.viewer.bare .viewer-info { position: absolute; top: 0; right: 0; padding: 0; border: 0; background: none; overflow: visible; }
+.viewer.bare .viewer-info > :not(.viewer-close) { display: none; }
 /* Page dots under the picture for a tweet with more than one image. */
 .viewer:not(.immersive) .paged .viewer-media { padding-bottom: 44px; }
 .viewer-pages {
@@ -1098,6 +1161,7 @@ main { max-width: 1600px; margin: 0 auto; padding: 0 var(--gutter); }
   .viewer:not(.immersive) .paged .viewer-media { padding-bottom: 30px; }
   .viewer-pages { bottom: 11px; }
   .viewer-nav { width: 36px; height: 56px; margin-top: -28px; font-size: 26px; background: rgb(0 0 0 / 45%); }
+  .viewer-nav:hover { background: rgb(0 0 0 / 65%); } /* over the picture, the wide layout's light hover would vanish on white */
   .viewer-nav:disabled { opacity: 0; }
   .viewer-nav::before { content: none; } /* the arrows sit over the picture here, where swipes need the room */
   .viewer-nav.prev { left: 6px; }
@@ -1140,10 +1204,14 @@ main { max-width: 1600px; margin: 0 auto; padding: 0 var(--gutter); }
   .viewer-nav { width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
 }
 
+@media (max-width: 900px) {
+  .sites { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 @media (max-width: 640px) {
+  .sites { grid-template-columns: 100%; }
   .topbar-inner { gap: 12px; height: 56px; }
   .nav { gap: 2px; }
-  .theme-toggle { width: 32px; height: 32px; }
   .nav a, .nav-more-btn { padding: 6px 9px; font-size: 14px; }
   .emotes { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .emote img { padding: 4px 4px 0; }
@@ -1192,7 +1260,7 @@ main { max-width: 1600px; margin: 0 auto; padding: 0 var(--gutter); }
   .pager .pager-step { flex: 1 1 0; }
 }
 
-/* The four tabs share the bar with the icon, the theme button and, for the owner, the admin toggle. */
+/* The four tabs share the bar with the icon and, for the owner, the admin toggle. */
 @media (max-width: 440px) {
   .brand-text { display: none; }
   .folder-chip { display: none; } /* no room beside the tabs; the folder is changed on the computer anyway */
@@ -1479,9 +1547,6 @@ main { max-width: 1600px; margin: 0 auto; padding: 0 var(--gutter); }
 }
 
 /* Timeline view: a rail down the left with a red line that follows the scroll */
-.tl-intro { padding: 8px 0 4px; }
-.tl-intro h2 { margin: 0; font-size: 26px; letter-spacing: -0.01em; }
-.tl-intro p { max-width: 760px; margin: 6px 0 0; color: var(--muted); }
 .tl { position: relative; margin-top: 20px; padding-left: 40px; }
 .tl-rail { position: absolute; top: 0; bottom: 0; left: 11px; width: 2px; border-radius: 2px; background: var(--border); }
 .tl-progress { width: 100%; height: 0; border-radius: inherit; background: var(--tl-red); }
@@ -1512,7 +1577,6 @@ main { max-width: 1600px; margin: 0 auto; padding: 0 var(--gutter); }
 .tl-card-early img { object-fit: contain; object-position: center; }
 
 @media (max-width: 640px) {
-  .tl-intro h2 { font-size: 22px; }
   .tl { padding-left: 30px; }
   .tl-rail { left: 7px; }
   .tl-dot { left: -28px; }

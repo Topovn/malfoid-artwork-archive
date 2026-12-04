@@ -1,5 +1,6 @@
 # Devlog
 
+- **05/12/2026**: In the gallery the viewer keeps a comic post's pages together, stepping through all of them before the next work, and stepping between works slides smoothly, on phones with the next picture riding in beside the current one as you swipe, a new Websites page under More shows other Malfoid fan-made websites with their banners, and the light/dark theme switch moves to the bottom of the More menu
 - **01/12/2026**: The viewer steps through every image of a multi-image post, from the home shelves and Random too, with page dots under the picture
 - **29/11/2026**: The archive now supports running locally in any folder layout, showing the works your folder holds full-size offline, with a folder button to switch folders (see run-locally.md)
 - **27/11/2026**: An Emotes page added with an animated gallery of emotes by u/CuteAssTigerENVtuber to view and download, and Timeline, Random and Emotes sit under a new More menu
