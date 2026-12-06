@@ -43,6 +43,7 @@ from PIL import Image, ImageOps
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import detect_comics  # noqa: E402
+import detect_doodles  # noqa: E402
 from caches import read_cache  # noqa: E402
 from fetch_likes import SETTLE_DAYS  # noqa: E402
 from site_paths import (  # noqa: E402
@@ -416,6 +417,11 @@ def main() -> int:
     # Comics: tools/detect_comics.py measures each still image; the owner's corrections in data/comics.json win.
     comic_feats = read_cache(detect_comics.FEATURES)
     comic_fixes = read_cache(detect_comics.DECISIONS, groups=("comic", "art"))
+    # Doodles: tools/detect_doodles.py scans the Malfoid folder; the owner's corrections in data/doodles.json win.
+    doodle_feats = read_cache(detect_doodles.FEATURES)
+    doodle_fixes = read_cache(detect_doodles.DECISIONS, groups=detect_doodles.GROUPS)
+    texts_path = DATA / "texts.json"
+    text_cache = read_cache(texts_path)
     estimates_path = DATA / "like_estimates.json"
     estimates = read_cache(estimates_path, groups=("tweets",)).get("tweets", {})
 
@@ -471,6 +477,9 @@ def main() -> int:
             item["r"] = booru["rating"]
         if item["k"] == "art" and detect_comics.is_comic(p.name, comic_feats.get(p.name), comic_fixes):
             item["c"] = 1
+        if item["k"] == "art" and detect_doodles.is_doodle(
+                p.name, handle, text_cache.get(tweet, {}).get("text"), doodle_feats.get(p.name), doodle_fixes):
+            item["m"] = 1
         if tweet in likes and likes[tweet].get("likes") is not None:
             item["v"] = likes[tweet]["likes"]
             fetched = likes[tweet].get("at")
@@ -505,8 +514,6 @@ def main() -> int:
 
     add_young_ranks(items, young_tweets)
 
-    texts_path = DATA / "texts.json"
-    text_cache = read_cache(texts_path)
     public = [it for it in items if "z" not in it and "j" not in it]
 
     def copy_totals(works: list[dict]) -> dict:

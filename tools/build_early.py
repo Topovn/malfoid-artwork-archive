@@ -2,10 +2,12 @@
 """Build the anonymized early-art set for the Timeline view.
 
 Reads the works listed in data/early_years.json from folders inside Malfoid/ ('dir', default '_Early Arts').
+A work named after a subfolder is a comic: its images, in file-name order, become its pages,
+published one after another with a shared 'g' (the first page's id) so the viewer reads them as one work.
 The handles in those filenames belong to reposters, not the artists, so nothing identifying is published:
 files get neutral names like 2013-1, are converted to sRGB and re-encoded with no metadata,
 and docs/data/early.json carries only years and labels.
-Entries the owner marks with a 'credit' (artist name and link), a public 'source' link, a 'title' and extra 'links' are published with them.
+Entries the owner marks with a 'credit' (artist name and link), a public 'source' link, a 'title', the source post's 'text' and extra 'links' are published with them.
 An entry with a 'posted' time sits on its exact day of the Timeline; the rest sit under their year label.
 These works never enter the main manifest, the gallery, the shelves or the artist list.
 
@@ -32,6 +34,7 @@ THUMB_WIDTH = 400
 FULL_MAX_WIDTH = 1600
 QUALITY = {"thumb": 72, "full": 85}
 SRGB = ImageCms.createProfile("sRGB")
+IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".gif", ".webp"}
 
 
 def clean_rgb(path: Path) -> Image.Image:
@@ -57,48 +60,76 @@ def save_webp(im: Image.Image, width: int, dest: Path, quality: int) -> tuple[in
     return im.width, im.height
 
 
+def pages(path: Path) -> list[Path]:
+    """The work's images: the file itself, or a comic folder's images in file-name order."""
+    if path.is_file():
+        return [path]
+    return sorted(p for p in path.iterdir() if p.is_file() and p.suffix.lower() in IMAGE_EXTS)
+
+
+def build_entry(src: Path, wid: str, meta: dict, group: str | None, wanted: set[str]) -> dict:
+    """Write one image's thumbnail and full size, and return its published entry."""
+    im = clean_rgb(src)
+    thumb, full = OUT_DIR / f"{wid}.webp", OUT_DIR / f"{wid}-full.webp"
+    w, h = save_webp(im, THUMB_WIDTH, thumb, QUALITY["thumb"])
+    fw, fh = save_webp(im, FULL_MAX_WIDTH, full, QUALITY["full"])
+    wanted |= {thumb.name, full.name}
+    entry = {
+        "id": wid, "year": meta["year"], "label": meta["label"],
+        "thumb": f"early/{thumb.name}", "full": f"early/{full.name}",
+        "w": w, "h": h, "fw": fw, "fh": fh,
+    }
+    # A comic's pages share the id of its first page.
+    if group:
+        entry["g"] = group
+    # Only works the owner chose to credit carry an artist name; a source link is published when given.
+    # Private reposter wording lives in "note" and is never published.
+    if meta.get("credit"):
+        entry["credit"] = {"name": meta["credit"]["name"], "url": meta["credit"]["url"]}
+    if meta.get("source", "").startswith("https://"):
+        entry["source"] = meta["source"]
+    if meta.get("title"):
+        entry["title"] = meta["title"]
+    if meta.get("date"):
+        entry["d"] = meta["date"]  # the source's posting day, shown in the viewer only; 'posted' places a work on the Timeline
+    if meta.get("text"):
+        entry["n"] = meta["text"]  # the source post's own text, shown where a tweet's text would be
+    # An exact posting time (ms) puts the work on its day of the Timeline instead of under its year.
+    if meta.get("posted"):
+        entry["p"] = round(datetime.fromisoformat(meta["posted"]).timestamp() * 1000)
+    links = [{"label": l["label"], "url": l["url"]} for l in meta.get("links", []) if l.get("url", "").startswith("https://")]
+    if links:
+        entry["links"] = links
+    return entry
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", default=str(Path.home() / "Downloads/twitter_media_harvest/Malfoid"))
     args = ap.parse_args()
     root = Path(args.root).expanduser()
-    works = json.loads(MAPPING.read_text())["works"]
+    works = {f: m for f, m in json.loads(MAPPING.read_text())["works"].items() if not m.get("hidden")}
     path_of = {f: root / works[f].get("dir", "_Early Arts") / f for f in works}
 
-    missing = [str(p) for p in path_of.values() if not p.is_file()]
+    missing = [str(p) for p in path_of.values() if not p.exists()]
     if missing:
         sys.exit(f"Missing: {missing}")
+    pages_of = {f: pages(p) for f, p in path_of.items()}
+    empty = [str(path_of[f]) for f, ps in pages_of.items() if not ps]
+    if empty:
+        sys.exit(f"No images in: {empty}")
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     entries, counters, wanted = [], {}, set()
     for f in sorted(works, key=lambda f: (works[f]["year"], f)):
         meta = works[f]
-        counters[meta["year"]] = counters.get(meta["year"], 0) + 1
-        wid = f"{meta['year']}-{counters[meta['year']]}"
-        im = clean_rgb(path_of[f])
-        thumb, full = OUT_DIR / f"{wid}.webp", OUT_DIR / f"{wid}-full.webp"
-        w, h = save_webp(im, THUMB_WIDTH, thumb, QUALITY["thumb"])
-        fw, fh = save_webp(im, FULL_MAX_WIDTH, full, QUALITY["full"])
-        wanted |= {thumb.name, full.name}
-        entries.append({
-            "id": wid, "year": meta["year"], "label": meta["label"],
-            "thumb": f"early/{thumb.name}", "full": f"early/{full.name}",
-            "w": w, "h": h, "fw": fw, "fh": fh,
-        })
-        # Only works the owner chose to credit carry an artist name; a source link is published when given.
-        # Private reposter wording lives in "note" and is never published.
-        if meta.get("credit"):
-            entries[-1]["credit"] = {"name": meta["credit"]["name"], "url": meta["credit"]["url"]}
-        if meta.get("source", "").startswith("https://"):
-            entries[-1]["source"] = meta["source"]
-        if meta.get("title"):
-            entries[-1]["title"] = meta["title"]
-        # An exact posting time (ms) puts the work on its day of the Timeline instead of under its year.
-        if meta.get("posted"):
-            entries[-1]["p"] = round(datetime.fromisoformat(meta["posted"]).timestamp() * 1000)
-        links = [{"label": l["label"], "url": l["url"]} for l in meta.get("links", []) if l.get("url", "").startswith("https://")]
-        if links:
-            entries[-1]["links"] = links
+        group = None
+        for page in pages_of[f]:
+            counters[meta["year"]] = counters.get(meta["year"], 0) + 1
+            wid = f"{meta['year']}-{counters[meta['year']]}"
+            if len(pages_of[f]) > 1:
+                group = group or wid
+            entries.append(build_entry(page, wid, meta, group, wanted))
 
     for stale in OUT_DIR.iterdir():
         if stale.name not in wanted:

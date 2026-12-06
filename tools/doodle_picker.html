@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<!-- The owner's doodle picker, served only by tools/serve.py at /doodle-picker. Most candidates are doodles, so
+     tap the ones that aren't, then Next: tapped works are saved as not doodles, the rest as doodles, through
+     PUT /api/doodles. Previous goes back through the batches saved since the page opened; Next saves them again.
+     /doodle-picker?review shows instead the marks the classifier strongly disagrees with, as marked; works saved
+     there are kept in this browser and not shown for review again. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Doodle picker</title>
+<style>
+  :root { color-scheme: dark; --bg: #121514; --panel: #1b201e; --line: #2c3431; --text: #e6ece9; --dim: #8b9792; --accent: #3fb391; --miss: #f08a7e; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.4 system-ui, sans-serif; }
+  header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 12px; padding: 12px 16px;
+    background: var(--bg); border-bottom: 1px solid var(--line); }
+  h1 { margin: 0; font-size: 18px; flex: 1; }
+  #left { color: var(--dim); font-variant-numeric: tabular-nums; }
+  button { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+    padding: 8px 16px; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  select { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+    padding: 7px 10px; }
+  .artist { position: absolute; left: 6px; bottom: 6px; max-width: calc(100% - 12px); padding: 2px 8px; border-radius: 6px;
+    background: rgba(18, 21, 20, .85); color: var(--text); font-size: 13px; font-weight: 600;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #next { background: var(--accent); border-color: var(--accent); color: #0b1310; font-weight: 600; }
+  main { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; padding: 16px; }
+  main { user-select: none; -webkit-user-select: none; }
+  .tile { position: relative; padding: 0; aspect-ratio: 1; overflow: hidden; background: #fff; border: 3px solid transparent; }
+  .tile img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .tile[aria-pressed="true"] { border-color: var(--miss); }
+  .tile[aria-pressed="true"] img { opacity: .35; }
+  .tile[aria-pressed="true"]::after { content: "Not doodle"; position: absolute; top: 6px; left: 6px; padding: 2px 8px;
+    border-radius: 6px; background: var(--miss); color: #1a0d0b; font-size: 13px; font-weight: 600; }
+  #error { color: var(--miss); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Doodles</h1>
+  <span id="error" role="alert"></span>
+  <span id="left"></span>
+  <select id="order" aria-label="Order">
+    <option value="rank">Likeliest</option>
+    <option value="artist">By artist</option>
+  </select>
+  <button id="prev" type="button" disabled>Previous</button>
+  <button id="next" type="button" disabled>Next</button>
+</header>
+<main id="grid" aria-label="Candidates"></main>
+<script>
+  const BATCH = 40;
+  const REVIEW = new URLSearchParams(location.search).has("review");
+  if (REVIEW) document.querySelector("h1").textContent = "Review";
+  const grid = document.getElementById("grid");
+  const prev = document.getElementById("prev");
+  const next = document.getElementById("next");
+  const left = document.getElementById("left");
+  const error = document.getElementById("error");
+  const order = document.getElementById("order");
+  order.value = localStorage.getItem("doodlePickerOrder") === "artist" ? "artist" : "rank";
+  let queue = []; // works not saved yet
+  const saved = []; // the batches saved since the page opened, for Previous
+  let pos = null; // the saved batch on screen, or null for the next unsaved one
+  // Works tapped as not doodles, kept in this browser so a reload doesn't lose an unsaved batch's taps.
+  const TAPPED_KEY = REVIEW ? "doodlePickerReviewTapped" : "doodlePickerTapped";
+  const tapped = new Set(JSON.parse(localStorage.getItem(TAPPED_KEY) || "[]"));
+  const keepTapped = () => localStorage.setItem(TAPPED_KEY, JSON.stringify([...tapped]));
+  const REVIEWED_KEY = "doodlePickerReviewed";
+  const reviewed = new Set(JSON.parse(localStorage.getItem(REVIEWED_KEY) || "[]"));
+
+  function mark(tile, on) {
+    if (on) tapped.add(tile.dataset.f);
+    else tapped.delete(tile.dataset.f);
+    tile.setAttribute("aria-pressed", String(on));
+  }
+
+  // Press on a tile and drag across others to mark them all the way the first one went; let go to stop.
+  // Near the top or bottom of the window the page scrolls along.
+  let paint = null; // { on, x, y } while dragging
+  let scrolling = 0;
+  const tileAt = (x, y) => document.elementFromPoint(x, y)?.closest(".tile");
+  function paintAt(x, y) {
+    paint.x = x;
+    paint.y = y;
+    const t = tileAt(x, y);
+    if (t && tapped.has(t.dataset.f) !== paint.on) mark(t, paint.on);
+  }
+  function edgeScroll() {
+    scrolling = 0;
+    if (!paint) return;
+    const edge = 80, h = innerHeight;
+    const dy = paint.y < edge ? -(edge - paint.y) / 4 : paint.y > h - edge ? (paint.y - (h - edge)) / 4 : 0;
+    if (dy) {
+      scrollBy(0, dy);
+      paintAt(paint.x, paint.y);
+    }
+    scrolling = requestAnimationFrame(edgeScroll);
+  }
+  grid.addEventListener("pointerdown", (e) => {
+    const t = e.target.closest(".tile");
+    if (!t || e.button !== 0) return;
+    e.preventDefault();
+    paint = { on: !tapped.has(t.dataset.f), x: e.clientX, y: e.clientY };
+    mark(t, paint.on);
+    if (!scrolling) scrolling = requestAnimationFrame(edgeScroll);
+  });
+  addEventListener("pointermove", (e) => { if (paint) paintAt(e.clientX, e.clientY); });
+  function stopPaint() {
+    if (!paint) return;
+    paint = null;
+    cancelAnimationFrame(scrolling);
+    scrolling = 0;
+    keepTapped();
+  }
+  addEventListener("pointerup", stopPaint);
+  addEventListener("pointercancel", stopPaint);
+
+  const batch = () => (pos === null ? queue.slice(0, BATCH) : saved[pos]);
+
+  function show() {
+    grid.replaceChildren();
+    let artist = null;
+    for (const w of batch()) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "tile";
+      b.dataset.f = w.f;
+      b.title = w.f;
+      b.setAttribute("aria-pressed", String(tapped.has(w.f)));
+      const img = document.createElement("img");
+      img.src = `/thumbs/${encodeURIComponent(w.f)}.webp`;
+      img.alt = w.f;
+      img.loading = "lazy";
+      img.draggable = false;
+      b.append(img);
+      if (order.value === "artist" && w.a !== artist) {
+        const name = document.createElement("span");
+        name.className = "artist";
+        name.textContent = "@" + w.a;
+        b.append(name);
+      }
+      artist = w.a;
+      b.addEventListener("click", (e) => {
+        if (e.detail !== 0) return; // a pointer press was handled on pointerdown; this is Enter or Space
+        mark(b, !tapped.has(w.f));
+        keepTapped();
+      });
+      grid.append(b);
+    }
+    left.textContent = queue.length ? `${queue.length} left` : "All done";
+    prev.disabled = !saved.length || pos === 0;
+    next.disabled = pos === null && !queue.length;
+    scrollTo(0, 0);
+  }
+
+  async function save() {
+    next.disabled = prev.disabled = true;
+    error.textContent = "";
+    const works = batch();
+    try {
+      // The latest marks, so changes made elsewhere since this page loaded (the gallery's Doodle toggle) survive.
+      const m = await fetch("/api/doodles", { cache: "no-store" }).then((r) => r.json());
+      const doodle = new Set(m.doodle || []), art = new Set(m.art || []);
+      for (const { f } of works) {
+        const on = !tapped.has(f); // a tap marks a work not a doodle
+        (on ? doodle : art).add(f);
+        (on ? art : doodle).delete(f);
+      }
+      const body = JSON.stringify({ doodle: [...doodle], art: [...art] });
+      const res = await fetch("/api/doodles", { method: "PUT", headers: { "Content-Type": "application/json" }, body });
+      if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
+      if (REVIEW) {
+        for (const { f } of works) reviewed.add(f);
+        localStorage.setItem(REVIEWED_KEY, JSON.stringify([...reviewed]));
+      }
+      if (pos === null) {
+        saved.push(works);
+        const done = new Set(works.map((w) => w.f));
+        queue = queue.filter((w) => !done.has(w.f));
+      } else if (++pos === saved.length) {
+        pos = null;
+      }
+      show();
+    } catch (err) {
+      error.textContent = `Not saved: ${err.message}`;
+      show();
+    }
+  }
+
+  function back() {
+    pos = pos === null ? saved.length - 1 : pos - 1;
+    show();
+  }
+
+  // Likeliest doodles first, or by artist: the artists with the most works left first, each post's images
+  // together and in order.
+  function sortQueue() {
+    if (order.value === "artist") {
+      const count = new Map();
+      for (const w of queue) count.set(w.a, (count.get(w.a) || 0) + 1);
+      queue.sort((x, y) => count.get(y.a) - count.get(x.a) || x.a.localeCompare(y.a, undefined, { sensitivity: "base" })
+        || x.f.localeCompare(y.f, undefined, { numeric: true }));
+    } else {
+      queue.sort((x, y) => y.rank - x.rank);
+    }
+  }
+
+  async function load() {
+    const c = await fetch(`/api/doodles/candidates${REVIEW ? "?review" : ""}`, { cache: "no-store" }).then((r) => r.json());
+    queue = (c.works || []).filter((w) => !REVIEW || !reviewed.has(w.f));
+    if (REVIEW) {
+      tapped.clear(); // the works as they are marked now
+      for (const w of queue) if (w.art) tapped.add(w.f);
+    }
+    // Taps on works saved since (or saved elsewhere) are done with.
+    const open = new Set(queue.map((w) => w.f));
+    for (const f of tapped) if (!open.has(f)) tapped.delete(f);
+    keepTapped();
+    sortQueue();
+    show();
+  }
+
+  next.addEventListener("click", save);
+  prev.addEventListener("click", back);
+  order.addEventListener("change", () => {
+    localStorage.setItem("doodlePickerOrder", order.value);
+    sortQueue();
+    if (pos === null) show();
+  });
+  load().catch((err) => { error.textContent = `Couldn't load: ${err.message}`; });
+</script>
+</body>
+</html>

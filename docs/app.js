@@ -94,6 +94,7 @@
     viewerPages: $("#viewer-pages"),
     viewerPos: $("#viewer-pos"),
     viewerArtist: $("#viewer-artist"),
+    viewerImageNo: $("#viewer-image-no"),
     viewerLink: $("#viewer-link"),
     viewerTags: $("#viewer-tags"),
     viewerLost: $("#viewer-lost"),
@@ -438,9 +439,10 @@
         state.kind === "lost" ? !!it.l
           : state.kind === "pick" ? pickSet.has(it.f)
             : state.kind === "comic" ? !!it.c
-              : state.kind === "video" ? isVideo(it)
-                : state.kind === "anim" ? it.k === "anim" && !isVideo(it)
-                  : !state.kind || it.k === state.kind;
+              : state.kind === "doodle" ? !!it.m
+                : state.kind === "video" ? isVideo(it)
+                  : state.kind === "anim" ? it.k === "anim" && !isVideo(it)
+                    : !state.kind || it.k === state.kind;
       if (!kindOk) return false;
       if (q) {
         // An exact former handle finds the whole artist, including works saved under the new handle.
@@ -895,81 +897,89 @@
       });
   }
 
-  // ---------- Comic tag ----------
-  // The build marks comics ("c") from tools/detect_comics.py. On the owner's local server (tools/serve.py)
-  // the viewer's Comic tag is a toggle; corrections go to data/comics.json through PUT /api/comics and
-  // reach the published manifests at the next build. Everywhere else the tag is read-only.
+  // ---------- Comic and Doodle tags ----------
+  // The build marks comics ("c") from tools/detect_comics.py and doodles ("m") from tools/detect_doodles.py.
+  // On the owner's local server (tools/serve.py) the viewer's tags are toggles; corrections go to data/comics.json
+  // and data/doodles.json through PUT /api/comics and /api/doodles and reach the published manifests at the next
+  // build. Everywhere else the tags are read-only.
 
-  const COMICS_API = "api/comics";
-  const comicFix = { comic: new Set(), art: new Set() };
-  let comicsEditable = false;
-  let comicSave = Promise.resolve();
+  function tagEditor({ api, key, list, label, kind }) {
+    const tag = { key, label, editable: false, fix: { [list]: new Set(), art: new Set() } };
+    let saving = Promise.resolve();
 
-  async function loadComicFixes() {
-    if (visitorView || !onLocalhost) return; // the API only exists on the owner's server; the visitor view shows the published tags
-    try {
-      const res = await fetch(COMICS_API, { cache: "no-store" });
-      if (!res.ok || res.headers.get("X-Malfoid-Edit") !== "1") return;
-      setComicFixes(await res.json());
-      comicsEditable = true;
-    } catch {
-      // A plain static server: no corrections to apply.
+    tag.load = async () => {
+      if (visitorView || !onLocalhost) return; // the API only exists on the owner's server; the visitor view shows the published tags
+      try {
+        const res = await fetch(api, { cache: "no-store" });
+        if (!res.ok || res.headers.get("X-Malfoid-Edit") !== "1") return;
+        const data = await res.json();
+        for (const k of [list, "art"]) tag.fix[k] = new Set(Array.isArray(data?.[k]) ? data[k].filter((f) => typeof f === "string") : []);
+        tag.editable = true;
+      } catch {
+        // A plain static server: no corrections to apply.
+      }
+    };
+
+    // Corrections not yet built into the manifest win over it.
+    tag.apply = () => {
+      for (const it of items) {
+        if (tag.fix[list].has(it.f)) it[key] = 1;
+        else if (tag.fix.art.has(it.f)) delete it[key];
+      }
+    };
+
+    function refresh(it) {
+      if (state.kind === kind) applyFilters();
+      if (el.viewer.open && viewerList[viewerIndex] === it) {
+        const b = el.viewerTags.querySelector(`.badge-toggle[data-tag="${key}"]`);
+        if (b) b.setAttribute("aria-pressed", String(!!it[key]));
+      }
     }
-  }
 
-  function setComicFixes(data) {
-    for (const k of ["comic", "art"]) comicFix[k] = new Set(Array.isArray(data?.[k]) ? data[k].filter((f) => typeof f === "string") : []);
-  }
-
-  // Corrections not yet built into the manifest win over it.
-  function applyComicFixes() {
-    for (const it of items) {
-      if (comicFix.comic.has(it.f)) it.c = 1;
-      else if (comicFix.art.has(it.f)) delete it.c;
+    function toggle(it) {
+      const before = { on: new Set(tag.fix[list]), art: new Set(tag.fix.art), value: it[key] };
+      const on = !it[key];
+      if (on) it[key] = 1;
+      else delete it[key];
+      tag.fix[on ? list : "art"].add(it.f);
+      tag.fix[on ? "art" : list].delete(it.f);
+      refresh(it);
+      const body = JSON.stringify({ [list]: [...tag.fix[list]], art: [...tag.fix.art] });
+      saving = saving
+        .then(async () => {
+          const res = await fetch(api, { method: "PUT", headers: { "Content-Type": "application/json" }, body });
+          if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+        })
+        .catch((err) => {
+          console.error(`Couldn't save the ${label} tag:`, err);
+          tag.fix[list] = before.on;
+          tag.fix.art = before.art;
+          if (before.value) it[key] = before.value;
+          else delete it[key];
+          refresh(it);
+        });
     }
+
+    // The viewer's badge: a toggle on the owner's server, else shown only on tagged works.
+    tag.badge = (it) => {
+      if (!tag.editable) return it[key] ? badge(label, false) : null;
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "badge badge-toggle";
+      b.dataset.tag = key;
+      b.textContent = label;
+      b.setAttribute("aria-pressed", String(!!it[key]));
+      b.addEventListener("click", () => toggle(it));
+      return b;
+    };
+    return tag;
   }
 
-  function comicToggle(it) {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "badge badge-toggle";
-    b.textContent = "Comic";
-    b.setAttribute("aria-pressed", String(!!it.c));
-    b.addEventListener("click", () => toggleComic(it));
-    return b;
-  }
-
-  function refreshComic(it) {
-    if (state.kind === "comic") applyFilters();
-    if (el.viewer.open && viewerList[viewerIndex] === it) {
-      const b = el.viewerTags.querySelector(".badge-toggle");
-      if (b) b.setAttribute("aria-pressed", String(!!it.c));
-    }
-  }
-
-  function toggleComic(it) {
-    const before = { comic: new Set(comicFix.comic), art: new Set(comicFix.art), c: it.c };
-    const on = !it.c;
-    if (on) it.c = 1;
-    else delete it.c;
-    comicFix[on ? "comic" : "art"].add(it.f);
-    comicFix[on ? "art" : "comic"].delete(it.f);
-    refreshComic(it);
-    const body = JSON.stringify({ comic: [...comicFix.comic], art: [...comicFix.art] });
-    comicSave = comicSave
-      .then(async () => {
-        const res = await fetch(COMICS_API, { method: "PUT", headers: { "Content-Type": "application/json" }, body });
-        if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
-      })
-      .catch((err) => {
-        console.error("Couldn't save the Comic tag:", err);
-        comicFix.comic = before.comic;
-        comicFix.art = before.art;
-        if (before.c) it.c = before.c;
-        else delete it.c;
-        refreshComic(it);
-      });
-  }
+  const TAGS = [
+    // In the viewer's tags in this order, after Artwork and before the file name.
+    tagEditor({ api: "api/doodles", key: "m", list: "doodle", label: "Doodle", kind: "doodle" }),
+    tagEditor({ api: "api/comics", key: "c", list: "comic", label: "Comic", kind: "comic" }),
+  ];
 
   // ---------- Virtualized grid ----------
   // Renders only the cards near the viewport, so thousands of works stay fast.
@@ -1329,7 +1339,10 @@
   const SOURCE_SITES = [
     [/(^|\.)pixiv\.net$/, "Pixiv"],
     [/(^|\.)tumblr\.com$/, "Tumblr"],
+    [/(^|\.)deviantart\.com$/, "DeviantArt"],
+    [/(^|\.)livejournal\.com$/, "LiveJournal"],
     [/(^|\.)novelpia\.com$/, "Novelpia"],
+    [/(^|\.)gamer\.com\.tw$/, "Bahamut"],
     [/(^|\.)(x|twitter)\.com$/, "Twitter"],
   ];
   // The source link's label, in full and in the short form the phone layout's single row of buttons uses.
@@ -1398,15 +1411,22 @@
     return img;
   }
 
+  function earlyAlt(it) {
+    const page = it.pages ? `, page ${it.pages.indexOf(it) + 1} of ${it.pages.length}` : "";
+    const name = it.credit ? `Work by ${it.credit.name}` : it.title || "Early Malfoid art";
+    return `${name}${page}, ${it.label}`;
+  }
+
   // Early art carries no tweet or file details: only the image, its year or posting date, and any credit or source.
   function renderEarlyViewer(it) {
     el.viewerNote.hidden = true;
-    const alt = it.credit ? `Work by ${it.credit.name}, ${it.label}` : `Early Malfoid art, ${it.label}`;
-    el.viewerMedia.replaceChildren(viewerImage(alt, it.e.thumb, it.e.full, it.e.w, it.e.h));
-    renderPages(it, it._bare ? viewerList : []);
+    el.viewerMedia.replaceChildren(viewerImage(earlyAlt(it), it.e.thumb, it.e.full, it.e.w, it.e.h));
+    renderPages(it, it._bare ? viewerList : it.pages || []);
     el.viewerPos.textContent = `${numberFmt.format(viewerIndex + 1)} of ${numberFmt.format(viewerList.length)}`;
-    // The heading names the artist, or else the work's title (linked to its source).
-    const heading = it.credit ? { text: it.credit.name, url: it.credit.url } : it.title && it.source ? { text: it.title, url: it.source } : null;
+    const comic = !it._bare && it.pages && it.pages.length > 1;
+    // The heading names a titled comic, else the artist, else the work's title (linked to its source).
+    const titled = it.title && it.source ? { text: it.title, url: it.source } : null;
+    const heading = comic && titled ? titled : it.credit ? { text: it.credit.name, url: it.credit.url } : titled;
     el.viewerArtist.hidden = !heading;
     if (heading) {
       el.viewerArtist.textContent = heading.text;
@@ -1416,7 +1436,7 @@
     el.viewerTags.replaceChildren(badge("Early art", false));
     el.viewerLost.hidden = true;
     renderPostText(it);
-    renderMeta([it.p ? ["Posted", fmtDate(it.p)] : ["Year", it.label]]);
+    renderMeta([it.p ? ["Posted", fmtDate(it.p)] : it.d ? ["Posted", fmtDate(Date.parse(`${it.d}T12:00:00Z`))] : ["Year", it.label]]);
     el.viewerTweet.hidden = !it.source;
     if (it.source) {
       el.viewerTweet.href = it.source;
@@ -1482,8 +1502,10 @@
 
     el.viewerTags.replaceChildren();
     el.viewerTags.append(badge(kindLabel(it), false));
-    if (comicsEditable && it.k === "art") el.viewerTags.append(comicToggle(it));
-    else if (it.c) el.viewerTags.append(badge("Comic", false));
+    if (it.k === "art") for (const tag of TAGS) {
+      const b = tag.badge(it);
+      if (b) el.viewerTags.append(b);
+    }
     el.viewerTags.append(badge(it.x.toUpperCase(), false));
     if (it.l) el.viewerTags.append(badge("Lost tweet", false, "badge-lost"));
     if (it.z) el.viewerTags.append(badge("X", false, "badge-hidden"));
@@ -1529,12 +1551,15 @@
     renderViewerPick(it);
   }
 
-  // A dot under the picture for each image of a tweet with more than one, or each page of a bare comic, the shown one lit.
+  // A dot under the picture for each image of a tweet with more than one, or each page of a bare or early comic, the shown one lit.
   function renderPages(it, pages = (it.t && tweetPages.get(it.t)) || []) {
     const many = pages.length > 1;
     el.viewerPages.hidden = !many;
     el.viewerPages.parentElement.classList.toggle("paged", many);
     if (many) el.viewerPages.setAttribute("aria-label", `Page ${pages.indexOf(it) + 1} of ${pages.length}`);
+    // Under the heading, which image of the work this is.
+    el.viewerImageNo.hidden = !many;
+    if (many) el.viewerImageNo.textContent = `Image ${numberFmt.format(pages.indexOf(it) + 1)} of ${numberFmt.format(pages.length)}`;
     el.viewerPages.replaceChildren(
       ...(many ? pages : []).map((p) => {
         const dot = document.createElement("span");
@@ -2619,13 +2644,23 @@
           const credit = c && typeof c.name === "string" && c.name && isSafeUrl(String(c.url)) ? { name: c.name, url: c.url } : null;
           const source = typeof e.source === "string" && isSafeUrl(e.source) ? e.source : "";
           const title = typeof e.title === "string" ? e.title : "";
+          const n = typeof e.n === "string" ? e.n : ""; // the source post's text, shown like a tweet's
+          const d = typeof e.d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(e.d) ? e.d : ""; // posting day, viewer only
           const links = (Array.isArray(e.links) ? e.links : []).filter(
             (l) => l && typeof l.label === "string" && l.label && typeof l.url === "string" && isSafeUrl(l.url)
           );
           // "p" (posted, ms) puts the work on its day; without it the work sits under its year label.
           const p = Number.isFinite(e.p) && e.p > 0 ? e.p : 0;
-          return { _early: true, e, p, label: String(e.label || e.year), credit, source, title, links };
+          return { _early: true, e, p, label: String(e.label || e.year), credit, source, title, n, d, links, pages: null };
         });
+      // A comic's pages share "g" and arrive in reading order; each page knows them all for the viewer's page dots.
+      const comics = new Map();
+      for (const it of earlyItems) {
+        if (typeof it.e.g !== "string" || !it.e.g) continue;
+        if (!comics.has(it.e.g)) comics.set(it.e.g, []);
+        comics.get(it.e.g).push(it);
+      }
+      for (const pages of comics.values()) for (const it of pages) it.pages = pages;
     } catch {
       // No early art: the Timeline simply starts in 2026.
     }
@@ -2651,11 +2686,9 @@
       card.classList.add("tl-card-early");
       if (it.e.w > 0 && it.e.h > 0) card.style.aspectRatio = `${it.e.w} / ${it.e.h}`;
       img.src = it.e.thumb;
-      btn.setAttribute(
-        "aria-label",
-        it.credit ? `Work by ${it.credit.name}, ${it.label}` : it.title ? `${it.title}, ${it.label}` : `Early Malfoid art, ${it.label}`
-      );
-      const caption = it.credit?.name || it.title;
+      btn.setAttribute("aria-label", earlyAlt(it));
+      // A comic page's caption names only its artist; the viewer names the comic.
+      const caption = it.pages ? it.credit?.name : it.credit?.name || it.title;
       if (caption) {
         const meta = document.createElement("span");
         meta.className = "card-meta";
@@ -2754,11 +2787,20 @@
       h.className = "tl-date";
       h.textContent = entry.label;
       li.append(dot, h);
-      if (entry.works.length) {
-        const works = document.createElement("div");
-        works.className = "tl-works";
-        for (const i of entry.works) works.append(tlCard(tlView.list[i], i));
-        li.append(works);
+      // A comic's pages get their own full-width row of small cards, in reading order; other works share a grid.
+      let works = null;
+      let comic = null;
+      for (const i of entry.works) {
+        const it = tlView.list[i];
+        if (it.pages) {
+          if (!comic || it.pages[0] === it) li.append((comic = Object.assign(document.createElement("div"), { className: "tl-comic" })));
+          comic.append(tlCard(it, i));
+          works = null;
+        } else {
+          if (!works) li.append((works = Object.assign(document.createElement("div"), { className: "tl-works" })));
+          works.append(tlCard(it, i));
+          comic = null;
+        }
       }
       entry.el = li;
       list.append(li);
@@ -3120,9 +3162,9 @@
   }
 
   // Home carries the stats line, whose "i" opens and closes its coverage note; the choice lasts for the browser tab's visit.
-  // Every other page drops the line and shows its note outright. The main site's Gallery, Artists, Random and Websites have none.
+  // Every other page drops the line and shows its note outright. The main site's Gallery, Artists and Random have none.
   // The note starts open, except in the admin view (tools/serve.py with the eye on), which starts with it closed.
-  const hasNote = (view) => !["gallery", "artists", "random", "websites"].includes(view);
+  const hasNote = (view) => !["gallery", "artists", "random"].includes(view);
   const NOTE_CLOSED_KEY = "malfoid-note-closed-home";
   let noteChoice = null; // "1" closed, "0" opened during this visit
   try {
@@ -3146,9 +3188,12 @@
     for (const v of VIEWS) $(`#view-${v}`).hidden = state.view !== v;
     // The Timeline gathers early works from every platform, so it has its own coverage note.
     $("#tl-coverage").hidden = state.view !== "timeline";
-    $("#x-coverage").hidden = ["timeline", "emotes", "days31"].includes(state.view);
+    $("#x-coverage").hidden = ["timeline", "emotes", "days31", "websites"].includes(state.view);
     $("#emote-coverage").hidden = state.view !== "emotes";
     $("#days31-coverage").hidden = state.view !== "days31";
+    $("#sites-coverage").hidden = state.view !== "websites";
+    // The Websites page already lists these sites, so the footer drops its line pointing to them.
+    $("#footer-sites").hidden = state.view === "websites";
     for (const a of document.querySelectorAll(".nav a[data-view]")) {
       if (a.dataset.view === state.view) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
@@ -3431,7 +3476,7 @@
       strong.textContent = "Lost tweets";
       el.lostNote.append(
         strong,
-        " are works whose original post on Twitter is gone: either deleted by the artist, account no longer exists or suspended. " +
+        " are works whose original post on Twitter is either: deleted by the artist, they limit who can view their posts, or account no longer exists / suspended " +
         "The art was saved before it disappeared, so it stays here with an orange tag, but its link to Twitter no longer opens"
       );
     }
@@ -3445,7 +3490,7 @@
 
     let data;
     try {
-      const [res] = await Promise.all([fetch(dataUrl("data/manifest.json")), loadPicks(), loadEarly(), loadComicFixes(), loadHMarks(), loadSettings(), loadLocalMedia()]);
+      const [res] = await Promise.all([fetch(dataUrl("data/manifest.json")), loadPicks(), loadEarly(), ...TAGS.map((t) => t.load()), loadHMarks(), loadSettings(), loadLocalMedia()]);
       setupAdminToggle(res);
       if (!res.ok) throw new Error(res.status + " " + res.statusText);
       data = await res.json();
@@ -3471,7 +3516,7 @@
       tweetPages.get(it.t).push(it);
     }
     for (const pages of tweetPages.values()) pages.sort((a, b) => a.i - b.i || byFile(a, b));
-    applyComicFixes();
+    for (const tag of TAGS) tag.apply();
     if (data.releaseBase && isSafeUrl(data.releaseBase)) releaseBase = data.releaseBase;
     const followers = data.followers || {};
     const gone = new Set(Array.isArray(data.gone) ? data.gone : []);

@@ -8,6 +8,12 @@ data/picks.json. This server serves the gallery folder like `python3 -m http.ser
     PUT /api/picks   replace the list, body {"picks": ["<filename>", ...]}
     GET /api/comics  the owner's Comic corrections, {"comic": [...], "art": [...]}
     PUT /api/comics  replace them (stored in data/comics.json, applied to the manifests by the next build)
+    GET /api/doodles, PUT /api/doodles  the same for the Doodle tag, {"doodle": [...], "art": [...]} in
+                     data/doodles.json
+    GET /doodle-picker  the owner's page for marking colorless works doodle or not (tools/doodle_picker.html),
+                     and GET /api/doodles/candidates its works: colorless, unmarked and not settled by a rule,
+                     likeliest first (see tools/detect_doodles.py); /doodle-picker?review and
+                     /api/doodles/candidates?review instead list the marks the classifier strongly disagrees with
     GET /api/hmarks  main-site works the owner marked H, {"marks": [...]}
     PUT /api/hmarks  replace them (stored in data/private/h_marks.json; tools/private/move_h_marked.py moves them)
     GET /api/settings  the extra rating names from the owner's private settings, {"ratings": {...}}
@@ -27,8 +33,8 @@ name (see tools/media_folder.py). The folder is --media, else the one this port 
 folder button), else the docs/media link, else the server asks for it when it starts. The gallery then shows only the works found in it. Without one, the page
 shows every work and loads full-size files from the online copy.
 
-Responses for data/picks.json and /api/comics carry an X-Malfoid-Edit header, which tells the page
-to show the heart buttons and the Comic tag toggle.
+Responses for data/picks.json, /api/comics and /api/doodles carry an X-Malfoid-Edit header, which tells the page
+to show the heart buttons and the Comic and Doodle tag toggles.
 
 It also shows the full copy of the site (see tools/site_paths.py): the manifest and post texts come from
 data/private/site/, and thumbnails missing from docs/ are looked up there, so the hidden artists' works appear
@@ -51,7 +57,7 @@ Usage:
     python3 tools/serve.py [--port 8770] [--media <folder with your images>]
     then open http://127.0.0.1:8770/ (or http://<machine>:8770/ from a listed device) and tap the heart on any work.
 
-Publishing: commit and push data/picks.json; rebuild for Comic corrections. On the live site both are read-only.
+Publishing: commit and push data/picks.json; rebuild for Comic and Doodle corrections. On the live site both are read-only.
 """
 
 from __future__ import annotations
@@ -75,6 +81,7 @@ from caches import folder_keys, read_cache, write_cache  # noqa: E402
 # caches.folder_keys imports the build on its first call; loading it now, with the rest, keeps a server that runs for
 # days from pairing these modules with a newer build that no longer fits them (the save then fails with no answer).
 import build_malfoid_gallery  # noqa: E402, F401
+import detect_doodles  # noqa: E402
 from media_folder import MediaIndex, can_ask, choose_folder, pick_folder, save_folder  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -84,11 +91,15 @@ FULL_FILES = {"/data/manifest.json", "/data/texts.json"}
 FULL_FALLBACK = ("/thumbs/",)
 PICKS = SITE / "data" / "picks.json"
 COMICS = ROOT / "data" / "comics.json"  # the owner's Comic corrections; private, applied by the next build
+DOODLES = detect_doodles.DECISIONS  # the owner's Doodle corrections, likewise
+# Tag corrections: API path -> (file, the tag's list name); the other list, "art", holds works marked without it.
+TAGS = {"/api/comics": (COMICS, "comic"), "/api/doodles": (DOODLES, "doodle")}
+PICKER = ROOT / "tools" / "doodle_picker.html"
 HMARKS = ROOT / "data" / "private" / "h_marks.json"  # works marked to move into the H folder; never published
 MAX_PICKS = 20000
 MAX_BODY = 4 * 1024 * 1024
-EDIT_PATHS = {"/data/picks.json", "/api/picks", "/api/comics", "/api/hmarks"}
-API_PATHS = ("/api/picks", "/api/comics", "/api/hmarks")
+EDIT_PATHS = {"/data/picks.json", "/api/picks", "/api/hmarks", *TAGS}
+API_PATHS = ("/api/picks", "/api/hmarks", *TAGS)
 ALLOW = ROOT / "data" / "private" / "serve_allow.json"  # the owner's Tailscale devices; never published
 MEDIA_CHOICE = ROOT / "data" / "private" / "serve_media.json"  # the images folder chosen last time; never published
 MEDIA_PREFIX = "/media/"
@@ -181,10 +192,32 @@ def validate_hmarks(body: object) -> dict:
     return {"marks": sorted(filenames(body.get("marks"), "marks"))}
 
 
-def read_comics() -> dict:
-    """{"comic": [...], "art": [...]}: works the owner marked as comics, and as not comics."""
-    data = read_cache(COMICS, groups=("comic", "art"))
-    return {k: [f for f in data.get(k, []) if isinstance(f, str)] for k in ("comic", "art")}
+def read_tag(path: Path, tag: str) -> dict:
+    """{tag: [...], "art": [...]}: works the owner marked with the tag, and without it."""
+    data = read_cache(path, groups=(tag, "art"))
+    return {k: [f for f in data.get(k, []) if isinstance(f, str)] for k in (tag, "art")}
+
+
+def doodle_candidates(review: bool = False) -> list[dict]:
+    """The picker's works, likeliest doodles first: colorless, unmarked and not settled by a rule; or for review,
+    the marked works the classifier strongly disagrees with, each with "art" when marked not a doodle.
+    Works whose post calls them doodles are never listed, as no mark changes them."""
+    feats = read_cache(detect_doodles.FEATURES)
+    marks = read_tag(DOODLES, "doodle")
+    marked = {*marks["doodle"], *marks["art"]}
+    texts = read_cache(ROOT / "data" / "texts.json")
+    out = []
+    for name, f in feats.items():
+        if "rank" not in f:
+            continue
+        handle, tweet = detect_doodles.split_name(name)
+        text = (texts.get(tweet) or {}).get("text")
+        if review:
+            if detect_doodles.disputed(name, f, marks) and not detect_doodles.called_doodle(text):
+                out.append({"f": name, "a": handle, "rank": f["rank"], "art": name in marks["art"]})
+        elif detect_doodles.colorless(f) and name not in marked and detect_doodles.ruling(handle, text) is None:
+            out.append({"f": name, "a": handle, "rank": f["rank"]})
+    return sorted(out, key=lambda c: -c["rank"])
 
 
 def reddit_comics() -> list[dict]:
@@ -202,13 +235,15 @@ def reddit_comics() -> list[dict]:
     return comics
 
 
-def validate_comics(body: object) -> dict:
-    if not isinstance(body, dict):
-        raise ValueError('expected {"comic": [...], "art": [...]}')
-    out = {k: sorted(filenames(body.get(k, []), k)) for k in ("comic", "art")}
-    if set(out["comic"]) & set(out["art"]):
-        raise ValueError("a work can't be marked both comic and art")
-    return out
+def validate_tag(tag: str):
+    def check(body: object) -> dict:
+        if not isinstance(body, dict):
+            raise ValueError(f'expected {{"{tag}": [...], "art": [...]}}')
+        out = {k: sorted(filenames(body.get(k, []), k)) for k in (tag, "art")}
+        if set(out[tag]) & set(out["art"]):
+            raise ValueError(f"a work can't be marked both {tag} and art")
+        return out
+    return check
 
 
 RANGE_RE = re.compile(r"^bytes=(\d*)-(\d*)$")
@@ -364,8 +399,17 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if self._path() == "/api/picks":
             self._json(HTTPStatus.OK, {"picks": read_picks()})
-        elif self._path() == "/api/comics":
-            self._json(HTTPStatus.OK, read_comics())
+        elif self._path() in TAGS:
+            self._json(HTTPStatus.OK, read_tag(*TAGS[self._path()]))
+        elif self._path() == "/api/doodles/candidates":
+            self._json(HTTPStatus.OK, {"works": doodle_candidates(review="review" in self.path.partition("?")[2])})
+        elif self._path() == "/doodle-picker":
+            body = PICKER.read_bytes()
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
         elif self._path() == "/api/hmarks":
             self._json(HTTPStatus.OK, {"marks": read_hmarks()})
         elif self._path() == "/api/media":
@@ -439,17 +483,17 @@ class Handler(SimpleHTTPRequestHandler):
             return
         target, check = {
             "/api/picks": (PICKS, lambda b: {"picks": validate(b)}),
-            "/api/comics": (COMICS, validate_comics),
             "/api/hmarks": (HMARKS, validate_hmarks),
+            **{path: (file, validate_tag(tag)) for path, (file, tag) in TAGS.items()},
         }[self._path()]
         try:
             data = check(json.loads(self.rfile.read(length) or b"null"))
         except (ValueError, json.JSONDecodeError) as exc:
             self._json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
             return
-        if target == COMICS:
+        if self._path() in TAGS:
             folder_keys.cache_clear()  # the server runs for days, while works come and go
-            write_cache(COMICS, data, groups=("comic", "art"), indent=1, ensure_ascii=False)
+            write_cache(target, data, groups=(TAGS[self._path()][1], "art"), indent=1, ensure_ascii=False)
         else:
             write_json(target, data)
         self._json(HTTPStatus.OK, data)
