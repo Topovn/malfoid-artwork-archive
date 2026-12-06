@@ -1071,10 +1071,6 @@
   "id": "1150486797480103936",
   "status": "ok"
  },
- "altoraisermk2": {
-  "at": 1795170606,
-  "status": "gone"
- },
  "ama_1350": {
   "at": 1795170606,
   "current": "Ama_1350",
@@ -2929,10 +2925,6 @@
   "id": "1535170462895878144",
   "status": "ok"
  },
- "cursed_delta": {
-  "at": 1795170654,
-  "status": "gone"
- },
  "custardseeks": {
   "at": 1795170654,
   "current": "custardseeks",
@@ -4714,7 +4706,7 @@
   "status": "ok"
  },
  "gremlinfoid": {
-  "at": 1796527977,
+  "at": 1796571591,
   "status": "gone"
  },
  "grimoire_eis": {
@@ -5701,6 +5693,12 @@
   "at": 1795170732,
   "current": "iluvei2",
   "id": "1717830433432338432",
+  "status": "ok"
+ },
+ "imallergic2chix": {
+  "at": 1796571590,
+  "current": "Imallergic2chix",
+  "id": "1919603658993659904",
   "status": "ok"
  },
  "imfa46": {
@@ -8044,7 +8042,7 @@
   "status": "gone"
  },
  "littleevillily": {
-  "at": 1796527978,
+  "at": 1796571591,
   "status": "gone"
  },
  "lizhiyan360": {
@@ -8737,6 +8735,10 @@
   "id": "1295759356797964289",
   "status": "ok"
  },
+ "matdrawing": {
+  "at": 1796571592,
+  "status": "gone"
+ },
  "mateus_upd": {
   "at": 1795170813,
   "current": "mateus_upd",
@@ -8862,7 +8864,7 @@
   "status": "ok"
  },
  "megaowch": {
-  "at": 1796527978,
+  "at": 1796571592,
   "status": "gone"
  },
  "megaseafood087": {
@@ -11900,7 +11902,7 @@
   "status": "ok"
  },
  "rakerra22": {
-  "at": 1796527979,
+  "at": 1796571593,
   "status": "gone"
  },
  "rakkarts": {
@@ -12836,7 +12838,7 @@
   "status": "ok"
  },
  "sanyazhao3n": {
-  "at": 1796527979,
+  "at": 1796571593,
   "status": "gone"
  },
  "sarikarip": {
@@ -13960,7 +13962,7 @@
   "status": "ok"
  },
  "sydusartslinks": {
-  "at": 1796527980,
+  "at": 1796571593,
   "status": "gone"
  },
  "syhan__": {
@@ -14046,7 +14048,7 @@
   "status": "ok"
  },
  "tabedayotabe": {
-  "at": 1796527981,
+  "at": 1796571594,
   "status": "gone"
  },
  "tagtefy": {
