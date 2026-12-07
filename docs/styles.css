@@ -862,8 +862,8 @@ main { max-width: 1600px; margin: 0 auto; padding: 0 var(--gutter); }
 .card:hover .card-link, .card:focus-within .card-link, .shelf-card .card-link { opacity: 1; visibility: visible; }
 .has-link .card-handle { margin-bottom: 27px; } /* lifts only the handle above the pill */
 .has-link .card-likes { line-height: 22px; } /* same box as the pill, so the hearts line up with it */
-.btn-pick { gap: 8px; }
-.btn-pick svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+.btn-pick, .btn-download { gap: 8px; }
+.btn-pick svg, .btn-download svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .btn-pick[aria-pressed="true"] svg { fill: #ff5c7a; stroke: #ff5c7a; }
 .badge svg { width: 9px; height: 9px; fill: currentColor; }
 
@@ -1187,7 +1187,7 @@ main { max-width: 1600px; margin: 0 auto; padding: 0 var(--gutter); }
   /* The actions come first, in one row of short labels, right under the picture. */
   .viewer-actions { order: -1; flex-direction: row; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; } /* a second row only on the smallest phones */
   .viewer-actions .btn { flex: 1 0 auto; height: 40px; padding: 0 8px; font-size: 14px; white-space: nowrap; }
-  .viewer-actions .btn-pick { flex: 0 0 40px; padding: 0; }
+  .viewer-actions .btn-pick, .viewer-actions .btn-download { flex: 0 0 40px; padding: 0; }
   .viewer-actions:not(:has(> :not([hidden]))) { display: none; } /* early art without links: no empty row */
   .lbl-full { display: none; }
   .lbl-short { display: inline; overflow: hidden; text-overflow: ellipsis; }

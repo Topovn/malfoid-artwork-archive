@@ -5,7 +5,8 @@ A release holds a limited number of assets, so works are spread over releases na
 Each work is assigned to a release once and keeps that slot forever, recorded in data/releases.json.
 Every run compares that record with what GitHub actually holds and uploads only what is missing,
 so adding new works later is one command.
-Asset names are generated to be GitHub-safe, and the name GitHub reports back after upload is what gets recorded.
+Each asset is named after its file, so a download saves under the work's own file name;
+assets still under another name are renamed to it, and the name GitHub reports back is what gets recorded.
 
 Usage:
     python3 tools/upload_originals.py --dry-run         # show the plan, change nothing
@@ -48,6 +49,7 @@ TAG_PREFIX = "media-"
 ASSETS_PER_RELEASE = 900  # GitHub allows 1000; keep headroom
 UPLOAD_BATCH = 5
 BATCH_PAUSE = 45.0  # seconds between batches: about 400 uploads an hour, under GitHub's content-creation limit
+RENAME_PAUSE = 0.3  # seconds between renames: about 100 a minute, which GitHub allows one at a time
 MAX_ASSET_BYTES = 2 * 1024**3
 RATE_LIMITED = re.compile(r"rate limit|secondary|abuse|HTTP 403|HTTP 429|HTTP 50[234]", re.I)
 
@@ -67,19 +69,19 @@ def gh(*args: str, check: bool = True, attempts: int = 12) -> subprocess.Complet
     return r
 
 
+# GitHub keeps an asset name made only of these characters as given; it rewrites any other.
+GITHUB_SAFE_NAME = re.compile(r"[A-Za-z0-9._-]+")
+
+
 def tag_assets(repo: str, tag: str) -> dict[str, int]:
     v = gh("release", "view", tag, "--repo", repo, "--json", "assets")
     return {a["name"]: a["size"] for a in json.loads(v.stdout)["assets"]}
 
 
-def safe_asset_name(item: dict) -> str:
-    """A name GitHub will not rewrite: starts with a digit, only [A-Za-z0-9._-]."""
-    ext = item["x"]
-    # Use the handle the file was saved under ("o" when the build shows a renamed artist's current handle),
-    # so asset names never change when an artist renames their account.
-    saved = item.get("o") or item["a"]
-    stem = f"{item['t']}-{item['i']:02d}-{saved}" if item["t"] else f"0-{Path(item['f']).stem}"
-    return re.sub(r"[^A-Za-z0-9._-]", "-", stem) + "." + ext
+def tag_asset_urls(repo: str, tag: str) -> dict[str, str]:
+    """Each asset's REST API URL, by name (gh's "id" here is a GraphQL ID the REST API rejects)."""
+    v = gh("release", "view", tag, "--repo", repo, "--json", "assets")
+    return {a["name"]: a["apiUrl"] for a in json.loads(v.stdout)["assets"]}
 
 
 def remote_assets(repo: str) -> dict[str, dict[str, int]]:
@@ -118,10 +120,13 @@ def main() -> int:
         tmp.write_text(json.dumps(out, indent=1, sort_keys=True))
         os.replace(tmp, RELEASES)
 
-    # Drop stale records from an interrupted run before planning.
+    # Pick up renames an interrupted run made on GitHub but never recorded, then drop stale records before planning.
+    for f, e in assets.items():
+        if e["name"] not in remote.get(e["tag"], {}) and f in remote.get(e["tag"], {}):
+            e["name"] = f
     save_confirmed()
 
-    # Local files for every work, and their GitHub-safe names.
+    # Local files for every work.
     local = {}
     only = set(args.only or [])
     if only - {it["f"] for it in items}:
@@ -136,12 +141,7 @@ def main() -> int:
         if path.stat().st_size > MAX_ASSET_BYTES:
             print(f"skip, over the 2 GiB asset limit: {path}")
             continue
-        name = f"0-emote-{it['f']}" if args.audience == "emotes" else safe_asset_name(it)
-        local[it["f"]] = (path, name)
-    names = [n for _, n in local.values()]
-    dupes = {n for n in names if names.count(n) > 1}
-    if dupes:
-        sys.exit(f"Asset name collision, fix safe_asset_name: {sorted(dupes)[:5]}")
+        local[it["f"]] = (path, it["f"])
 
     # Work out which files still need uploading, keeping each file's assigned release.
     counts = {tag: len(a) for tag, a in remote.items()}
@@ -167,12 +167,37 @@ def main() -> int:
             entry = assets[f] = {"tag": tag, "name": name}
         pending.setdefault(entry["tag"], []).append(f)
 
+    # Uploaded files whose asset still carries another name, by release. A rename needs no local file,
+    # so this also covers works the manifest leaves out, such as hidden artists' works.
+    renames: dict[str, list[str]] = {}
+    for f, entry in assets.items():
+        if (only and f not in only) or entry["name"] == f or not GITHUB_SAFE_NAME.fullmatch(f):
+            continue
+        if entry["name"] in remote.get(entry["tag"], {}) and f not in remote[entry["tag"]]:
+            renames.setdefault(entry["tag"], []).append(f)
+
     total = sum(len(v) for v in pending.values())
-    print(f"{len(local)} works, {len(local) - total} already uploaded, {total} to upload.")
+    renaming = sum(len(v) for v in renames.values())
+    print(f"{len(local)} works, {len(local) - total} already uploaded, {total} to upload, {renaming} to rename.")
     for tag, files in sorted(pending.items()):
         print(f"  {tag}: {len(files)} files{' (new release)' if tag not in remote else ''}")
-    if args.dry_run or not total:
+    if args.dry_run or not (total or renaming):
         return 0
+
+    for tag, files in sorted(renames.items()):
+        urls = tag_asset_urls(args.repo, tag)
+        for n, f in enumerate(files, 1):
+            old = assets[f]["name"]
+            r = gh("api", "-X", "PATCH", urls[old], "-f", f"name={f}", "--jq", ".name")
+            got = r.stdout.strip()
+            remote[tag][got] = remote[tag].pop(old)
+            assets[f]["name"] = got
+            if got != f:
+                print(f"  GitHub renamed {f} -> {got}")
+            if n % 100 == 0 or n == len(files):
+                save_confirmed()
+                print(f"  {tag}: renamed {n}/{len(files)}", flush=True)
+            time.sleep(RENAME_PAUSE)
 
     budget = args.limit or total
     with tempfile.TemporaryDirectory() as tmp:

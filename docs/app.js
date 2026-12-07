@@ -103,6 +103,7 @@
     viewerTextMore: $("#viewer-text-more"),
     viewerMeta: $("#viewer-meta"),
     viewerTweet: $("#viewer-tweet"),
+    viewerDownload: $("#viewer-download"),
     viewerDanbooru: $("#viewer-danbooru"),
     viewerExtra: $("#viewer-extra"),
     viewerMore: $("#viewer-more"),
@@ -260,6 +261,9 @@
     }
     return CONFIG.mediaBase + (it.l ? CONFIG.lostFolder : "") + encodeURIComponent(it.f);
   };
+  // A full-size file to save exists when this machine serves the originals or GitHub Releases holds the work.
+  // Releases assets carry the work's file name, so GitHub saves them under it; `download` names the local ones.
+  const canDownload = (it) => localMedia || Boolean(CONFIG.useReleases && releaseBase && it.u);
   const tweetUrl = (it) => (it.t ? `https://x.com/${encodeURIComponent(it.a)}/status/${it.t}` : "");
   const profileUrl = (it) => `https://x.com/${encodeURIComponent(it.a)}`;
   const isSafeUrl = (u) => /^https?:\/\//i.test(u);
@@ -1442,6 +1446,7 @@
       el.viewerTweet.href = it.source;
       setLabel(el.viewerTweet, ...sourceLabel(it.source));
     }
+    el.viewerDownload.hidden = true;
     el.viewerDanbooru.hidden = true;
     const extra = it.links[0];
     el.viewerExtra.hidden = !extra;
@@ -1534,7 +1539,12 @@
     if (showTweet) {
       el.viewerTweet.href = it.l ? profileUrl(it) : tUrl;
       if (it.l) setLabel(el.viewerTweet, "View Artist Profile on Twitter ↗", "Profile ↗");
-      else setLabel(el.viewerTweet, "View tweet on Twitter ↗", "Tweet ↗");
+      else setLabel(el.viewerTweet, "View post on Twitter ↗", "Tweet ↗");
+    }
+    el.viewerDownload.hidden = !canDownload(it);
+    if (!el.viewerDownload.hidden) {
+      el.viewerDownload.href = mediaUrl(it);
+      el.viewerDownload.download = it.f;
     }
     const bUrl = danbooruUrl(it);
     el.viewerDanbooru.hidden = !bUrl;
