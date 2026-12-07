@@ -21,10 +21,10 @@
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=48">
+  <link rel="stylesheet" href="styles.css?v=52">
   <script src="theme.js?v=2"></script>
   <script src="config.js"></script>
-  <script src="app.js?v=52" defer></script>
+  <script src="app.js?v=53" defer></script>
 </head>
 <body>
 
@@ -60,6 +60,7 @@
             <a href="#emotes" data-view="emotes">Emotes</a>
             <a href="#days31" data-view="days31" id="nav-days31" hidden>#31Days</a>
             <a href="#websites" data-view="websites">Websites</a>
+            <a href="#about" data-view="about">About</a>
             <div class="nav-menu-theme">
               <span aria-hidden="true">Theme</span>
               <button type="button" class="theme-switch" id="theme-toggle" role="switch" aria-checked="true" aria-label="Dark theme">
@@ -546,14 +547,54 @@
     </section>
 
     <section id="view-websites" class="view" hidden>
-      <ul class="sites" aria-label="Websites">
+      <h2 class="sites-head" id="partners-title">Partners</h2>
+      <ul class="sites" aria-labelledby="partners-title">
         <li><a class="site" href="https://malfoid-index.com/" target="_blank" rel="noopener noreferrer"><img src="sites/index.webp" alt="" width="1200" height="630" loading="lazy"><span class="site-title"><span class="site-name">Malfoid Index</span> <span class="site-by">by rhedak</span></span><span class="site-brief">Discover Malfoid fanfiction, fan art and more</span></a></li>
         <li><a class="site" href="https://malfoid-archive.com/" target="_blank" rel="noopener noreferrer"><img src="sites/archive.webp" alt="" width="1200" height="630" loading="lazy"><span class="site-title"><span class="site-name">Malfoid Archive</span> <span class="site-by">by Malfoid_Archive</span></span><span class="site-brief">Everything Malfoid archived in one place</span></a></li>
         <li><a class="site" href="https://malfoidlists.com/" target="_blank" rel="noopener noreferrer"><img src="sites/lists.webp" alt="" width="1200" height="630" loading="lazy"><span class="site-title"><span class="site-name">MalfoidLists</span> <span class="site-by">by madnx</span></span><span class="site-brief">Discover Malfoid videos and track the episodes you watched</span></a></li>
+      </ul>
+      <ul class="sites sites-more" aria-label="More websites">
         <li><a class="site" href="https://malfoid.com/" target="_blank" rel="noopener noreferrer"><img src="sites/malfoidcom.webp" alt="" width="1200" height="630" loading="lazy"><span class="site-title"><span class="site-name">Malfoid.com</span></span><span class="site-brief">Malfoid fan art, comics, stories and games, all credited</span></a></li>
         <li><a class="site" href="https://malfoid.love/" target="_blank" rel="noopener noreferrer"><img src="sites/love.webp" alt="" width="1200" height="630" loading="lazy"><span class="site-title"><span class="site-name">Malfoid.love</span> <span class="site-by">by father_limerence</span></span><span class="site-brief">Explore, write and live the Malfoid story together</span></a></li>
         <li><a class="site" href="https://www.reddit.com/r/Malfoid/" target="_blank" rel="noopener noreferrer"><span class="site-blank" aria-hidden="true"><span class="site-blank-name">r/Malfoid</span><span class="site-blank-tagline">Fem Malfoy, need i write any less?</span></span><span class="site-title"><span class="site-name">r/Malfoid</span></span><span class="site-brief">The Malfoid community on Reddit</span></a></li>
       </ul>
+    </section>
+
+    <section id="view-about" class="view about" hidden>
+      <dl class="about-facts">
+        <div><dt>Covers</dt><dd>Hand-drawn Malfoid artworks posted on Twitter (X), if it looks like her I add it here</dd></div>
+        <div><dt>Leaves out</dt><dd>AI-made, WIPs and process videos, and 18+ artworks (DM me to view privately). Some AI-assisted comics are fine as long as I can see the human touch-ups behind it</dd></div>
+        <div><dt>Hosting</dt><dd>Static files on GitHub pages</dd></div>
+        <div><dt>Server and API</dt><dd>None, keep it simple</dd></div>
+        <div><dt>Accounts and tracking</dt><dd>None, why do I need it</dd></div>
+        <div><dt>Source code</dt><dd><a href="https://github.com/Topovn/malfoid-artwork-archive" target="_blank" rel="noopener noreferrer">github.com/Topovn/malfoid-artwork-archive</a></dd></div>
+      </dl>
+
+      <h2>How a work gets here</h2>
+      <ol>
+        <li>I save the post's images and videos from Twitter with the <a href="https://github.com/EltonChou/TwitterMediaHarvest" target="_blank" rel="noopener noreferrer">Twitter Media Harvest</a> extension, which names each file after the artist and the post ID</li>
+        <li>A build script reads those files, makes the thumbnails you see in the grid and writes one data file listing every artwork</li>
+        <li>The full-size originals go to <a href="https://github.com/Topovn/malfoid-artwork-archive/releases" target="_blank" rel="noopener noreferrer">GitHub Releases</a>, and the thumbnails and data file are published with the site</li>
+      </ol>
+
+      <h2>Likes, followers and ratings</h2>
+      <ul>
+        <li>Like counts come from Twitter's public post embeds, and follower counts from <a href="https://github.com/FxEmbed/FxEmbed" target="_blank" rel="noopener noreferrer">FxTwitter</a>. They are refreshed with each update, so they trail the live numbers on Twitter</li>
+        <li>Ratings come from <a href="https://danbooru.donmai.us/" target="_blank" rel="noopener noreferrer">Danbooru</a>, for works someone has posted there.</li>
+      </ul>
+
+      <h2>Respecting artists</h2>
+      <ul>
+        <li>Every work links to its original post, and every artist name links to their profile on Twitter</li>
+        <li>Artists whose Twitter bio asks people not to repost their art are not included on the site, along with single works whose image says the same</li>
+        <li>To have your art added or removed, DM me <a href="https://x.com/Topovn" target="_blank" rel="noopener noreferrer">@Topovn</a> or via Malfoid Discord</li>
+      </ul>
+
+      <h2>Data</h2>
+      <p>Everything the site shows comes from one public file, <a href="data/manifest.json"><code>data/manifest.json</code></a>. Thumbnails live in <code>thumbs/</code> and full-size originals in GitHub Releases</p>
+
+      <h2>Run it yourself</h2>
+      <p>The archive can be run locally, given you have the same folder and file name structure setup, see <a href="https://github.com/Topovn/malfoid-artwork-archive/blob/main/docs/run-locally.md" target="_blank" rel="noopener noreferrer">run-locally.md</a> for more info</p>
     </section>
 
     <section id="view-days31" class="view" hidden>

@@ -392,6 +392,8 @@ button, input, select { font: inherit; color: inherit; }
 
 /* Websites */
 .sites { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+.sites-head { margin: 0 0 14px; font-size: 26px; line-height: 1.2; letter-spacing: -0.01em; }
+.sites-more { margin-top: 44px; }
 .site {
   display: flex;
   flex-direction: column;
@@ -414,6 +416,19 @@ button, input, select { font: inherit; color: inherit; }
 .site-name { font-size: 16px; font-weight: 600; }
 .site-by, .site-brief { color: var(--muted); font-size: 14px; }
 .site-brief { padding-bottom: 2px; line-height: 1.4; }
+
+/* About */
+.about { line-height: 1.6; }
+.about h2 { margin: 40px 0 10px; font-size: 26px; line-height: 1.2; letter-spacing: -0.01em; }
+.about p, .about ol, .about ul { margin: 0; }
+.about ol, .about ul { padding-left: 1.3em; }
+.about li + li { margin-top: 6px; }
+.about a { color: var(--accent); }
+.about code { padding: 1px 5px; border-radius: 4px; background: var(--surface-2); font-size: 0.9em; }
+.about-facts { margin: 0; border-top: 1px solid var(--border); }
+.about-facts div { display: grid; grid-template-columns: 200px 1fr; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.about-facts dt { color: var(--muted); }
+.about-facts dd { margin: 0; overflow-wrap: anywhere; }
 
 /* Hero */
 main { max-width: 1600px; margin: 0 auto; padding: 0 var(--gutter); }
@@ -1212,6 +1227,9 @@ main { max-width: 1600px; margin: 0 auto; padding: 0 var(--gutter); }
 
 @media (max-width: 640px) {
   .sites { grid-template-columns: 100%; }
+  .sites-head { font-size: 21px; }
+  .about h2 { font-size: 21px; }
+  .about-facts div { grid-template-columns: 1fr; gap: 2px; }
   .topbar-inner { gap: 12px; height: 56px; }
   .nav { gap: 2px; }
   .nav a, .nav-more-btn { padding: 6px 9px; font-size: 14px; }

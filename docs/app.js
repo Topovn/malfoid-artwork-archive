@@ -113,7 +113,7 @@
     next: $("#next"),
   };
 
-  const VIEWS = ["home", "random", "gallery", "timeline", "artists", "emotes", "days31", "websites"];
+  const VIEWS = ["home", "random", "gallery", "timeline", "artists", "emotes", "days31", "websites", "about"];
   const DEFAULT_VIEW = VIEWS[0]; // shown at the bare address
   const VIEW_TITLES = {
     home: "The Malfoid Artwork Archive",
@@ -124,6 +124,7 @@
     emotes: "Malfoid Emotes",
     days31: "#31DaysOfMalfoid",
     websites: "Other Malfoid websites",
+    about: "About",
   };
   const state = { q: "", artist: "", likes: "", date: "", followers: "", rating: "", kind: "", sort: "shuffle", seed: 0, week: "", page: 1, emotePage: 1, view: DEFAULT_VIEW };
   const PER_PAGE_OPTIONS = [50, 100, 150, 200, 250, 300];
@@ -3174,7 +3175,7 @@
   // Home carries the stats line, whose "i" opens and closes its coverage note; the choice lasts for the browser tab's visit.
   // Every other page drops the line and shows its note outright. The main site's Gallery, Artists and Random have none.
   // The note starts open, except in the admin view (tools/serve.py with the eye on), which starts with it closed.
-  const hasNote = (view) => !["gallery", "artists", "random"].includes(view);
+  const hasNote = (view) => !["gallery", "artists", "random", "about"].includes(view);
   const NOTE_CLOSED_KEY = "malfoid-note-closed-home";
   let noteChoice = null; // "1" closed, "0" opened during this visit
   try {

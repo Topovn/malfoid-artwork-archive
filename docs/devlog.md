@@ -1,5 +1,6 @@
 # Devlog
 
+- **07/12/2026**: An About page explaining what the archive covers and how works get here, and the Websites page splits partner sites from the rest
 - **05/12/2026**: A Doodles filter for doodles / rkgk of Malfoid
 - **04/12/2026**: The viewer keeps a comic post's pages together and slides between works, a Websites page showcasing other Malfoid webpages, and the theme switch moves into the More menu
 - **01/12/2026**: The viewer steps through every image of a multi-image post, with page dots under the picture
