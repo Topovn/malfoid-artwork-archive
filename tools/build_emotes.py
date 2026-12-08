@@ -4,7 +4,8 @@
 Writes docs/data/emotes.json, one still WebP thumbnail per GIF into docs/emotes/ and one animated WebP preview per GIF
 into docs/emotes/anim/ (the page plays these, served by GitHub Pages), and drops the files of removed GIFs. The page lists emotes in the order of the existing emotes.json (the artist's Discord order); new GIFs
 are added at the end in download order. The full GIFs go to GitHub Releases with `tools/upload_originals.py --audience emotes`, which reruns
-this build so the page links to them.
+this build so the page links to them. The same goes for emotes.zip, the folder's every-GIF archive behind the page's
+Download all button.
 
 Usage:
     python3 tools/build_emotes.py
@@ -25,6 +26,7 @@ from build_malfoid_gallery import DATA, DEFAULT_SITE, MAIN_SRC, THUMB_QUALITY  #
 
 EMOTES_DIR = "_Emotes by u:CuteAssTigerENVtuber"
 EMOTES_SRC = MAIN_SRC / EMOTES_DIR
+ZIP_NAME = "emotes.zip"
 MANIFEST = DEFAULT_SITE / "data" / "emotes.json"
 THUMBS = DEFAULT_SITE / "emotes"
 PREVIEWS = THUMBS / "anim"
@@ -109,12 +111,18 @@ def main() -> int:
             item["u"] = f"{entry['tag']}/{entry['name']}"
         items.append(item)
     data = {"folder": EMOTES_DIR, "items": items}
+    if (EMOTES_SRC / ZIP_NAME).exists():
+        data["zip"] = {"f": ZIP_NAME}
+        if entry := rel.get("assets", {}).get(ZIP_NAME):
+            data["zip"]["u"] = f"{entry['tag']}/{entry['name']}"
     if rel.get("repo"):
         data["releaseBase"] = f"https://github.com/{rel['repo']}/releases/download/"
     tmp = MANIFEST.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(data, separators=(",", ":")))
     os.replace(tmp, MANIFEST)
     print(f"{len(items)} emotes, {sum('u' in it for it in items)} with originals on Releases.")
+    if "zip" in data:
+        print(f"{ZIP_NAME} {'on Releases' if 'u' in data['zip'] else 'not on Releases yet'}.")
     return 0
 
 

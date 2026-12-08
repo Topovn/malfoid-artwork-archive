@@ -13,7 +13,7 @@ Usage:
     python3 tools/upload_originals.py --limit 5         # upload at most 5 files (a quick test)
     python3 tools/upload_originals.py --only a.jpg b.mp4  # upload just these files
     python3 tools/upload_originals.py                   # upload everything missing
-    python3 tools/upload_originals.py --audience emotes # the Emotes page's GIFs (run tools/build_emotes.py first)
+    python3 tools/upload_originals.py --audience emotes # the Emotes page's GIFs and emotes.zip (run tools/build_emotes.py first)
 
 Run tools/build_malfoid_gallery.py (for the main site) first so the manifest lists the current works.
 The private H folder's works are never uploaded.
@@ -104,7 +104,8 @@ def main() -> int:
         sys.exit("--src is only for the main site.")
     src = Path(args.src).expanduser() if args.src else SOURCES[args.audience]
 
-    items = json.loads(MANIFESTS[args.audience].read_text())["items"]
+    manifest = json.loads(MANIFESTS[args.audience].read_text())
+    items = manifest["items"] + ([manifest["zip"]] if "zip" in manifest else [])
     record = json.loads(RELEASES.read_text()) if RELEASES.exists() else {"repo": args.repo, "assets": {}}
     if record.get("repo") != args.repo:
         sys.exit(f"data/releases.json belongs to {record.get('repo')}, not {args.repo}. Asset URLs include the repo name.")

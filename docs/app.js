@@ -89,6 +89,8 @@
     artistComics: $("#artist-comics"),
     artistCount: $("#artist-count"),
     artists: $("#artist-list"),
+    artistPerPage: $("#artist-per-page"),
+    artistPager: $("#artist-pager"),
     viewer: $("#viewer"),
     viewerMedia: $("#viewer-media"),
     viewerPages: $("#viewer-pages"),
@@ -113,7 +115,7 @@
     next: $("#next"),
   };
 
-  const VIEWS = ["home", "random", "gallery", "timeline", "artists", "emotes", "days31", "websites", "about"];
+  const VIEWS = ["home", "random", "gallery", "timeline", "artists", "emotes", "days31", "malfoidverse", "about"];
   const DEFAULT_VIEW = VIEWS[0]; // shown at the bare address
   const VIEW_TITLES = {
     home: "The Malfoid Artwork Archive",
@@ -123,7 +125,7 @@
     random: "Random Works",
     emotes: "Malfoid Emotes",
     days31: "#31DaysOfMalfoid",
-    websites: "Other Malfoid websites",
+    malfoidverse: "Other Malfoid fan-made websites",
     about: "About",
   };
   const state = { q: "", artist: "", likes: "", date: "", followers: "", rating: "", kind: "", sort: "shuffle", seed: 0, week: "", page: 1, emotePage: 1, view: DEFAULT_VIEW };
@@ -205,7 +207,8 @@
   let randomList = [];
   let pageStart = 0; // index in `filtered` of the first work on the current gallery page
   let lastFilterKey = null;
-  let perPage = readPerPage();
+  let perPage = readPerPage("perPage");
+  let artistPerPage = readPerPage("artistPerPage");
   let viewerList = [];
   let viewerIndex = -1;
   let viewerBase = []; // the list the viewer was opened on; viewerList is a copy of it while it shows a tweet's later image
@@ -271,19 +274,19 @@
 
   // ---------- Paging and seeded randomness ----------
 
-  // Per page is a per-viewer preference; storage can be missing or blocked, so it falls back to the default.
-  function readPerPage() {
+  // Per page is a per-viewer preference, one each for Gallery and Artists; storage can be missing or blocked, so it falls back to the default.
+  function readPerPage(key) {
     try {
-      const n = Number(localStorage.getItem("perPage"));
+      const n = Number(localStorage.getItem(key));
       return PER_PAGE_OPTIONS.includes(n) ? n : DEFAULT_PER_PAGE;
     } catch {
       return DEFAULT_PER_PAGE;
     }
   }
 
-  function savePerPage(n) {
+  function savePerPage(key, n) {
     try {
-      localStorage.setItem("perPage", String(n));
+      localStorage.setItem(key, String(n));
     } catch { }
   }
 
@@ -343,7 +346,7 @@
     state.week = p.get("week") || ""; // checked against the picker's weeks in renderRandom
     const page = Number(p.get("page"));
     state.page = Number.isInteger(page) && page >= 1 ? page : 1; // clamped to the last page once results are known
-    const hash = location.hash.slice(1);
+    const hash = location.hash.slice(1).replace(/^websites$/, "malfoidverse"); // the page's old address
     const hasFilters = ["q", "artist", "likes", "date", "followers", "rating", "type", "sort", "page"].some((k) => p.has(k));
     state.view = legacyRandom ? "random" : VIEWS.includes(hash) ? hash : hasFilters ? "gallery" : DEFAULT_VIEW;
     if (state.view === "random" && !state.seed) state.seed = newSeed();
@@ -396,6 +399,7 @@
     el.sort.value = state.sort;
     el.date.value = state.date;
     el.perPage.value = String(perPage);
+    el.artistPerPage.value = String(artistPerPage);
     for (const b of el.kind.querySelectorAll("button[role=radio]")) {
       b.setAttribute("aria-checked", String(b.dataset.kind === state.kind));
     }
@@ -574,9 +578,13 @@
     state.page = page;
     renderPage();
     writeUrl(undefined, true);
-    // Back to the top of the results, just below the sticky top bar.
+    scrollToResults(el.count);
+  }
+
+  // Back to the top of the results, just below the sticky top bar.
+  function scrollToResults(countLine) {
     const bar = document.querySelector(".topbar").offsetHeight;
-    window.scrollTo({ top: el.count.getBoundingClientRect().top + window.scrollY - bar - 16 });
+    window.scrollTo({ top: countLine.getBoundingClientRect().top + window.scrollY - bar - 16 });
   }
 
   // The follower range shows as a plain label (changed from the Followers select); the artist chip can be cleared.
@@ -2176,7 +2184,7 @@
       btn.append(img);
       if (name === "fame" || name === "month" || name === "week") {
         const rank = document.createElement("span");
-        rank.className = "rank";
+        rank.className = name === "fame" || i < 3 ? "rank rank-top" : "rank";
         rank.textContent = "#" + (i + 1);
         btn.append(rank);
       } else if (it.k === "anim") {
@@ -2848,8 +2856,10 @@
 
   // ---------- Artists view ----------
 
-  let artistFrame = 0;
+  let artistList = [];
+  let artistPage = 1;
   const artistComics = () => el.artistComics.getAttribute("aria-pressed") === "true";
+  // Filters and orders the artists, then shows the first page.
   function renderArtists() {
     const q = el.artistQ.value.trim().toLowerCase().replace(/^@/, "");
     let list = [...artistStats.values()];
@@ -2877,18 +2887,18 @@
                 : b.count - a.count || (a.key < b.key ? -1 : 1)
     );
     el.artistCount.textContent = plural(list.length === artistStats.size ? totalArtists() : list.length, "artist", "artists");
+    artistList = list;
+    artistPage = 1;
+    renderArtistPage();
+  }
 
-    // Render in chunks so 2700+ rows never block the main thread.
-    cancelAnimationFrame(artistFrame);
-    el.artists.replaceChildren();
-    let i = 0;
-    const step = () => {
-      const frag = document.createDocumentFragment();
-      for (const end = Math.min(list.length, i + 300); i < end; i++) frag.append(artistRow(list[i]));
-      el.artists.append(frag);
-      if (i < list.length) artistFrame = requestAnimationFrame(step);
-    };
-    step();
+  // Shows the current page of `artistList`, after clamping the page number to what exists.
+  function renderArtistPage() {
+    const pages = Math.max(1, Math.ceil(artistList.length / artistPerPage));
+    artistPage = Math.min(Math.max(1, artistPage), pages);
+    const start = (artistPage - 1) * artistPerPage;
+    el.artists.replaceChildren(...artistList.slice(start, start + artistPerPage).map(artistRow));
+    renderPager(pages, el.artistPager, artistPage);
   }
 
   function artistRow(a) {
@@ -2947,6 +2957,7 @@
   let emoteFolder = "";
   let emotesRequest = null;
   let emoteIndex = 0;
+  let emoteZip = null; // every GIF in one archive, for the Download all button
 
   const emoteWebp = (it) => encodeURIComponent(it.f.replace(/\.gif$/i, ".webp"));
   const emoteThumb = (it) => `emotes/${emoteWebp(it)}`;
@@ -2979,6 +2990,18 @@
   function stopEmote(box) {
     box.classList.remove("is-playing");
     box.querySelector(".emote-anim")?.remove();
+  }
+
+  // Download all shows on the Emotes page once the zip can be fetched: from Releases, or locally from the folder.
+  // It asks first, since the zip is large.
+  function renderEmoteZip() {
+    const ready = emoteZip && ((CONFIG.preferLocalMedia && localMedia) || (CONFIG.useReleases && emoteReleaseBase && emoteZip.u));
+    $("#emote-zip").hidden = state.view !== "emotes" || !ready;
+    if (!ready) return;
+    const go = $("#zip-go");
+    go.href = emoteUrl(emoteZip);
+    go.download = emoteZip.f;
+    $("#zip-confirm-title").textContent = `Download all ${numberFmt.format(emotes.length)} emotes?`;
   }
 
   function renderEmotes() {
@@ -3015,7 +3038,9 @@
         emotes = data.items;
         emoteFolder = data.folder;
         if (data.releaseBase && isSafeUrl(data.releaseBase)) emoteReleaseBase = data.releaseBase;
+        emoteZip = data.zip || null;
         renderEmotes();
+        renderEmoteZip();
       })
       .catch((err) => {
         emotesRequest = null; // the next visit to the page tries again
@@ -3199,12 +3224,13 @@
     for (const v of VIEWS) $(`#view-${v}`).hidden = state.view !== v;
     // The Timeline gathers early works from every platform, so it has its own coverage note.
     $("#tl-coverage").hidden = state.view !== "timeline";
-    $("#x-coverage").hidden = ["timeline", "emotes", "days31", "websites"].includes(state.view);
+    $("#x-coverage").hidden = ["timeline", "emotes", "days31", "malfoidverse"].includes(state.view);
     $("#emote-coverage").hidden = state.view !== "emotes";
+    renderEmoteZip();
     $("#days31-coverage").hidden = state.view !== "days31";
-    $("#sites-coverage").hidden = state.view !== "websites";
-    // The Websites page already lists these sites, so the footer drops its line pointing to them.
-    $("#footer-sites").hidden = state.view === "websites";
+    $("#sites-coverage").hidden = state.view !== "malfoidverse";
+    // The Malfoidverse page already lists these sites, so the footer drops its line pointing to them.
+    $("#footer-sites").hidden = state.view === "malfoidverse";
     for (const a of document.querySelectorAll(".nav a[data-view]")) {
       if (a.dataset.view === state.view) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
@@ -3287,7 +3313,7 @@
   window.addEventListener("popstate", restoreFromUrl);
   window.addEventListener("hashchange", restoreFromUrl);
 
-  for (const a of document.querySelectorAll(".nav a[data-view], .brand")) {
+  for (const a of document.querySelectorAll(".nav a[data-view], .footer a[data-view], .brand")) {
     a.addEventListener("click", (e) => {
       e.preventDefault();
       enterView(a.dataset.view || DEFAULT_VIEW);
@@ -3369,7 +3395,7 @@
     // Keep the first work of the current page in view under the new page size.
     const first = pageStart;
     perPage = Number(el.perPage.value);
-    savePerPage(perPage);
+    savePerPage("perPage", perPage);
     state.page = Math.floor(first / perPage) + 1;
     renderPage();
     writeUrl(undefined, true);
@@ -3421,6 +3447,11 @@
     if (history.state?.emote) history.back();
   });
   window.addEventListener("popstate", () => emoteViewer.open && emoteViewer.close());
+  const zipConfirm = $("#zip-confirm");
+  $("#emote-zip").addEventListener("click", () => zipConfirm.showModal());
+  $("#zip-cancel").addEventListener("click", () => zipConfirm.close());
+  $("#zip-go").addEventListener("click", () => zipConfirm.close()); // the link still starts the download
+  zipConfirm.addEventListener("click", (e) => e.target === zipConfirm && zipConfirm.close());
   $("#info-toggle").addEventListener("click", (e) => {
     const open = e.currentTarget.getAttribute("aria-expanded") !== "true";
     homeNoteClosed = !open;
@@ -3458,6 +3489,21 @@
   el.artistComics.addEventListener("click", () => {
     el.artistComics.setAttribute("aria-pressed", String(!artistComics()));
     renderArtists();
+  });
+  el.artistPerPage.addEventListener("change", () => {
+    // Keep the first artist of the current page in view under the new page size.
+    const first = (artistPage - 1) * artistPerPage;
+    artistPerPage = Number(el.artistPerPage.value);
+    savePerPage("artistPerPage", artistPerPage);
+    artistPage = Math.floor(first / artistPerPage) + 1;
+    renderArtistPage();
+  });
+  el.artistPager.addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-page]");
+    if (!b || b.disabled) return;
+    artistPage = Number(b.dataset.page);
+    renderArtistPage();
+    scrollToResults(el.artistCount);
   });
 
   window.addEventListener("keydown", (e) => {
