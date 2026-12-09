@@ -64,7 +64,7 @@ DOODLE_TEXT = re.compile(r"(?<![@/_a-z0-9])(?:rkgk|doodl|sketch)|落書|らく�
 DOODLE_ARTISTS = {"ashitagawa_hrak"}
 NOT_DOODLE_ARTISTS = {
     "sachi_hwa", "ni7nia7", "kagawaraifu", "xgd1xgd", "fukei_mono", "ccat0915", "strittposter", "sketchie71",
-    "ashaoguant60501", "schwannitysan", "starbind_s",
+    "ashaoguant60501", "schwannitysan", "starbind_s", "psp3dass",
 }
 
 
