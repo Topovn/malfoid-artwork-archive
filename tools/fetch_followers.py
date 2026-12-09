@@ -49,6 +49,9 @@ ENDPOINT = "https://api.fxtwitter.com/2/profile/{handle}"
 WORKERS = 2
 MIN_INTERVAL = 0.3  # seconds between requests across all workers
 HANDLE_RE = re.compile(r"^[A-Za-z0-9_]{1,15}$")
+# FxTwitter sometimes answers "not found" for a live account, so an account only counts as gone
+# once every one of this many answers says so.
+GONE_TRIES = 4
 
 _lock = threading.Lock()
 _next_slot = 0.0
@@ -74,7 +77,8 @@ def fetch_profile(handle: str) -> tuple[str, dict | None, str]:
     """Return (lowercased handle, FxTwitter user object or None if the account is gone, status)."""
     key = handle.lower()
     backoff = 5.0
-    for _ in range(6):
+    gone = 0
+    for _ in range(6 + GONE_TRIES):
         pace()
         url = ENDPOINT.format(handle=urllib.parse.quote(handle))
         req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json"})
@@ -82,17 +86,18 @@ def fetch_profile(handle: str) -> tuple[str, dict | None, str]:
             with urllib.request.urlopen(req, timeout=20, context=SSL_CONTEXT) as r:
                 data = json.load(r)
             user = data.get("user") or {}
-            if data.get("code") != 200 or "followers" not in user:
-                return key, None, "gone"
-            return key, user, "ok"
+            if data.get("code") == 200 and "followers" in user:
+                return key, user, "ok"
+            gone += 1
         except urllib.error.HTTPError as e:
             if e.code in (401, 403, 404):  # missing, suspended or protected
-                return key, None, "gone"
-            if e.code in (429, 500, 502, 503, 504):
+                gone += 1
+            elif e.code in (429, 500, 502, 503, 504):
                 time.sleep(backoff)
                 backoff *= 2
                 continue
-            return key, None, f"http {e.code}"
+            else:
+                return key, None, f"http {e.code}"
         except urllib.error.URLError as e:
             if isinstance(e.reason, ssl.SSLError):
                 raise SystemExit(f"TLS error talking to FxTwitter: {e.reason}. Install certifi (pip install certifi).")
@@ -101,6 +106,8 @@ def fetch_profile(handle: str) -> tuple[str, dict | None, str]:
         except (OSError, http.client.HTTPException, json.JSONDecodeError):  # dropped connection, timeout, cut-off reply
             time.sleep(backoff)
             backoff *= 2
+        if gone == GONE_TRIES:
+            return key, None, "gone"
     return key, None, "failed"
 
 
