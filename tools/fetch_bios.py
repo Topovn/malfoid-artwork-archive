@@ -49,6 +49,10 @@ FLAGS = PRIVATE / "bio_flags.json"
 AI_FLAGS = PRIVATE / "ai_use_flags.json"
 CSV_OUT = PRIVATE / "artist_bios.csv"
 
+_REPOST = r"(?:[🔁🔄♻]|\brts?\b|\bretweets?\b)"
+_CROSS = r"(?:[❌✖✕×🚫❎⛔✗✘🙅]|\bno\b)"
+_GAP = r"[\ufe0f\u200d♀♂\s:=/|-]*"  # emoji variation and gender marks, spaces and separators
+
 # Screening patterns, matched against the NFKC-normalised, casefolded bio. Broad on purpose: false positives are
 # weeded out in review, so a missed notice is the worse failure.
 SCREEN = re.compile("|".join([
@@ -64,7 +68,9 @@ SCREEN = re.compile("|".join([
     r"re-?post", r"re-?upload", r"re-?print", r"unauthori[sz]ed", r"without (?:my )?(?:permission|consent|credit)",
     r"\bdo ?n[o']?t (?:use|edit|trace|steal|copy|take|share|feed|train)", r"\bno (?:use|editing|tracing|ai|copy)",
     r"not allowed", r"prohibit", r"forbid", r"\bai\b.{0,20}(?:train|learn|use|feed|input)", r"\bdnr\b",
-    r"\bdni\b", r"steal", r"permission", r"\bdub", r"🔁\s*[❌✖✕×🚫]",
+    r"\bdni\b", r"steal", r"permission", r"\bdub",
+    # Repost icon beside a cross, either order (🔁❌, ❌🔁, 🔁️: ✖️, no 🔁, RT ❌)
+    rf"{_REPOST}{_GAP}{_CROSS}", rf"{_CROSS}{_GAP}{_REPOST}",
     # Spanish / Portuguese / French / German / Italian
     r"resubir", r"prohibid", r"proibid", r"sin (?:permiso|autorizaci)", r"sem (?:permiss|autoriza)",
     r"sans (?:autorisation|permission)", r"interdit", r"ohne (?:erlaubnis|genehmigung)", r"verboten", r"vietat",
