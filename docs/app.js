@@ -31,7 +31,9 @@
   const SHELF_SIZE = 30; // works shown at once in the shuffled shelves
   const RANDOM_SHELF_SIZE = 20; // works shown at once in the like-range shelves and Buried Malfoid
   const LATEST_SHELF_SIZE = 20; // works shown in Recently Added Works and Newest Posted Works
-  const MIN_ARTIST_COMICS = 2; // comic works an artist needs to show in the Artists view with Comics on
+  // Works of the kind an artist needs to show in the Artists view with Cartoonists or Animators on;
+  // a lone comic page isn't much of a comic to read.
+  const MIN_ARTIST_WORKS = { comic: 2, anim: 1 };
   const POPULAR_SHELF_SIZE = 20; // works shown in Popular This Month and Popular in the Past 7 Days
   const SHUFFLE_SIZE = 50; // works shown in the Shuffle view, one per artist
   const LONG_VIDEO = 30; // videos this many seconds or longer count as Videos (see isVideo)
@@ -87,6 +89,7 @@
     artistSort: $("#artist-sort"),
     artistFollowers: $("#artist-followers"),
     artistComics: $("#artist-comics"),
+    artistAnims: $("#artist-anims"),
     artistCount: $("#artist-count"),
     artists: $("#artist-list"),
     artistPerPage: $("#artist-per-page"),
@@ -94,7 +97,6 @@
     viewer: $("#viewer"),
     viewerMedia: $("#viewer-media"),
     viewerPages: $("#viewer-pages"),
-    viewerPos: $("#viewer-pos"),
     viewerArtist: $("#viewer-artist"),
     viewerImageNo: $("#viewer-image-no"),
     viewerLink: $("#viewer-link"),
@@ -248,6 +250,15 @@
     !ANIMATION_ARTISTS.has(it._al) && !ANIMATION_ARTISTS.has(it._ao) &&
     (it.s >= LONG_VIDEO || VIDEO_ARTISTS.has(it._al) || VIDEO_ARTISTS.has(it._ao)));
   const kindLabel = (it) => (isVideo(it) ? "Video" : it.k === "anim" ? "Animation" : "Artwork");
+  // Whether a work belongs under a kind filter ("" for all works).
+  const ofKind = (it, kind) =>
+    kind === "lost" ? !!it.l
+      : kind === "pick" ? pickSet.has(it.f)
+        : kind === "comic" ? !!it.c
+          : kind === "doodle" ? !!it.m
+            : kind === "video" ? isVideo(it)
+              : kind === "anim" ? it.k === "anim" && !isVideo(it)
+                : !kind || it.k === kind;
 
   const thumbUrl = (it) => "thumbs/" + encodeURIComponent(it.f) + ".webp";
   // The owner's own server (tools/serve.py): loopback, or this machine over Tailscale by its bare name,
@@ -444,15 +455,7 @@
         if (f == null || f < minFollowers || f >= maxFollowers) return false;
       }
       if (state.rating && (state.rating === "none" ? !!it.r : it.r !== state.rating)) return false;
-      const kindOk =
-        state.kind === "lost" ? !!it.l
-          : state.kind === "pick" ? pickSet.has(it.f)
-            : state.kind === "comic" ? !!it.c
-              : state.kind === "doodle" ? !!it.m
-                : state.kind === "video" ? isVideo(it)
-                  : state.kind === "anim" ? it.k === "anim" && !isVideo(it)
-                    : !state.kind || it.k === state.kind;
-      if (!kindOk) return false;
+      if (!ofKind(it, state.kind)) return false;
       if (q) {
         // An exact former handle finds the whole artist, including works saved under the new handle.
         if (exact) return exactHandle ? it._al === resolveHandle(q) : it._al.startsWith(q) || it._ao.startsWith(q);
@@ -583,7 +586,10 @@
 
   // Back to the top of the results, just below the sticky top bar.
   function scrollToResults(countLine) {
-    const bar = document.querySelector(".topbar").offsetHeight;
+    // Measured as the shrunk bar, which is what will sit over the results once scrolled.
+    const topbar = document.querySelector(".topbar");
+    const border = topbar.offsetHeight - topbar.firstElementChild.offsetHeight;
+    const bar = parseFloat(getComputedStyle(topbar).getPropertyValue("--bar-h")) + border;
     window.scrollTo({ top: countLine.getBoundingClientRect().top + window.scrollY - bar - 16 });
   }
 
@@ -1297,6 +1303,7 @@
       el.viewer.showModal();
       el.viewer.focus(); // rather than the first arrow, which would open with a focus ring
       document.documentElement.style.overflow = "hidden";
+      flyOpen(from, it);
     }
     if (push) viewerPushed = true;
     writeUrl(it.f, push);
@@ -1306,11 +1313,131 @@
   function closeViewer(suppressHistory = false) {
     if (!el.viewer.open) return;
     if (suppressHistory) restoring = true;
+    noteClosingPicture();
     el.viewer.close();
     if (suppressHistory) restoring = false;
   }
 
+  // ---------- Viewer open and close motion ----------
+  // Opening, the clicked card's picture grows into place; closing, the picture shrinks back into the
+  // card that shows it once the page has scrolled there. With no such card on screen it just fades.
+  const FLY_MS = 200;
+  const FLY_EASE = "cubic-bezier(0.2, 0, 0, 1)";
+  let flight = null; // the open flight, cut short if the viewer closes first
+  let closingPicture = null; // where the picture was as the viewer closed
+
+  // The part of a box that a picture fitted with object-fit: contain fills.
+  function containRect(r, [nw, nh]) {
+    if (!nw || !nh) return r;
+    const s = Math.min(r.width / nw, r.height / nh);
+    return new DOMRect(r.left + (r.width - nw * s) / 2, r.top + (r.height - nh * s) / 2, nw * s, nh * s);
+  }
+
+  const onScreen = (r) => r.width > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
+
+  // A card picture on screen showing this work, ready to fly to or from.
+  function cardPicture(it, img = null) {
+    const srcs = it.e ? [it.e.thumb, it.e.full] : [thumbUrl(it)];
+    const fits = (n) => srcs.includes(n.getAttribute("src")) && n.complete && n.naturalWidth && onScreen(n.getBoundingClientRect());
+    if (img) return fits(img) ? img : null;
+    return [...document.querySelectorAll("main img")].find(fits) || null;
+  }
+
+  // The card's rounded corners, which clip its picture from a parent.
+  function cardRadius(img) {
+    for (let n = img, i = 0; n && i < 4; n = n.parentElement, i++) {
+      const r = getComputedStyle(n).borderTopLeftRadius;
+      if (parseFloat(r)) return r;
+    }
+    return "0px";
+  }
+
+  const rectFrame = (r, radius) => ({
+    left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px", borderRadius: radius,
+  });
+
+  // A stand-in picture that travels between two rects, cropped like its card along the way.
+  function flyer(src, objectPosition = "") {
+    const img = document.createElement("img");
+    img.className = "viewer-flyer";
+    img.alt = "";
+    img.src = src;
+    img.style.objectPosition = objectPosition;
+    return img;
+  }
+
+  function flyOpen(from, it) {
+    const media = el.viewerMedia.firstElementChild;
+    const card = from && media && !reduceMotion.matches && cardPicture(it, from.querySelector("img"));
+    if (!card) return;
+    const start = card.getBoundingClientRect();
+    const end = containRect(media.getBoundingClientRect(), pictureSize(media));
+    const f = flyer(card.currentSrc, getComputedStyle(card).objectPosition);
+    el.viewer.append(f);
+    media.style.visibility = card.style.visibility = "hidden";
+    const timing = { duration: FLY_MS, easing: FLY_EASE };
+    flight = f.animate([rectFrame(start, cardRadius(card)), rectFrame(end, "0px")], timing);
+    flight.onfinish = flight.oncancel = () => {
+      f.remove();
+      media.style.visibility = card.style.visibility = "";
+      flight = null;
+    };
+    el.viewer.animate({ backgroundColor: ["transparent", getComputedStyle(el.viewer).backgroundColor] }, timing);
+    el.viewer.animate({ opacity: [0, 1] }, { ...timing, pseudoElement: "::backdrop" });
+    for (const n of [el.viewer.querySelector(".viewer-info"), el.prev, el.next, el.viewerPages]) {
+      n.animate({ opacity: [0, 1] }, timing);
+    }
+  }
+
+  // Runs while the viewer is still open, since a closed dialog has no layout to measure.
+  function noteClosingPicture() {
+    flight?.cancel();
+    const media = el.viewerMedia.firstElementChild;
+    const it = viewerList[viewerIndex];
+    if (!media || !it || reduceMotion.matches) return;
+    const shown = media instanceof HTMLImageElement && media.complete && media.naturalWidth;
+    closingPicture = {
+      it,
+      rect: containRect(media.getBoundingClientRect(), pictureSize(media)),
+      src: shown ? media.currentSrc : it.e ? it.e.thumb : thumbUrl(it),
+      bg: getComputedStyle(el.viewer).backgroundColor,
+    };
+  }
+  el.viewer.addEventListener("cancel", noteClosingPicture); // Esc closes the dialog without closeViewer
+
+  function flyClose() {
+    const c = closingPicture;
+    closingPicture = null;
+    if (!c || !onScreen(c.rect)) return;
+    const veil = document.createElement("div");
+    veil.className = "viewer-flyer-veil";
+    veil.style.background = c.bg;
+    const f = flyer(c.src);
+    Object.assign(f.style, rectFrame(c.rect, "0px"));
+    document.body.append(veil, f);
+    // Two frames on, the page has scrolled to the work and drawn its card.
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const card = cardPicture(c.it);
+      const timing = { duration: FLY_MS, easing: FLY_EASE };
+      veil.animate({ opacity: [1, 0] }, { ...timing, fill: "forwards" });
+      let move;
+      if (card) {
+        f.style.objectPosition = getComputedStyle(card).objectPosition;
+        card.style.visibility = "hidden";
+        move = f.animate([rectFrame(c.rect, "0px"), rectFrame(card.getBoundingClientRect(), cardRadius(card))], { ...timing, fill: "forwards" });
+      } else {
+        move = f.animate({ opacity: [1, 0], scale: [1, 0.96] }, { ...timing, fill: "forwards" });
+      }
+      move.onfinish = () => {
+        veil.remove();
+        f.remove();
+        if (card) card.style.visibility = "";
+      };
+    }));
+  }
+
   el.viewer.addEventListener("close", () => {
+    flyClose();
     el.viewerMedia.replaceChildren(); // stops any playing video
     resetGestures();
     clearTimeout(tapTimer);
@@ -1435,7 +1562,6 @@
     el.viewerNote.hidden = true;
     el.viewerMedia.replaceChildren(viewerImage(earlyAlt(it), it.e.thumb, it.e.full, it.e.w, it.e.h));
     renderPages(it, it._bare ? viewerList : it.pages || []);
-    el.viewerPos.textContent = `${numberFmt.format(viewerIndex + 1)} of ${numberFmt.format(viewerList.length)}`;
     const comic = !it._bare && it.pages && it.pages.length > 1;
     // The heading names a titled comic, else the artist, else the work's title (linked to its source).
     const titled = it.title && it.source ? { text: it.title, url: it.source } : null;
@@ -1493,6 +1619,8 @@
       media.muted = true;
       media.playsInline = true;
       media.preload = "auto";
+      media.dataset.w = it.w || ""; // its shape, for the open and close motion
+      media.dataset.h = it.h || "";
       media.addEventListener("error", showMissing, { once: true });
       media.src = mediaUrl(it);
     } else {
@@ -1503,7 +1631,6 @@
     el.viewerMedia.replaceChildren(media);
     renderPages(it);
 
-    el.viewerPos.textContent = `${numberFmt.format(viewerIndex + 1)} of ${numberFmt.format(viewerList.length)}`;
     el.viewerArtist.textContent = "@" + it.a;
     el.viewerArtist.href = profileUrl(it);
     const link = ARTIST_LINKS[it._al];
@@ -1579,15 +1706,37 @@
     // Under the heading, which image of the work this is.
     el.viewerImageNo.hidden = !many;
     if (many) el.viewerImageNo.textContent = `Image ${numberFmt.format(pages.indexOf(it) + 1)} of ${numberFmt.format(pages.length)}`;
+    const hadFocus = el.viewerPages.contains(document.activeElement);
+    shownPages = many ? pages : [];
     el.viewerPages.replaceChildren(
-      ...(many ? pages : []).map((p) => {
-        const dot = document.createElement("span");
+      ...shownPages.map((p, k) => {
+        const dot = document.createElement("button");
+        dot.type = "button";
         dot.className = "viewer-page";
-        if (p === it) dot.classList.add("current");
+        dot.dataset.k = k;
+        dot.setAttribute("aria-label", `Page ${k + 1}`);
+        if (p === it) {
+          dot.classList.add("current");
+          dot.setAttribute("aria-current", "true");
+        }
         return dot;
       })
     );
+    // A clicked dot is replaced by the new set; focus moves to the new current one so the arrow keys still work.
+    if (hadFocus) el.viewerPages.querySelector(".current")?.focus({ preventScroll: true });
   }
+
+  // On a mouse, each dot jumps straight to its page, sliding the way a step would.
+  let shownPages = [];
+  el.viewerPages.addEventListener("click", (e) => {
+    const page = shownPages[e.target.closest(".viewer-page")?.dataset.k];
+    const it = viewerList[viewerIndex];
+    if (!page || page === it) return;
+    const own = viewerBase.indexOf(page);
+    let slot = own >= 0 ? own : page.t ? tweetSlot(page.t) : -1;
+    if (slot < 0) slot = viewerIndex;
+    slideStep(Math.sign(shownPages.indexOf(page) - shownPages.indexOf(it)), 0, [slot, page]);
+  });
 
   // A tweet of several images most of which are comic pages, so the viewer reads them in order.
   function isComicTweet(pages) {
@@ -1626,11 +1775,6 @@
       return [own >= 0 ? own : j, page];
     }
     return null;
-  }
-
-  function stepViewer(dir) {
-    const target = stepTarget(dir);
-    if (target) openInSlot(viewerBase, ...target);
   }
 
   // Opens the viewer on a work in a slot of a list. A tweet's later image takes the tweet's slot in a copy,
@@ -1707,15 +1851,10 @@
     return [Number(img.dataset.w) || 0, Number(img.dataset.h) || 0];
   }
   function onPicture(img, x, y) {
-    const [nw, nh] = pictureSize(img);
-    if (!nw || !nh) return true;
-    const r = img.getBoundingClientRect();
-    const scale = Math.min(r.width / nw, r.height / nh);
-    const w = nw * scale;
-    const h = nh * scale;
-    const left = r.left + (r.width - w) / 2;
-    const top = r.top + (r.height - h) / 2;
-    return x >= left && x <= left + w && y >= top && y <= top + h;
+    const size = pictureSize(img);
+    if (!size[0] || !size[1]) return true;
+    const r = containRect(img.getBoundingClientRect(), size);
+    return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
   }
   // Clicking the dark area around the media closes the viewer. A touch gesture that moved, and any tap
   // in the full-screen view, is handled by the gestures below instead.
@@ -1851,14 +1990,14 @@
 
   // Steps with the picture and its neighbour sliding on together, from where a finger let go or from rest for the
   // arrows and keys. A step taken mid-slide first lands the one running.
-  function slideStep(dir, dx = 0) {
-    if (!stepTarget(dir)) return;
+  function slideStep(dir, dx = 0, target = stepTarget(dir)) {
+    if (!target) return;
     finishSlides();
     const old = viewerClip();
     const box = old && boxOf(old);
     const w = peek?.w || slideWidth();
     peek = null; // the step clears the stage, preview and all
-    stepViewer(dir);
+    openInSlot(viewerBase, ...target);
     if (!old || reduceMotion.matches) return;
     if (old instanceof HTMLVideoElement) old.pause();
     const pace = dx ? {} : { duration: STEP_MS, easing: STEP_EASE };
@@ -2503,7 +2642,22 @@
     return { step, max: Math.ceil(Math.max(v, 1) / step) * step };
   }
 
-  function drawChart() {
+  // The bars grow up from the baseline once, the first time the chart is on screen,
+  // and glide to their new heights when posted/saved switches. Resizes redraw at once.
+  let chartSeen = false;
+  let chartGrown = false;
+  let chartShown = null; // the bar tops and line as last painted, so a switch starts where the eye is
+  let chartFrame = 0;
+  new IntersectionObserver(
+    ([e]) => {
+      if (!e.isIntersecting || chartSeen) return;
+      chartSeen = true;
+      if (state.view === "home") drawChart();
+    },
+    { threshold: 0.4 },
+  ).observe($("#chart"));
+
+  function drawChart(morph = false) {
     const box = $("#chart");
     const data = timeline.daily;
     if (!data.length || !box.clientWidth) return;
@@ -2541,18 +2695,37 @@
     });
     svg.append(gridG, axis);
 
-    // Bars with 4px rounded tops anchored to the baseline.
+    // Where everything ends up, and where it starts from when it moves.
+    const base = m.top + ih;
+    const tops = data.map((d) => y(d[mode]));
+    const avgs = data.map((d) => y(d[mode + "_avg7"]));
+    const flat = data.map(() => base);
+    cancelAnimationFrame(chartFrame);
+    let from = null;
+    let lag = 0; // share of the run spent fanning the start out from left to right
+    if (reduceMotion.matches) chartGrown = true;
+    if (!chartGrown && chartSeen) {
+      chartGrown = true;
+      from = { tops: flat, avgs: flat };
+      lag = 0.35;
+    } else if (!chartGrown) {
+      from = { tops: flat, avgs: flat }; // waits flat until it scrolls into view
+    } else if (morph && !reduceMotion.matches && chartShown?.n === data.length && chartShown.base === base) {
+      from = chartShown;
+    }
+
+    // Bars with 4px rounded tops anchored to the baseline; a day stays empty when it has none either side of a move.
     const bars = svgEl("g");
     const r = Math.min(4, barW / 2);
-    data.forEach((d, i) => {
-      const v = d[mode];
-      if (!v) return;
-      const top = y(v);
-      const h = m.top + ih - top;
-      const rr = Math.min(r, h);
+    const barPath = (i, top) => {
+      const rr = Math.min(r, base - top);
       const x0 = x(i);
-      const path = `M${x0},${m.top + ih}V${top + rr}Q${x0},${top} ${x0 + rr},${top}H${x0 + barW - rr}Q${x0 + barW},${top} ${x0 + barW},${top + rr}V${m.top + ih}Z`;
-      bars.append(svgEl("path", { d: path, class: "bar", "data-i": i }));
+      return `M${x0},${base}V${top + rr}Q${x0},${top} ${x0 + rr},${top}H${x0 + barW - rr}Q${x0 + barW},${top} ${x0 + barW},${top + rr}V${base}Z`;
+    };
+    const barEls = [];
+    data.forEach((d, i) => {
+      if (!d[mode] && !(from && from.tops[i] < base)) return;
+      barEls.push([i, bars.appendChild(svgEl("path", { class: "bar", "data-i": i }))]);
     });
     svg.append(bars);
 
@@ -2566,8 +2739,12 @@
       svg.append(label);
     }
 
-    const line = data.map((d, i) => `${i ? "L" : "M"}${cx(i).toFixed(1)},${y(d[mode + "_avg7"]).toFixed(1)}`).join("");
-    svg.append(svgEl("path", { d: line, class: "avg" }));
+    const avgLine = svg.appendChild(svgEl("path", { class: "avg" }));
+    const paint = (shown) => {
+      for (const [i, el] of barEls) el.setAttribute("d", barPath(i, shown.tops[i]));
+      avgLine.setAttribute("d", shown.avgs.map((v, i) => `${i ? "L" : "M"}${cx(i).toFixed(1)},${v.toFixed(1)}`).join(""));
+      chartShown = { ...shown, n: data.length, base };
+    };
 
     const cross = svgEl("line", { class: "cross", y1: m.top, y2: m.top + ih, visibility: "hidden" });
     const dot = svgEl("circle", { class: "dot", r: 4, visibility: "hidden" });
@@ -2577,6 +2754,28 @@
     tip.className = "tooltip";
     tip.hidden = true;
     box.replaceChildren(svg, tip);
+
+    const peak = svg.querySelector(".peak-label");
+    if (!from) paint({ tops, avgs });
+    else if (from.tops === flat && !chartGrown) {
+      paint(from);
+      peak?.setAttribute("opacity", 0);
+    } else {
+      const ms = lag ? 700 : 420;
+      const ease = (t) => 1 - (1 - t) ** 3;
+      const mix = (a, b, t) => a.map((v, i) => {
+        const k = ease(Math.min(1, Math.max(0, (t - (lag * i) / a.length) / (1 - lag))));
+        return v + (b[i] - v) * k;
+      });
+      const start = performance.now();
+      const step = (now) => {
+        const t = Math.min(1, (now - start) / ms);
+        paint({ tops: mix(from.tops, tops, t), avgs: mix(from.avgs, avgs, t) });
+        if (t < 1) chartFrame = requestAnimationFrame(step);
+      };
+      step(start);
+      peak?.animate({ opacity: [0, 1] }, { duration: 200, delay: ms - 100, fill: "backwards" });
+    }
 
     const hide = () => {
       tip.hidden = true;
@@ -2638,7 +2837,7 @@
       for (const o of document.querySelectorAll(".seg-small button")) o.setAttribute("aria-pressed", String(o === b));
       $("#chart-title").textContent =
         timeline.mode === "posted" ? "Works per day, by date posted" : "Works per day, by date saved to the folder";
-      drawChart();
+      drawChart(true);
     });
   }
   new ResizeObserver(() => state.view === "home" && drawChart()).observe($("#chart"));
@@ -2858,7 +3057,10 @@
 
   let artistList = [];
   let artistPage = 1;
-  const artistComics = () => el.artistComics.getAttribute("aria-pressed") === "true";
+  // The kind the Cartoonists or Animators toggle narrows the artists to, or "" with both off.
+  const artistRole = () =>
+    el.artistComics.getAttribute("aria-pressed") === "true" ? "comic"
+      : el.artistAnims.getAttribute("aria-pressed") === "true" ? "anim" : "";
   // Filters and orders the artists, then shows the first page.
   function renderArtists() {
     const q = el.artistQ.value.trim().toLowerCase().replace(/^@/, "");
@@ -2866,11 +3068,11 @@
     if (q) list = list.filter((a) => a.key.includes(q) || a.formers.some((old) => old.includes(q)));
     const range = FOLLOWER_RANGES[el.artistFollowers.value];
     if (range) list = list.filter((a) => a.followers != null && a.followers >= range[0] && a.followers < range[1]);
-    // Comics lists artists with at least two comic works; a lone comic page isn't much of a comic to read.
-    if (artistComics()) {
-      const comicCounts = new Map();
-      for (const it of items) if (it.c) comicCounts.set(it._al, (comicCounts.get(it._al) || 0) + 1);
-      list = list.filter((a) => comicCounts.get(a.key) >= MIN_ARTIST_COMICS);
+    const role = artistRole();
+    if (role) {
+      const counts = new Map();
+      for (const it of items) if (ofKind(it, role)) counts.set(it._al, (counts.get(it._al) || 0) + 1);
+      list = list.filter((a) => counts.get(a.key) >= MIN_ARTIST_WORKS[role]);
     }
     const by = el.artistSort.value;
     list.sort((a, b) =>
@@ -2931,13 +3133,16 @@
     count.textContent = plural(a.count, "work", "works");
     btn.append(img, text, count);
     // Keeps the Artists view's follower range, so its chip carries over; the likes and date ranges are cleared.
-    // With Comics on, the artist's comics open in file-name order, so their pages read in sequence.
-    btn.addEventListener("click", () =>
+    // With Cartoonists or Animators on, the artist opens on that kind; comics in file-name order, so their pages
+    // read in sequence.
+    btn.addEventListener("click", () => {
+      const role = artistRole();
       showGallery({
         artist: a.handle, q: "", likes: "", date: "", followers: el.artistFollowers.value,
-        ...(artistComics() && { kind: "comic", sort: "name", page: 1 }),
-      })
-    );
+        ...(role && { kind: role, page: 1 }),
+        ...(role === "comic" && { sort: "name" }),
+      });
+    });
     li.append(btn);
     return li;
   }
@@ -2948,6 +3153,33 @@
     $("#more-btn").setAttribute("aria-expanded", String(open));
     $("#more-menu").hidden = !open;
   }
+
+  // The highlight sits on the current tab in the bar, or on More when the current page is in its menu
+  // (including Shuffle and Timeline on narrow screens, where their bar tabs are hidden).
+  // It glides only between two tabs; on load and resize it just appears in place.
+  const navPill = $(".nav-pill");
+  function placeNavPill(glide) {
+    const moreBtn = $("#more-btn");
+    const tab = [...document.querySelectorAll(".nav > a[aria-current]")].find((a) => a.offsetParent);
+    const inMenu = !tab && Boolean($("#more-menu a[aria-current]"));
+    moreBtn.classList.toggle("current", inMenu);
+    const target = tab || (inMenu ? moreBtn : null);
+    navPill.classList.toggle("glide", glide && navPill.classList.contains("on"));
+    navPill.classList.toggle("on", Boolean(target));
+    if (!target) return;
+    const nav = navPill.parentElement.getBoundingClientRect();
+    const r = target.getBoundingClientRect();
+    navPill.style.transform = `translate(${r.left - nav.left}px, ${r.top - nav.top}px)`;
+    navPill.style.width = r.width + "px";
+    navPill.style.height = r.height + "px";
+  }
+  new ResizeObserver(() => placeNavPill(false)).observe(navPill.parentElement);
+
+  // The top bar shrinks once the page scrolls off the top.
+  const topbar = $(".topbar");
+  const compactBar = () => topbar.classList.toggle("compact", window.scrollY > 8);
+  window.addEventListener("scroll", compactBar, { passive: true });
+  compactBar();
 
   // ---------- Emotes ----------
 
@@ -3235,6 +3467,7 @@
       if (a.dataset.view === state.view) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     }
+    placeNavPill(true);
     setMoreMenu(false);
     if (state.view === "emotes") {
       if (emotes.length) renderEmotes();
@@ -3329,8 +3562,7 @@
   const systemDark = window.matchMedia("(prefers-color-scheme: dark)");
   const currentTheme = () => document.documentElement.dataset.theme || (systemDark.matches ? "dark" : "light");
   const labelTheme = () => themeBtn.setAttribute("aria-checked", String(currentTheme() === "dark"));
-  themeBtn.addEventListener("click", () => {
-    const next = currentTheme() === "dark" ? "light" : "dark";
+  function setTheme(next) {
     document.documentElement.dataset.theme = next;
     try {
       localStorage.setItem("theme", next);
@@ -3338,6 +3570,21 @@
       // Private mode or blocked storage: the choice just won't persist.
     }
     labelTheme();
+  }
+  // The new theme spreads out in a circle from the switch, where the browser can animate the change.
+  themeBtn.addEventListener("click", () => {
+    const next = currentTheme() === "dark" ? "light" : "dark";
+    if (!document.startViewTransition || reduceMotion.matches) return setTheme(next);
+    const r = themeBtn.getBoundingClientRect();
+    const x = r.left + r.width / 2;
+    const y = r.top + r.height / 2;
+    const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+    document.startViewTransition(() => setTheme(next)).ready.then(() => {
+      document.documentElement.animate(
+        { clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
+        { duration: 500, easing: "cubic-bezier(0.2, 0, 0, 1)", pseudoElement: "::view-transition-new(root)" },
+      );
+    }).catch(() => { }); // a second quick click skips this transition; the theme still changes
   });
   systemDark.addEventListener("change", labelTheme);
   labelTheme();
@@ -3486,10 +3733,14 @@
     renderArtists();
   });
   el.artistFollowers.addEventListener("change", renderArtists);
-  el.artistComics.addEventListener("click", () => {
-    el.artistComics.setAttribute("aria-pressed", String(!artistComics()));
-    renderArtists();
-  });
+  // Cartoonists and Animators are exclusive: each opens an artist on its own kind of work.
+  for (const [btn, other] of [[el.artistComics, el.artistAnims], [el.artistAnims, el.artistComics]]) {
+    btn.addEventListener("click", () => {
+      btn.setAttribute("aria-pressed", String(btn.getAttribute("aria-pressed") !== "true"));
+      other.setAttribute("aria-pressed", "false");
+      renderArtists();
+    });
+  }
   el.artistPerPage.addEventListener("change", () => {
     // Keep the first artist of the current page in view under the new page size.
     const first = (artistPage - 1) * artistPerPage;
@@ -3533,8 +3784,9 @@
       strong.textContent = "Lost tweets";
       el.lostNote.append(
         strong,
-        " are works whose original post on Twitter is either: deleted by the artist, they limit who can view their posts, or account no longer exists / suspended " +
-        "The art was saved before it disappeared, so it stays here with an orange tag, but its link to Twitter no longer opens"
+        " are works whose original post on Twitter is either: deleted by the artist themselves, protected accounts, or account no longer exists / suspended",
+        document.createElement("br"),
+        "The art was saved before it was gone, so it stays here with an orange tag, but its link to Twitter no longer opens"
       );
     }
   }

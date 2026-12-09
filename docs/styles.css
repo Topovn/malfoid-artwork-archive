@@ -120,13 +120,24 @@ select {
   backdrop-filter: saturate(1.4) blur(12px);
   -webkit-backdrop-filter: saturate(1.4) blur(12px);
   border-bottom: 1px solid var(--border);
+  /* Taller at the top of the page; scrolled, it shrinks to --bar-h.
+     The bottom margin makes up the difference so the page below never moves. */
+  --bar-h: 60px;
+  --bar-grow: 12px;
+  transition: margin-bottom 0.2s ease, box-shadow 0.2s ease;
+}
+
+.topbar.compact {
+  margin-bottom: var(--bar-grow);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 8%);
 }
 
 .topbar-inner {
   max-width: 1600px;
   margin: 0 auto;
   padding: 0 var(--gutter);
-  height: 60px;
+  height: calc(var(--bar-h) + var(--bar-grow));
+  transition: height 0.2s ease;
   display: flex;
   align-items: center;
   gap: 24px;
@@ -155,10 +166,21 @@ select {
   flex: none;
 }
 
+.topbar.compact .topbar-inner {
+  height: var(--bar-h);
+}
+
 .brand-mark {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 8px;
+  transition: width 0.2s ease, height 0.2s ease, border-radius 0.2s ease;
+}
+
+.topbar.compact .brand-mark {
   width: 28px;
   height: 28px;
-  flex: none;
   border-radius: 7px;
 }
 
@@ -330,10 +352,36 @@ select {
 }
 
 .nav {
+  position: relative;
   display: flex;
   gap: 4px;
   min-width: 0;
   margin-left: auto;
+}
+
+/* The current tab's highlight, one shape that glides between tabs (placed by placeNavPill in app.js). */
+.nav-pill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  pointer-events: none;
+  opacity: 0;
+}
+
+.nav-pill.on {
+  opacity: 1;
+}
+
+.nav-pill.glide {
+  transition: transform 0.28s cubic-bezier(0.2, 0, 0, 1), width 0.28s cubic-bezier(0.2, 0, 0, 1),
+    height 0.28s cubic-bezier(0.2, 0, 0, 1), opacity 0.15s;
+}
+
+.nav > a,
+.nav-more {
+  position: relative;
 }
 
 .nav a,
@@ -354,8 +402,17 @@ select {
 }
 
 .nav a[aria-current="page"],
-.nav-more:has(.nav-menu a[aria-current="page"]:not(.nav-narrow)) .nav-more-btn {
+.nav-more-btn.current {
   color: var(--accent);
+}
+
+/* In the bar the pill draws the highlight; the menu keeps its own. */
+.nav > a[aria-current="page"],
+.nav-more-btn.current {
+  background: transparent;
+}
+
+.nav-menu a[aria-current="page"] {
   background: var(--accent-soft);
 }
 
@@ -402,6 +459,16 @@ select {
   border-radius: 10px;
   background: var(--surface);
   box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+  transform-origin: top right;
+  transition: opacity 0.15s cubic-bezier(0.2, 0, 0, 1), transform 0.18s cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* Drops in from the More button each time it opens. */
+@starting-style {
+  .nav-menu {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
 }
 
 .nav-menu[hidden] {
@@ -995,6 +1062,25 @@ main {
   max-width: 1600px;
   margin: 0 auto;
   padding: 0 var(--gutter);
+}
+
+/* A page fades in and rises a touch each time its tab opens. */
+.view {
+  animation: view-in 0.2s ease-out;
+}
+
+@keyframes view-in {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+
+/* The theme switch spreads the new theme out from the switch in a circle (app.js animates it). */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
 }
 
 .hero {
@@ -1990,6 +2076,22 @@ main {
   padding: 0;
 }
 
+/* The picture travelling between a card and the viewer as it opens or closes (app.js flyOpen, flyClose). */
+.viewer-flyer {
+  position: fixed;
+  z-index: 100;
+  margin: 0;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.viewer-flyer-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  pointer-events: none;
+}
+
 .viewer::backdrop {
   background: rgb(0 0 0 / 85%);
 }
@@ -2136,14 +2238,53 @@ main {
 }
 
 .viewer-page {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: rgb(255 255 255 / 32%);
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
 }
 
-.viewer-page.current {
+.viewer-page::before {
+  content: "";
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 32%);
+  transition: width 0.15s ease, background-color 0.15s;
+}
+
+.viewer-page.current::before {
   background: #fff;
+}
+
+/* With a mouse the dots are buttons: padding makes each an easy target, and the one under the pointer widens. */
+@media (hover: hover) and (pointer: fine) {
+  .viewer-pages {
+    margin-bottom: -8px; /* the padding below the dots, so they sit where they would without it */
+    gap: 0;
+    pointer-events: auto;
+  }
+
+  .viewer-page {
+    padding: 8px 6px;
+    cursor: pointer;
+  }
+
+  .viewer-page:hover::before {
+    width: 20px;
+    background: rgb(255 255 255 / 62%);
+  }
+
+  .viewer-page.current:hover::before {
+    background: #fff;
+  }
+
+  .viewer-page:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: -2px;
+    border-radius: 8px;
+  }
 }
 
 .viewer-info {
@@ -2171,13 +2312,6 @@ main {
 .viewer-close:hover {
   background: rgb(255 255 255 / 10%);
   color: #fff;
-}
-
-.viewer-pos {
-  margin: 0 0 4px;
-  color: #8e9893;
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
 }
 
 .viewer-image-no {
@@ -2620,9 +2754,13 @@ main {
     gap: 2px;
   }
 
+  .topbar {
+    --bar-h: 56px;
+    --bar-grow: 8px;
+  }
+
   .topbar-inner {
     gap: 12px;
-    height: 56px;
   }
 
   .nav {
@@ -2761,9 +2899,9 @@ main {
     padding: 0;
   }
 
-  /* The Artists search shares its row with the Comics toggle. */
+  /* The Artists search shares its row with the Cartoonists and Animators toggles. */
   #view-artists .field-search {
-    flex: 1 1 calc(100% - 52px);
+    flex: 1 1 calc(100% - 104px);
     min-width: 0;
   }
 
@@ -2833,16 +2971,16 @@ main {
 
   /* Artists has Followers ("All followers") first and Order ("Most total likes") second. */
   #view-artists .field-trio {
-    grid-template-columns: minmax(0, 114fr) minmax(0, 145fr) minmax(0, 76fr);
+    grid-template-columns: minmax(0, 120fr) minmax(0, 146fr) minmax(0, 76fr);
   }
 
   .field-trio .select select {
     padding-left: 10px;
-    padding-right: 22px;
+    padding-right: 20px;
   }
 
   .field-trio .select::after {
-    right: 9px;
+    right: 8px;
     width: 7px;
     height: 7px;
   }
@@ -2929,15 +3067,15 @@ main {
 
   .field-trio {
     grid-template-columns: minmax(0, 138fr) minmax(0, 108fr) minmax(0, 60fr);
-    gap: 6px;
+    gap: 5px;
   }
 
   #view-artists .field-trio {
-    grid-template-columns: minmax(0, 108fr) minmax(0, 138fr) minmax(0, 60fr);
+    grid-template-columns: minmax(0, 117fr) minmax(0, 143fr) minmax(0, 58fr);
   }
 
   .field-trio .select select {
-    padding-left: 8px;
+    padding-left: 7px;
     padding-right: 20px;
   }
 
