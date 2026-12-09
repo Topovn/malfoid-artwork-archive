@@ -33,7 +33,7 @@
   const LATEST_SHELF_SIZE = 20; // works shown in Recently Added Works and Newest Posted Works
   const MIN_ARTIST_COMICS = 2; // comic works an artist needs to show in the Artists view with Comics on
   const POPULAR_SHELF_SIZE = 20; // works shown in Popular This Month and Popular in the Past 7 Days
-  const RANDOM_SIZE = 50; // works shown in the Random tab, one per artist
+  const SHUFFLE_SIZE = 50; // works shown in the Shuffle view, one per artist
   const LONG_VIDEO = 30; // videos this many seconds or longer count as Videos (see isVideo)
   const VIDEO_ARTISTS = new Set(["alessandro49472"]); // every work by these artists counts as Videos
   const ANIMATION_ARTISTS = new Set(["asuzureincarnat"]); // every video by these artists counts as Animations, however long
@@ -59,7 +59,7 @@
   ]);
   const TIMEZONE = "Australia/Sydney"; // days on the timeline, as in the original dashboard
   const TIMELINE_START = "2026-09-01";
-  const RANDOM_WEEKS_FROM = "2026-09-28"; // Random's week picker starts here; earlier weeks hold too few works
+  const SHUFFLE_WEEKS_FROM = "2026-09-28"; // Shuffle's week picker starts here; earlier weeks hold too few works
   const TIMELINE_VIEW_END = "2026-10-01"; // the Timeline tab covers the early days, before the October wave
   const TIMELINE_GROUPED_YEARS = new Set(["2022", "2023"]); // years shown as one group on their year marker, without days
   const VIDEO_EXTS = new Set(["mp4", "mov", "webm"]);
@@ -76,8 +76,8 @@
     sort: $("#sort"),
     date: $("#date"),
     perPage: $("#per-page"),
-    randomGrid: $("#random-grid"),
-    randomWeek: $("#random-week"),
+    shuffleGrid: $("#shuffle-grid"),
+    shuffleWeek: $("#shuffle-week"),
     pager: $("#pager"),
     count: $("#count"),
     activeArtist: $("#active-artist"),
@@ -115,14 +115,14 @@
     next: $("#next"),
   };
 
-  const VIEWS = ["home", "random", "gallery", "timeline", "artists", "emotes", "days31", "malfoidverse", "about"];
+  const VIEWS = ["home", "shuffle", "gallery", "timeline", "artists", "emotes", "days31", "malfoidverse", "about"];
   const DEFAULT_VIEW = VIEWS[0]; // shown at the bare address
   const VIEW_TITLES = {
     home: "The Malfoid Artwork Archive",
     gallery: "Gallery View",
     artists: "Artist Lookup",
     timeline: "Malfoid History",
-    random: "Random Works",
+    shuffle: "Shuffle View",
     emotes: "Malfoid Emotes",
     days31: "#31DaysOfMalfoid",
     malfoidverse: "Other Malfoid fan-made websites",
@@ -204,7 +204,7 @@
   const formerHandles = new Map(); // lowercased former handle -> lowercased current handle
   const resolveHandle = (h) => formerHandles.get(h) || h;
   let filtered = [];
-  let randomList = [];
+  let shuffleList = [];
   let pageStart = 0; // index in `filtered` of the first work on the current gallery page
   let lastFilterKey = null;
   let perPage = readPerPage("perPage");
@@ -343,13 +343,13 @@
     if (state.rating !== "none" && !Object.hasOwn(RATING_NAMES, state.rating)) state.rating = "";
     const seed = Number(p.get("seed"));
     state.seed = Number.isInteger(seed) && seed > 0 && seed < 2 ** 32 ? seed : 0;
-    state.week = p.get("week") || ""; // checked against the picker's weeks in renderRandom
+    state.week = p.get("week") || ""; // checked against the picker's weeks in renderShuffle
     const page = Number(p.get("page"));
     state.page = Number.isInteger(page) && page >= 1 ? page : 1; // clamped to the last page once results are known
-    const hash = location.hash.slice(1).replace(/^websites$/, "malfoidverse"); // the page's old address
+    const hash = location.hash.slice(1).replace(/^websites$/, "malfoidverse").replace(/^random$/, "shuffle"); // old addresses
     const hasFilters = ["q", "artist", "likes", "date", "followers", "rating", "type", "sort", "page"].some((k) => p.has(k));
-    state.view = legacyRandom ? "random" : VIEWS.includes(hash) ? hash : hasFilters ? "gallery" : DEFAULT_VIEW;
-    if (state.view === "random" && !state.seed) state.seed = newSeed();
+    state.view = legacyRandom ? "shuffle" : VIEWS.includes(hash) ? hash : hasFilters ? "gallery" : DEFAULT_VIEW;
+    if (state.view === "shuffle" && !state.seed) state.seed = newSeed();
     // The address's page number belongs to whichever view it names.
     if (state.view === "emotes") {
       state.emotePage = state.page;
@@ -372,7 +372,7 @@
       if (state.sort !== "shuffle") p.set("sort", state.sort);
       if (state.page > 1) p.set("page", state.page);
     }
-    if (state.view === "random") {
+    if (state.view === "shuffle") {
       if (state.week) p.set("week", state.week);
       p.set("seed", state.seed);
     }
@@ -1165,27 +1165,27 @@
     isActive: () => state.view === "gallery",
     onOpen: (i, list, btn) => openViewer(pageStart + i, filtered, btn),
   });
-  const randomGrid = makeVirtualGrid({
-    container: el.randomGrid,
-    isActive: () => state.view === "random",
+  const shuffleGrid = makeVirtualGrid({
+    container: el.shuffleGrid,
+    isActive: () => state.view === "shuffle",
     onOpen: (i, list, btn) => openViewer(i, list, btn),
   });
 
   // The week picker: Monday-to-Sunday weeks of the date posted on Twitter, newest first.
-  function buildRandomWeeks() {
+  function buildShuffleWeeks() {
     const options = [...new Set(items.map(postedWeek))]
-      .filter((w) => w >= RANDOM_WEEKS_FROM)
+      .filter((w) => w >= SHUFFLE_WEEKS_FROM)
       .sort()
       .reverse()
       .map((w) => new Option(weekLabel(w), w));
-    el.randomWeek.replaceChildren(el.randomWeek.options[0], ...options);
+    el.shuffleWeek.replaceChildren(el.shuffleWeek.options[0], ...options);
   }
 
   // Pick artists first so every work in the set has a different creator.
-  function renderRandom() {
+  function renderShuffle() {
     const seed = state.seed;
-    if (![...el.randomWeek.options].some((o) => o.value === state.week)) state.week = "";
-    el.randomWeek.value = state.week;
+    if (![...el.shuffleWeek.options].some((o) => o.value === state.week)) state.week = "";
+    el.shuffleWeek.value = state.week;
     const byArtist = new Map();
     for (const it of items) {
       if (state.week && postedWeek(it) !== state.week) continue;
@@ -1194,19 +1194,19 @@
       if (!group) byArtist.set(it._al, (group = []));
       group.push(it);
     }
-    randomList = [...byArtist.entries()]
+    shuffleList = [...byArtist.entries()]
       .map(([key, group]) => ({ key, rank: artistRank(key, seed), group }))
       .sort((a, b) => a.rank - b.rank || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
-      .slice(0, RANDOM_SIZE)
+      .slice(0, SHUFFLE_SIZE)
       .map(({ group }) => group.reduce((best, it) => (!best || randomRank(it, seed) < randomRank(best, seed) ? it : best), null))
       .sort((a, b) => randomRank(a, seed) - randomRank(b, seed) || (a.f < b.f ? -1 : 1));
-    tweetLists.add(randomList);
-    randomGrid.setData(randomList);
+    tweetLists.add(shuffleList);
+    shuffleGrid.setData(shuffleList);
   }
 
-  function shuffleRandom() {
+  function reshuffle() {
     state.seed = newSeed();
-    renderRandom();
+    renderShuffle();
     writeUrl(undefined, true);
   }
 
@@ -1326,7 +1326,7 @@
     }
     const g =
       state.view === "gallery" && viewerBase === filtered ? grid
-        : state.view === "random" && viewerBase === randomList ? randomGrid
+        : state.view === "shuffle" && viewerBase === shuffleList ? shuffleGrid
           : null;
     // The viewer may have stepped onto another page; show that page so the work is visible.
     if (g === grid && viewerIndex >= 0) {
@@ -3198,9 +3198,9 @@
   }
 
   // Home carries the stats line, whose "i" opens and closes its coverage note; the choice lasts for the browser tab's visit.
-  // Every other page drops the line and shows its note outright. The main site's Gallery, Artists and Random have none.
+  // Every other page drops the line and shows its note outright. The main site's Gallery, Artists and Shuffle have none.
   // The note starts open, except in the admin view (tools/serve.py with the eye on), which starts with it closed.
-  const hasNote = (view) => !["gallery", "artists", "random", "about"].includes(view);
+  const hasNote = (view) => !["gallery", "artists", "shuffle", "about"].includes(view);
   const NOTE_CLOSED_KEY = "malfoid-note-closed-home";
   let noteChoice = null; // "1" closed, "0" opened during this visit
   try {
@@ -3235,7 +3235,6 @@
       if (a.dataset.view === state.view) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     }
-    $("#more-btn").classList.toggle("is-current", Boolean($('#more-menu [aria-current="page"]')));
     setMoreMenu(false);
     if (state.view === "emotes") {
       if (emotes.length) renderEmotes();
@@ -3244,16 +3243,16 @@
     if (state.view === "days31") loadDays31();
     if (state.view === "gallery") grid.relayout();
     else grid.schedule(); // drops grid nodes while hidden
-    if (state.view === "random") randomGrid.relayout();
-    else randomGrid.schedule();
+    if (state.view === "shuffle") shuffleGrid.relayout();
+    else shuffleGrid.schedule();
     if (state.view === "timeline") requestAnimationFrame(updateRail);
     if (state.view === "artists" && !el.artists.childElementCount && items.length) renderArtists();
     if (state.view === "home") requestAnimationFrame(drawChart);
   }
 
-  // Entering Random, or Gallery and Artists while ordered randomly, deals a fresh shuffle.
+  // Entering Shuffle, or Gallery and Artists while ordered randomly, deals a fresh shuffle.
   function enterView(view) {
-    if (view === "random") state.seed = newSeed();
+    if (view === "shuffle") state.seed = newSeed();
     const shuffleGallery = view === "gallery" && state.sort === "shuffle";
     const shuffleArtists = view === "artists" && el.artistSort.value === "random";
     const artistsShown = el.artists.childElementCount > 0; // otherwise showView renders them
@@ -3261,7 +3260,7 @@
     if (shuffleArtists) artistSeed = newSeed();
     state.view = view;
     showView(); // the grid must be visible before it measures itself
-    if (view === "random") renderRandom();
+    if (view === "shuffle") renderShuffle();
     if (shuffleGallery) applyFilters();
     if (shuffleArtists && artistsShown) renderArtists();
   }
@@ -3279,11 +3278,11 @@
     applyFilters(); // may reset the page when the filter key changed
     state.page = page; // the URL's page wins on history navigation
     renderPage();
-    if (state.view === "random") renderRandom();
+    if (state.view === "shuffle") renderShuffle();
     showView();
 
     const list =
-      state.view === "random" ? randomList
+      state.view === "shuffle" ? shuffleList
         : state.view === "timeline" ? tlView.list
           : state.view === "gallery" ? filtered
             : null;
@@ -3295,8 +3294,8 @@
         state.page = Math.floor(idx / perPage) + 1;
         renderPage();
         grid.scrollToIndex(idx - pageStart);
-      } else if (state.view === "random") {
-        randomGrid.scrollToIndex(idx);
+      } else if (state.view === "shuffle") {
+        shuffleGrid.scrollToIndex(idx);
       } else if (state.view === "timeline") {
         $(`#tl-list .tl-card[data-index="${idx}"]`)?.scrollIntoView({ block: "center" });
       }
@@ -3306,8 +3305,9 @@
     }
     restoring = false;
 
-    // A Random link without a seed gets one, recorded without adding another entry.
-    if (state.view === "random" && !new URLSearchParams(location.search).has("seed")) writeUrl();
+    // A Shuffle link without a seed gets one, and an old #random link its new name, recorded without adding another entry.
+    if (state.view === "shuffle" && (!new URLSearchParams(location.search).has("seed") || location.hash !== "#shuffle"))
+      writeUrl(idx >= 0 ? work : undefined);
   }
 
   window.addEventListener("popstate", restoreFromUrl);
@@ -3385,10 +3385,10 @@
     applyFilters();
     writeUrl(undefined, true);
   });
-  $("#random-shuffle").addEventListener("click", shuffleRandom);
-  el.randomWeek.addEventListener("change", () => {
-    state.week = el.randomWeek.value;
-    renderRandom();
+  $("#shuffle-btn").addEventListener("click", reshuffle);
+  el.shuffleWeek.addEventListener("change", () => {
+    state.week = el.shuffleWeek.value;
+    renderShuffle();
     writeUrl(undefined, true);
   });
   el.perPage.addEventListener("change", () => {
@@ -3608,18 +3608,18 @@
     loadTexts();
 
     applyFilters();
-    buildRandomWeeks();
-    renderRandom();
+    buildShuffleWeeks();
+    renderShuffle();
     renderPickShelf();
     buildShelves();
     buildTimeline();
     buildTimelineView();
     showView();
-    // Rewrite the address with the settled state: a clamped page, a generated Random seed, dropped junk params.
+    // Rewrite the address with the settled state: a clamped page, a generated Shuffle seed, dropped junk params.
     writeUrl();
 
     if (workParam) {
-      const list = state.view === "random" ? randomList : state.view === "timeline" ? tlView.list : filtered;
+      const list = state.view === "shuffle" ? shuffleList : state.view === "timeline" ? tlView.list : filtered;
       const idx = slotOf(list, workParam);
       if (idx >= 0) {
         if (state.view === "gallery") {
@@ -3628,7 +3628,7 @@
           renderPage();
           grid.scrollToIndex(idx - pageStart);
         }
-        if (state.view === "random") randomGrid.scrollToIndex(idx);
+        if (state.view === "shuffle") shuffleGrid.scrollToIndex(idx);
         if (state.view === "timeline") $(`#tl-list .tl-card[data-index="${idx}"]`)?.scrollIntoView({ block: "center" });
         openInSlot(list, idx, list[idx].f === workParam ? list[idx] : itemByFile.get(workParam), false); // the work URL is already the current entry
       }

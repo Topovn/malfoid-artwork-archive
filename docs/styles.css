@@ -354,7 +354,7 @@ select {
 }
 
 .nav a[aria-current="page"],
-.nav-more-btn.is-current {
+.nav-more:has(.nav-menu a[aria-current="page"]:not(.nav-narrow)) .nav-more-btn {
   color: var(--accent);
   background: var(--accent-soft);
 }
@@ -410,6 +410,24 @@ select {
 
 .nav .nav-menu a {
   padding: 10px;
+}
+
+/* Shuffle and Timeline sit in the top bar where there's room, and in More otherwise */
+@media (min-width: 641px) {
+  .nav-menu .nav-narrow {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .nav > .nav-wide {
+    display: none;
+  }
+
+  .nav-more:has(.nav-narrow[aria-current="page"]) .nav-more-btn {
+    color: var(--accent);
+    background: var(--accent-soft);
+  }
 }
 
 /* #31Days (admin view): one grid of posts per challenge day; the cards reuse the gallery card's look */
@@ -919,7 +937,7 @@ select {
   align-items: center;
   gap: 8px;
   height: 40px;
-  margin: 0 0 24px;
+  margin: 0 0 10px;
   padding: 0 18px 0 14px;
   border: 1.5px solid color-mix(in srgb, var(--gold) 55%, transparent);
   border-radius: 999px;
@@ -932,6 +950,12 @@ select {
 .about .about-kofi:hover {
   border-color: var(--gold);
   background: color-mix(in srgb, var(--gold) 12%, transparent);
+}
+
+.about .about-kofi-note {
+  margin: 0 0 24px;
+  color: var(--muted);
+  font-size: 14px;
 }
 
 .about-kofi svg {
@@ -1138,7 +1162,7 @@ main {
 /* With no stats line or note above them, the main site's Gallery and Artists searches and Random's line start where Home's line does. */
 .hero:has(~ #view-gallery:not([hidden])),
 .hero:has(~ #view-artists:not([hidden])),
-.hero:has(~ #view-random:not([hidden])) {
+.hero:has(~ #view-shuffle:not([hidden])) {
   padding-bottom: 0;
 }
 
@@ -3243,7 +3267,7 @@ main {
   border-radius: 8px;
 }
 
-#view-random .shelf-head {
+#view-shuffle .shelf-head {
   align-items: center;
 }
 
@@ -3672,21 +3696,21 @@ main {
     align-items: flex-start;
   }
 
-  #view-random .shelf-head {
+  #view-shuffle .shelf-head {
     flex-direction: column;
     align-items: stretch;
     padding-top: 2px;
   }
 
-  #view-random .shelf-controls {
+  #view-shuffle .shelf-controls {
     align-items: flex-end;
   }
 
-  #view-random .shelf-controls .field-inline {
+  #view-shuffle .shelf-controls .field-inline {
     flex: 1;
   }
 
-  #view-random .shelf-controls .select select {
+  #view-shuffle .shelf-controls .select select {
     width: 100%;
   }
 }
