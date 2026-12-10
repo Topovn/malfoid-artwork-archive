@@ -13,7 +13,7 @@ Usage:
     python3 tools/upload_originals.py --limit 5         # upload at most 5 files (a quick test)
     python3 tools/upload_originals.py --only a.jpg b.mp4  # upload just these files
     python3 tools/upload_originals.py                   # upload everything missing
-    python3 tools/upload_originals.py --audience emotes # the Emotes page's GIFs and emotes.zip (run tools/build_emotes.py first)
+    python3 tools/upload_originals.py --audience emotes # the Emotes page's GIFs and emotes.zip files (run tools/build_emotes.py first)
 
 Run tools/build_malfoid_gallery.py (for the main site) first so the manifest lists the current works.
 The private H folder's works are never uploaded.
@@ -35,13 +35,12 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from build_emotes import EMOTES_SRC, MANIFEST as EMOTES_MANIFEST  # noqa: E402
+from build_emotes import MANIFEST as EMOTES_MANIFEST, release_files  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 MANIFESTS = {"main": ROOT / "docs" / "data" / "manifest.json",
              "emotes": EMOTES_MANIFEST}
-SOURCES = {"main": Path.home() / "Downloads/twitter_media_harvest/Malfoid",
-           "emotes": EMOTES_SRC}
+MAIN_SRC = Path.home() / "Downloads/twitter_media_harvest/Malfoid"
 RELEASES = ROOT / "data" / "releases.json"
 LOCK = ROOT / "data" / ".upload.lock"  # held while a run is active, so two runs never upload the same files
 DEFAULT_REPO = "Topovn/malfoid-artwork-archive"
@@ -102,10 +101,13 @@ def main() -> int:
     args = ap.parse_args()
     if args.audience != "main" and args.src:
         sys.exit("--src is only for the main site.")
-    src = Path(args.src).expanduser() if args.src else SOURCES[args.audience]
+    src = Path(args.src).expanduser() if args.src else MAIN_SRC
 
     manifest = json.loads(MANIFESTS[args.audience].read_text())
-    items = manifest["items"] + ([manifest["zip"]] if "zip" in manifest else [])
+    if args.audience == "emotes":
+        sources = release_files(manifest)
+    else:
+        sources = [(it["f"], src / ("_LostTweets" if "l" in it else "") / it["f"]) for it in manifest["items"]]
     record = json.loads(RELEASES.read_text()) if RELEASES.exists() else {"repo": args.repo, "assets": {}}
     if record.get("repo") != args.repo:
         sys.exit(f"data/releases.json belongs to {record.get('repo')}, not {args.repo}. Asset URLs include the repo name.")
@@ -130,19 +132,18 @@ def main() -> int:
     # Local files for every work.
     local = {}
     only = set(args.only or [])
-    if only - {it["f"] for it in items}:
-        sys.exit(f"Not in the manifest: {sorted(only - {it['f'] for it in items})}")
-    for it in items:
-        if only and it["f"] not in only:
+    if only - {f for f, _ in sources}:
+        sys.exit(f"Not in the manifest: {sorted(only - {f for f, _ in sources})}")
+    for f, path in sources:
+        if only and f not in only:
             continue
-        path = src / ("_LostTweets" if "l" in it and args.audience == "main" else "") / it["f"]
         if not path.exists():
             print(f"skip, not found locally: {path}")
             continue
         if path.stat().st_size > MAX_ASSET_BYTES:
             print(f"skip, over the 2 GiB asset limit: {path}")
             continue
-        local[it["f"]] = (path, it["f"])
+        local[f] = (path, path.name)
 
     # Work out which files still need uploading, keeping each file's assigned release.
     counts = {tag: len(a) for tag, a in remote.items()}

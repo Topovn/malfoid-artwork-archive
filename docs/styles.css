@@ -4018,10 +4018,55 @@ main {
   }
 }
 
-/* Download all on the Emotes page, under the credit line */
+/* The Emotes page: a button per artist that scrolls to their block, then one block per artist with its credit line
+   and download button on one row, its emotes and its pages */
+.emote-jump {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 28px;
+}
+
+.emote-jump[hidden] {
+  display: none;
+}
+
+.emote-jump .toggle-btn {
+  height: 36px;
+  padding: 0 14px;
+  font-size: 14px;
+}
+
+.emote-set {
+  scroll-margin-top: 88px;
+}
+
+/* Lands with its divider tucked under the shrunk top bar, so the credit line sits just below the bar */
+.emote-set + .emote-set {
+  margin-top: 32px;
+  padding-top: 28px;
+  border-top: 1px solid var(--border);
+  scroll-margin-top: 56px;
+}
+
+.emote-set-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+}
+
+.emote-credit {
+  margin: 0;
+}
+
+.emote-set > .emotes {
+  margin-top: 16px;
+}
+
+/* Each artist's download button on the Emotes page, after the credit line */
 .emote-zip {
   height: 40px;
-  margin-top: 14px;
   padding: 0 16px 0 14px;
   text-decoration: none;
 }

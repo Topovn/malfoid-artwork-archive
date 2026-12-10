@@ -23,10 +23,10 @@
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=66">
+  <link rel="stylesheet" href="styles.css?v=67">
   <script src="theme.js?v=2"></script>
   <script src="config.js"></script>
-  <script src="app.js?v=63" defer></script>
+  <script src="app.js?v=65" defer></script>
 </head>
 
 <body>
@@ -127,15 +127,6 @@
                 target="_blank" rel="noopener noreferrer">#31DaysOfMalfoid December/Christmas Challenge</a> on <a
                 href="https://www.reddit.com/r/Malfoid/" target="_blank" rel="noopener noreferrer">r/Malfoid</a></span>
           </p>
-          <p class="hero-coverage" id="emote-coverage" hidden><span><a
-                href="https://www.reddit.com/user/CuteAssTigerENVtuber/" target="_blank"
-                rel="noopener noreferrer">u/CuteAssTigerENVtuber</a> made these lovely Malfoid emotes to <a
-                href="https://www.reddit.com/r/Malfoid/comments/1xplte7/comment/19t7jo4o5ppxf/?context=1&amp;screen_view_count=2"
-                target="_blank" rel="noopener noreferrer">r/Malfoid</a>, feel free to download and use them</span></p>
-          <button type="button" class="toggle-btn emote-zip" id="emote-zip" hidden><svg viewBox="0 0 24 24"
-              aria-hidden="true">
-              <path d="M12 3v12M7 10l5 5 5-5M5 21h14" />
-            </svg>Download all</button>
           <p class="hero-coverage" id="sites-coverage" hidden><span>Different aligned goals unite</span></p>
         </div>
       </div>
@@ -263,6 +254,21 @@
         <div class="shelf-track" id="hidden-track"></div>
       </section>
 
+      <section class="shelf" id="buried-malfoid" aria-labelledby="buried-title">
+        <div class="shelf-head">
+          <div>
+            <h2 id="buried-title"><a href="?likes=0#gallery" id="buried-link">Buried Gems</a></h2>
+            <p class="shelf-sub">Works under 200 likes, one per artist</p>
+          </div>
+          <div class="shelf-controls">
+            <button type="button" class="shelf-shuffle" data-shuffle="buried">Shuffle</button>
+            <button type="button" class="shelf-btn" data-scroll="-1" aria-label="Scroll Buried Gems left">‹</button>
+            <button type="button" class="shelf-btn" data-scroll="1" aria-label="Scroll Buried Gems right">›</button>
+          </div>
+        </div>
+        <div class="shelf-track" id="buried-track"></div>
+      </section>
+
       <section class="shelf" id="small-artists" aria-labelledby="small-title">
         <div class="shelf-head">
           <div>
@@ -276,24 +282,6 @@
           </div>
         </div>
         <div class="shelf-track" id="small-track"></div>
-      </section>
-
-      <!-- Buried Malfoid artworks is hidden for now. -->
-      <section class="shelf" id="buried-malfoid" aria-labelledby="buried-title" hidden>
-        <div class="shelf-head">
-          <div>
-            <h2 id="buried-title"><a href="?likes=0#gallery" id="buried-link">Buried Malfoid artworks</a></h2>
-            <p class="shelf-sub">Works under 200 likes, one per artist</p>
-          </div>
-          <div class="shelf-controls">
-            <button type="button" class="shelf-shuffle" data-shuffle="buried">Shuffle</button>
-            <button type="button" class="shelf-btn" data-scroll="-1"
-              aria-label="Scroll Buried Malfoid artworks left">‹</button>
-            <button type="button" class="shelf-btn" data-scroll="1"
-              aria-label="Scroll Buried Malfoid artworks right">›</button>
-          </div>
-        </div>
-        <div class="shelf-track" id="buried-track"></div>
       </section>
 
       <!-- Overlooked Malfoid artworks is switched off for now (see buildShelves in app.js).
@@ -703,8 +691,20 @@
     </section>
 
     <section id="view-emotes" class="view" hidden>
-      <ul id="emote-list" class="emotes" aria-label="Emotes"></ul>
-      <nav class="pager" id="emote-pager" aria-label="Emote pages" hidden></nav>
+      <!-- One block per artist, in the order of data/emotes.json, with the smallest set first so the next one starts
+           on the first screen; the page adds the download button, emotes and pages -->
+      <nav class="emote-jump" id="emote-jump" aria-label="Artists" hidden></nav>
+      <div class="emote-set" data-handle="AsuzuReincarnat">
+        <p class="hero-coverage emote-credit"><a href="https://x.com/AsuzuReincarnat" target="_blank"
+            rel="noopener noreferrer">@AsuzuReincarnat</a> made these lovely Malfoid emotes, available for free on his VGen</p>
+      </div>
+      <div class="emote-set" data-handle="CuteAssTigerENVtuber">
+        <p class="hero-coverage emote-credit"><a href="https://www.reddit.com/user/CuteAssTigerENVtuber/"
+            target="_blank" rel="noopener noreferrer">u/CuteAssTigerENVtuber</a> made these lovely Malfoid emotes for the
+          <a href="https://www.reddit.com/r/Malfoid/comments/1xplte7/comment/19t7jo4o5ppxf/?context=1&amp;screen_view_count=2"
+            target="_blank" rel="noopener noreferrer">r/Malfoid</a> community, feel free to download and use them
+        </p>
+      </div>
     </section>
 
     <section id="view-malfoidverse" class="view" hidden>

@@ -480,6 +480,8 @@ def main() -> int:
         if item["k"] == "art" and detect_doodles.is_doodle(
                 p.name, handle, text_cache.get(tweet, {}).get("text"), doodle_feats.get(p.name), doodle_fixes):
             item["m"] = 1
+        if text_cache.get(tweet, {}).get("reply"):
+            item["q"] = 1  # a reply (to the artist's own thread or another account), kept off Buried Malfoid
         if tweet in likes and likes[tweet].get("likes") is not None:
             item["v"] = likes[tweet]["likes"]
             fetched = likes[tweet].get("at")

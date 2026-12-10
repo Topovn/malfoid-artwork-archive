@@ -1,7 +1,8 @@
 # Devlog
 
-- **09/12/2026**: Added some animations
-- **07/12/2026**: Added Download all for Emotes, About page, changed Light theme to Light/Gryffindor theme
+- **10/12/2026**: Added more Emotes
+- **09/12/2026**: Added animations throughout the site
+- **07/12/2026**: Added Download all button for Emotes, About page, changed Light theme to Light/Gryffindor theme
 - **05/12/2026**: Added Doodles filter to Gallery
 - **04/12/2026**: Added Websites page and comic pages in the viewer
 - **01/12/2026**: Added multi-image posts in the viewer

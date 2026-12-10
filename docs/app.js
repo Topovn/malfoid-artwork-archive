@@ -16,7 +16,7 @@
     gems: [2000, 5000],
     hidden: [200, 2000],
   };
-  const BURIED_MAX = 200; // Buried Malfoid: every work under this many likes
+  const BURIED_MAX = 200; // Buried Malfoid: every original post (replies left out) under this many likes
   const SMALL_FOLLOWERS = 2000; // Small Artists: fewer followers than this (and not in Buried Malfoid)
   // Overlooked Malfoid: every work whose likes fall under this share of the artist's followers,
   // from artists with at least OVERLOOKED_MIN_FOLLOWERS (below that the ratio is just noise).
@@ -130,7 +130,7 @@
     malfoidverse: "Other Malfoid fan-made websites",
     about: "About",
   };
-  const state = { q: "", artist: "", likes: "", date: "", followers: "", rating: "", kind: "", sort: "shuffle", seed: 0, week: "", page: 1, emotePage: 1, view: DEFAULT_VIEW };
+  const state = { q: "", artist: "", likes: "", date: "", followers: "", rating: "", kind: "", sort: "shuffle", seed: 0, week: "", page: 1, emotePages: {}, view: DEFAULT_VIEW };
   const PER_PAGE_OPTIONS = [50, 100, 150, 200, 250, 300];
   const DEFAULT_PER_PAGE = 100;
   // Gallery "Likes" filter: at least the first number and fewer than the second. Works without a count match none.
@@ -361,10 +361,13 @@
     const hasFilters = ["q", "artist", "likes", "date", "followers", "rating", "type", "sort", "page"].some((k) => p.has(k));
     state.view = legacyRandom ? "shuffle" : VIEWS.includes(hash) ? hash : hasFilters ? "gallery" : DEFAULT_VIEW;
     if (state.view === "shuffle" && !state.seed) state.seed = newSeed();
-    // The address's page number belongs to whichever view it names.
-    if (state.view === "emotes") {
-      state.emotePage = state.page;
-      state.page = 1;
+    // The address's page number belongs to the gallery. Each artist's emotes page their own way, as page-<handle>;
+    // numbers past the last page clamp when drawn.
+    if (state.view === "emotes") state.page = 1;
+    state.emotePages = {};
+    for (const [key, value] of p) {
+      const n = Number(value);
+      if (key.startsWith("page-") && Number.isInteger(n) && n > 1) state.emotePages[key.slice(5)] = n;
     }
     return p.get("work");
   }
@@ -387,7 +390,9 @@
       if (state.week) p.set("week", state.week);
       p.set("seed", state.seed);
     }
-    if (state.view === "emotes" && state.emotePage > 1) p.set("page", state.emotePage);
+    if (state.view === "emotes") {
+      for (const [handle, n] of Object.entries(state.emotePages)) if (n > 1) p.set(`page-${handle}`, n);
+    }
     if (work) p.set("work", work);
     const qs = p.toString();
     const hash = state.view === "home" ? "" : "#" + state.view;
@@ -672,8 +677,8 @@
       (it.v != null ? `, about ${fmtLikes(it.v)} likes` : "") +
       (it.k === "anim" ? ", " + kindLabel(it).toLowerCase() : "") +
       (it.l ? ", lost tweet" : "") +
-      (pickSet.has(it.f) ? ", in My Personal Favorite" : "") +
-      (hmarkSet.has(it.f) ? ", marked H" : "")
+      (pickSet.has(it.f) ? ", in My Personal Favorite" : "")
+      // + (hmarksEditable && inH(it) ? ", in H" : "") // H marks are turned off, see below
     );
   }
 
@@ -841,80 +846,91 @@
   }
 
   // ---------- H marks ----------
-  // On the owner's local server (tools/serve.py), an H button under each heart marks main-folder works that belong
-  // in the private H folder. Marks go to data/private/h_marks.json through PUT /api/hmarks; tools/private/move_h_marked.py
-  // then moves the marked files and rebuilds. Visitors and the visitor view never see it.
+  // Turned off now that the H sorting is done; uncomment this block and its call sites (search "H marks") to bring it back.
+  // // On the owner's local server (tools/serve.py), an H button under each heart works like the heart: it is on for works
+  // // in the private H folder, or marked to go there, and a click turns it off or on. Main-folder works turned on are
+  // // listed under "marks", H-folder works turned off under "unmarks", in data/private/h_marks.json through
+  // // PUT /api/hmarks; tools/private/move_h_marked.py then moves them across and rebuilds. Visitors never see it.
 
-  let hmarkSet = new Set();
-  let hmarksEditable = false;
-  let hmarkSave = Promise.resolve();
+  // let hmarkSet = new Set(); // main-folder works to move into H
+  // let unmarkSet = new Set(); // H-folder works to move back to the main folder
+  // let hmarksEditable = false;
+  // let hmarkSave = Promise.resolve();
 
-  async function loadHMarks() {
-    if (visitorView || !onLocalhost) return;
-    try {
-      const res = await fetch("api/hmarks", { cache: "no-store" });
-      if (!res.ok || res.headers.get("X-Malfoid-Edit") !== "1") return;
-      setHMarks((await res.json()).marks);
-      hmarksEditable = true;
-    } catch {
-      // A plain static server: no marks.
-    }
-  }
+  // async function loadHMarks() {
+  //   if (visitorView || !onLocalhost) return;
+  //   try {
+  //     const res = await fetch("api/hmarks", { cache: "no-store" });
+  //     if (!res.ok || res.headers.get("X-Malfoid-Edit") !== "1") return;
+  //     setHMarks(await res.json());
+  //     hmarksEditable = true;
+  //   } catch {
+  //     // A plain static server: no marks.
+  //   }
+  // }
 
-  function setHMarks(list) {
-    hmarkSet = new Set(Array.isArray(list) ? list.filter((f) => typeof f === "string") : []);
-  }
+  // function setHMarks(data) {
+  //   const strings = (list) => new Set(Array.isArray(list) ? list.filter((f) => typeof f === "string") : []);
+  //   hmarkSet = strings(data?.marks);
+  //   unmarkSet = strings(data?.unmarks);
+  // }
 
-  function makeHMark() {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "hmark-btn";
-    b.textContent = "H";
-    b.hidden = !hmarksEditable;
-    b.addEventListener("click", (e) => {
-      e.stopPropagation();
-      if (b._item) toggleHMark(b._item);
-    });
-    return b;
-  }
+  // // Whether the work is in H once the marks are moved.
+  // function inH(it) {
+  //   return it.j === 1 ? !unmarkSet.has(it.f) : hmarkSet.has(it.f);
+  // }
 
-  function setHMark(b, it) {
-    if (!b) return;
-    b._item = it;
-    b.hidden = !hmarksEditable || it.j === 1; // the H folder's works are there already
-    const on = hmarkSet.has(it.f);
-    b.setAttribute("aria-pressed", String(on));
-    b.setAttribute("aria-label", on ? "Unmark H" : "Mark H");
-    b.title = on ? "Marked H" : "Mark H";
-  }
+  // function makeHMark() {
+  //   const b = document.createElement("button");
+  //   b.type = "button";
+  //   b.className = "hmark-btn";
+  //   b.textContent = "H";
+  //   b.hidden = !hmarksEditable;
+  //   b.addEventListener("click", (e) => {
+  //     e.stopPropagation();
+  //     if (b._item) toggleHMark(b._item);
+  //   });
+  //   return b;
+  // }
 
-  function refreshHMarks() {
-    for (const b of document.querySelectorAll(".hmark-btn")) if (b._item) setHMark(b, b._item);
-    for (const hit of document.querySelectorAll(".card-hit")) if (hit._item) hit.setAttribute("aria-label", cardLabel(hit._item));
-  }
+  // function setHMark(b, it) {
+  //   if (!b) return;
+  //   b._item = it;
+  //   b.hidden = !hmarksEditable;
+  //   const on = inH(it);
+  //   b.setAttribute("aria-pressed", String(on));
+  //   b.setAttribute("aria-label", on ? "Remove from H" : "Add to H");
+  //   b.title = on ? "Remove from H" : "Add to H";
+  // }
 
-  function toggleHMark(it) {
-    const before = [...hmarkSet];
-    if (hmarkSet.has(it.f)) hmarkSet.delete(it.f);
-    else hmarkSet.add(it.f);
-    refreshHMarks();
-    const body = JSON.stringify({ marks: [...hmarkSet] });
-    hmarkSave = hmarkSave
-      .then(async () => {
-        const res = await fetch("api/hmarks", { method: "PUT", headers: { "Content-Type": "application/json" }, body });
-        if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
-      })
-      .catch(async (err) => {
-        console.error("Couldn't save the H mark:", err);
-        try {
-          const res = await fetch("api/hmarks", { cache: "no-store" });
-          setHMarks(res.ok ? (await res.json()).marks : before);
-        } catch {
-          setHMarks(before);
-        }
-        refreshHMarks();
-      });
-  }
+  // function refreshHMarks() {
+  //   for (const b of document.querySelectorAll(".hmark-btn")) if (b._item) setHMark(b, b._item);
+  //   for (const hit of document.querySelectorAll(".card-hit")) if (hit._item) hit.setAttribute("aria-label", cardLabel(hit._item));
+  // }
+
+  // function toggleHMark(it) {
+  //   const before = { marks: [...hmarkSet], unmarks: [...unmarkSet] };
+  //   const set = it.j === 1 ? unmarkSet : hmarkSet;
+  //   if (set.has(it.f)) set.delete(it.f);
+  //   else set.add(it.f);
+  //   refreshHMarks();
+  //   const body = JSON.stringify({ marks: [...hmarkSet], unmarks: [...unmarkSet] });
+  //   hmarkSave = hmarkSave
+  //     .then(async () => {
+  //       const res = await fetch("api/hmarks", { method: "PUT", headers: { "Content-Type": "application/json" }, body });
+  //       if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+  //     })
+  //     .catch(async (err) => {
+  //       console.error("Couldn't save the H mark:", err);
+  //       try {
+  //         const res = await fetch("api/hmarks", { cache: "no-store" });
+  //         setHMarks(res.ok ? await res.json() : before);
+  //       } catch {
+  //         setHMarks(before);
+  //       }
+  //       refreshHMarks();
+  //     });
+  // }
 
   // ---------- Comic and Doodle tags ----------
   // The build marks comics ("c") from tools/detect_comics.py and doodles ("m") from tools/detect_doodles.py.
@@ -1053,7 +1069,7 @@
       meta.append(handle, likes);
       btn.append(img, badges, meta);
       btn.addEventListener("click", () => onOpen(Number(node.dataset.index), list, btn));
-      node.append(btn, makePick(), makeHMark());
+      node.append(btn, makePick()); // H marks: , makeHMark()
       return node;
     }
 
@@ -1070,7 +1086,7 @@
       hit._item = it;
       hit.setAttribute("aria-label", cardLabel(it));
       setPick(node.querySelector(".pick-btn, .pick-badge"), it);
-      setHMark(node.querySelector(".hmark-btn"), it);
+      // setHMark(node.querySelector(".hmark-btn"), it); // H marks
       setArtistLink(node, it);
       node.querySelector(".card-handle").textContent = "@" + it.a;
       node.querySelector(".card-likes").textContent = it.v != null ? "♥ " + fmtLikes(it.v) : "";
@@ -2232,7 +2248,7 @@
     //   })
     //   .sort((a, b) => randomRank(a, overlookedSeed) - randomRank(b, overlookedSeed) || (a.f < b.f ? -1 : 1));
     // const overlooked = new Set(shelves.overlooked);
-    shelfPools.buried = tweets.filter((it) => it.v < BURIED_MAX);
+    shelfPools.buried = tweets.filter((it) => it.v < BURIED_MAX && !it.q);
     shelfPools.small = bests.filter(
       (it) => it.v >= BURIED_MAX && (artistStats.get(it._al).followers ?? Infinity) < SMALL_FOLLOWERS
     );
@@ -2345,10 +2361,10 @@
       btn.addEventListener("click", () => openViewer(i, list, btn));
       if (name !== "pick" && name !== "added") tweetLists.add(list); // the others hold one card per tweet
       const pickEl = makePick();
-      const hmark = makeHMark();
-      card.append(btn, pickEl, hmark);
+      // const hmark = makeHMark(); // H marks
+      card.append(btn, pickEl); // H marks: , hmark
       setPick(pickEl, it);
-      setHMark(hmark, it);
+      // setHMark(hmark, it); // H marks
       setArtistLink(card, it);
       track.append(card);
     });
@@ -2936,10 +2952,10 @@
     meta.append(handle, likes);
     btn.append(badges, meta);
     const pick = makePick();
-    const hmark = makeHMark();
-    card.append(pick, hmark);
+    // const hmark = makeHMark(); // H marks
+    card.append(pick); // H marks: , hmark
     setPick(pick, it);
-    setHMark(hmark, it);
+    // setHMark(hmark, it); // H marks
     setArtistLink(card, it);
     return card;
   }
@@ -3182,24 +3198,46 @@
   compactBar();
 
   // ---------- Emotes ----------
+  // One block per artist, all on the page, each with its own credit line, download button and pages, and a button per
+  // artist at the top that scrolls to their block, for visitors who never scroll. An artist with a link shares their
+  // emotes from a page of their own, so their download buttons open it; every other artist's download from Releases.
 
   const EMOTES_PER_PAGE = 60;
-  let emotes = [];
+  const DOWNLOAD_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14" /></svg>';
+  let emoteSets = [];
   let emoteReleaseBase = "";
   let emoteFolder = "";
   let emotesRequest = null;
+  let emoteViewSet = null; // the set the viewer steps through
   let emoteIndex = 0;
-  let emoteZip = null; // every GIF in one archive, for the Download all button
 
-  const emoteWebp = (it) => encodeURIComponent(it.f.replace(/\.gif$/i, ".webp"));
-  const emoteThumb = (it) => `emotes/${emoteWebp(it)}`;
-  const emotePreview = (it) => `emotes/anim/${emoteWebp(it)}`; // what plays; the GIF is the download
-  function emoteUrl(it) {
+  const emoteAsset = (set, it, kind) =>
+    `emotes/${encodeURIComponent(set.handle)}/${kind}/${it.f.split("/").map(encodeURIComponent).join("/")}.webp`;
+  const emoteThumb = (set, it) => emoteAsset(set, it, "still");
+  const emotePreview = (set, it) => emoteAsset(set, it, "anim"); // what plays; the original is the download
+  function emoteUrl(set, it) {
     const local = CONFIG.preferLocalMedia && localMedia;
     if (CONFIG.useReleases && emoteReleaseBase && it.u && !local) {
       return emoteReleaseBase + it.u.split("/").map(encodeURIComponent).join("/");
     }
-    return CONFIG.mediaBase + encodeURIComponent(emoteFolder) + "/" + encodeURIComponent(it.f);
+    return CONFIG.mediaBase + [emoteFolder, set.handle, ...it.f.split("/")].map(encodeURIComponent).join("/");
+  }
+
+  // Points a download link at the original, or at the artist's own page for a linked set.
+  function setEmoteLink(a, set, it) {
+    if (set.link) {
+      a.href = set.link;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      a.removeAttribute("download");
+      a.textContent = "Download on VGen";
+    } else {
+      a.href = emoteUrl(set, it);
+      a.removeAttribute("target");
+      a.removeAttribute("rel");
+      a.download = it.f.split("/").pop();
+      a.textContent = "Download";
+    }
   }
 
   function emoteImage(src, alt) {
@@ -3211,8 +3249,8 @@
   }
 
   // Lays the animation over the still, which hides once the animation has loaded (they are transparent).
-  function playEmote(box, it) {
-    const img = emoteImage(emotePreview(it), "");
+  function playEmote(box, src) {
+    const img = emoteImage(src, "");
     img.className = "emote-anim";
     // An animation can finish loading after the pointer has left and it was taken out; the still must stay then.
     img.addEventListener("load", () => img.parentNode === box && box.classList.add("is-playing"));
@@ -3224,40 +3262,111 @@
     box.querySelector(".emote-anim")?.remove();
   }
 
-  // Download all shows on the Emotes page once the zip can be fetched: from Releases, or locally from the folder.
-  // It asks first, since the zip is large.
-  function renderEmoteZip() {
-    const ready = emoteZip && ((CONFIG.preferLocalMedia && localMedia) || (CONFIG.useReleases && emoteReleaseBase && emoteZip.u));
-    $("#emote-zip").hidden = state.view !== "emotes" || !ready;
-    if (!ready) return;
-    const go = $("#zip-go");
-    go.href = emoteUrl(emoteZip);
-    go.download = emoteZip.f;
-    $("#zip-confirm-title").textContent = `Download all ${numberFmt.format(emotes.length)} emotes?`;
+  // The artist's download button: their own page for a linked set, else Download all once the zip can be fetched
+  // (from Releases, or locally from the folder), which asks first since the zip is large.
+  function emoteDownloadButton(set) {
+    if (set.link) {
+      const a = document.createElement("a");
+      a.className = "toggle-btn emote-zip";
+      a.href = set.link;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      a.innerHTML = DOWNLOAD_ICON + "Download on VGen";
+      return a;
+    }
+    const ready = set.zip && ((CONFIG.preferLocalMedia && localMedia) || (CONFIG.useReleases && emoteReleaseBase && set.zip.u));
+    if (!ready) return null;
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "toggle-btn emote-zip";
+    b.innerHTML = DOWNLOAD_ICON + "Download all";
+    b.addEventListener("click", () => {
+      setEmoteLink($("#zip-go"), set, set.zip);
+      $("#zip-confirm-title").textContent = `Download all ${numberFmt.format(set.items.length)} emotes?`;
+      $("#zip-confirm").showModal();
+    });
+    return b;
   }
 
-  function renderEmotes() {
-    const pages = Math.max(1, Math.ceil(emotes.length / EMOTES_PER_PAGE));
-    state.emotePage = Math.min(Math.max(1, state.emotePage), pages);
-    const start = (state.emotePage - 1) * EMOTES_PER_PAGE;
-    $("#emote-list").replaceChildren(
-      ...emotes.slice(start, start + EMOTES_PER_PAGE).map((it, i) => {
+  // Gives every set its block: the one written in the page for its credit line, else a new one.
+  function buildEmoteSets() {
+    const view = $("#view-emotes");
+    for (const set of emoteSets) {
+      let box = view.querySelector(`.emote-set[data-handle="${CSS.escape(set.handle)}"]`);
+      if (!box) {
+        box = document.createElement("div");
+        box.className = "emote-set";
+        box.dataset.handle = set.handle;
+      }
+      const list = document.createElement("ul");
+      list.className = "emotes";
+      list.setAttribute("aria-label", `Emotes by ${set.handle}`);
+      const pager = document.createElement("nav");
+      pager.className = "pager";
+      pager.setAttribute("aria-label", `Pages of emotes by ${set.handle}`);
+      pager.hidden = true;
+      pager.addEventListener("click", (e) => {
+        const b = e.target.closest("button[data-page]");
+        if (!b || b.disabled) return;
+        state.emotePages[set.handle] = Number(b.dataset.page);
+        renderEmoteSet(set);
+        writeUrl(undefined, true);
+        box.scrollIntoView({ block: "start" });
+      });
+      const head = document.createElement("div");
+      head.className = "emote-set-head";
+      const credit = box.querySelector(".emote-credit");
+      const button = emoteDownloadButton(set);
+      head.append(...[credit, button].filter(Boolean));
+      box.append(head, list, pager);
+      set.box = box;
+      set.list = list;
+      set.pager = pager;
+      view.append(box);
+    }
+    const jump = $("#emote-jump");
+    jump.hidden = emoteSets.length < 2;
+    jump.replaceChildren(
+      ...emoteSets.map((set) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "toggle-btn";
+        b.textContent = set.handle;
+        b.addEventListener("click", () => set.box.scrollIntoView({ behavior: reduceMotion.matches ? "auto" : "smooth" }));
+        return b;
+      })
+    );
+    // Blocks written for artists with no emotes yet stay out of sight.
+    for (const box of view.querySelectorAll(".emote-set")) box.hidden = !emoteSets.some((s) => s.box === box);
+  }
+
+  function renderEmoteSet(set) {
+    const pages = Math.max(1, Math.ceil(set.items.length / EMOTES_PER_PAGE));
+    const page = Math.min(Math.max(1, state.emotePages[set.handle] || 1), pages);
+    state.emotePages[set.handle] = page;
+    const start = (page - 1) * EMOTES_PER_PAGE;
+    set.list.replaceChildren(
+      ...set.items.slice(start, start + EMOTES_PER_PAGE).map((it, i) => {
         const li = document.createElement("li");
         const b = document.createElement("button");
         b.type = "button";
         b.className = "emote";
-        b.setAttribute("aria-label", `Emote ${start + i + 1}`);
-        const still = emoteImage(emoteThumb(it), "");
+        b.setAttribute("aria-label", `Emote ${start + i + 1} by ${set.handle}`);
+        const still = emoteImage(emoteThumb(set, it), "");
         still.loading = "lazy";
         b.append(still);
-        b.addEventListener("pointerenter", (e) => e.pointerType === "mouse" && playEmote(b, it));
+        b.addEventListener("pointerenter", (e) => e.pointerType === "mouse" && playEmote(b, emotePreview(set, it)));
         b.addEventListener("pointerleave", () => stopEmote(b));
-        b.addEventListener("click", () => openEmote(start + i));
+        b.addEventListener("click", () => openEmote(set, start + i));
         li.append(b);
         return li;
       })
     );
-    renderPager(pages, $("#emote-pager"), state.emotePage);
+    renderPager(pages, set.pager, page);
+  }
+
+  function renderEmotes() {
+    for (const set of emoteSets) renderEmoteSet(set);
   }
 
   function loadEmotes() {
@@ -3267,12 +3376,12 @@
         return res.json();
       })
       .then((data) => {
-        emotes = data.items;
+        emoteSets = data.sets.filter((s) => s.items.length && (!s.link || isSafeUrl(s.link)));
         emoteFolder = data.folder;
         if (data.releaseBase && isSafeUrl(data.releaseBase)) emoteReleaseBase = data.releaseBase;
-        emoteZip = data.zip || null;
+        buildEmoteSets();
         renderEmotes();
-        renderEmoteZip();
+        writeUrl();
       })
       .catch((err) => {
         emotesRequest = null; // the next visit to the page tries again
@@ -3281,20 +3390,21 @@
   }
 
   function showEmote(index) {
-    emoteIndex = (index + emotes.length) % emotes.length;
-    const it = emotes[emoteIndex];
+    const set = emoteViewSet;
+    const count = set.items.length;
+    emoteIndex = (index + count) % count;
+    const it = set.items[emoteIndex];
     const stage = $("#emote-stage");
     stage.classList.remove("is-playing");
-    stage.replaceChildren(emoteImage(emoteThumb(it), `Emote ${emoteIndex + 1}`));
-    playEmote(stage, it);
-    for (const step of [1, -1]) new Image().src = emotePreview(emotes[(emoteIndex + step + emotes.length) % emotes.length]);
-    const link = $("#emote-download");
-    link.href = emoteUrl(it);
-    link.download = it.f;
+    stage.replaceChildren(emoteImage(emoteThumb(set, it), `Emote ${emoteIndex + 1} by ${set.handle}`));
+    playEmote(stage, emotePreview(set, it));
+    for (const step of [1, -1]) new Image().src = emotePreview(set, set.items[(emoteIndex + step + count) % count]);
+    setEmoteLink($("#emote-download"), set, it);
   }
 
   // The viewer takes a history entry of its own, so a phone's Back closes it and stays on the page.
-  function openEmote(index) {
+  function openEmote(set, index) {
+    emoteViewSet = set;
     showEmote(index);
     history.pushState({ emote: true }, "");
     $("#emote-viewer").showModal();
@@ -3457,8 +3567,6 @@
     // The Timeline gathers early works from every platform, so it has its own coverage note.
     $("#tl-coverage").hidden = state.view !== "timeline";
     $("#x-coverage").hidden = ["timeline", "emotes", "days31", "malfoidverse"].includes(state.view);
-    $("#emote-coverage").hidden = state.view !== "emotes";
-    renderEmoteZip();
     $("#days31-coverage").hidden = state.view !== "days31";
     $("#sites-coverage").hidden = state.view !== "malfoidverse";
     // The Malfoidverse page already lists these sites, so the footer drops its line pointing to them.
@@ -3470,7 +3578,7 @@
     placeNavPill(true);
     setMoreMenu(false);
     if (state.view === "emotes") {
-      if (emotes.length) renderEmotes();
+      if (emoteSets.length) renderEmotes();
       else loadEmotes();
     }
     if (state.view === "days31") loadDays31();
@@ -3664,14 +3772,6 @@
     if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setMoreMenu(false);
   });
 
-  $("#emote-pager").addEventListener("click", (e) => {
-    const b = e.target.closest("button[data-page]");
-    if (!b || b.disabled) return;
-    state.emotePage = Number(b.dataset.page);
-    renderEmotes();
-    writeUrl(undefined, true);
-    window.scrollTo({ top: 0 });
-  });
   const emoteViewer = $("#emote-viewer");
   $("#emote-close").addEventListener("click", () => emoteViewer.close());
   $("#emote-prev").addEventListener("click", () => showEmote(emoteIndex - 1));
@@ -3695,7 +3795,6 @@
   });
   window.addEventListener("popstate", () => emoteViewer.open && emoteViewer.close());
   const zipConfirm = $("#zip-confirm");
-  $("#emote-zip").addEventListener("click", () => zipConfirm.showModal());
   $("#zip-cancel").addEventListener("click", () => zipConfirm.close());
   $("#zip-go").addEventListener("click", () => zipConfirm.close()); // the link still starts the download
   zipConfirm.addEventListener("click", (e) => e.target === zipConfirm && zipConfirm.close());
@@ -3799,7 +3898,7 @@
 
     let data;
     try {
-      const [res] = await Promise.all([fetch(dataUrl("data/manifest.json")), loadPicks(), loadEarly(), ...TAGS.map((t) => t.load()), loadHMarks(), loadSettings(), loadLocalMedia()]);
+      const [res] = await Promise.all([fetch(dataUrl("data/manifest.json")), loadPicks(), loadEarly(), ...TAGS.map((t) => t.load()), /* H marks: loadHMarks(), */ loadSettings(), loadLocalMedia()]);
       setupAdminToggle(res);
       if (!res.ok) throw new Error(res.status + " " + res.statusText);
       data = await res.json();

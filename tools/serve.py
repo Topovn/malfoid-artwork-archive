@@ -14,8 +14,16 @@ data/picks.json. This server serves the gallery folder like `python3 -m http.ser
                      and GET /api/doodles/candidates its works: colorless, unmarked and not settled by a rule,
                      likeliest first (see tools/detect_doodles.py); /doodle-picker?review and
                      /api/doodles/candidates?review instead list the marks the classifier strongly disagrees with
-    GET /api/hmarks  main-site works the owner marked H, {"marks": [...]}
+    GET /api/hmarks  works the owner moves between the main and H folders, {"marks": [main works to H],
+                     "unmarks": [H works back to the main folder]}
     PUT /api/hmarks  replace them (stored in data/private/h_marks.json; tools/private/move_h_marked.py moves them)
+    GET /text-twins  the owner's page for picking which version of each text twin to delete
+                     (tools/text_twins.html), GET /api/text-twins the twins tools/text_twins.py found with the owner's
+                     decisions so far, {"groups": [...], "decisions": {"<group key>": [files to delete]}}, each group
+                     with its files' post times and current like counts,
+                     PUT /api/text-twins {"decisions": {...}} to replace those decisions
+                     (data/private/text_twin_decisions.json), and GET /text-twins/img/<name> the full-size image
+                     from Malfoid/ or its _LostTweets/
     GET /api/settings  the extra rating names from the owner's private settings, {"ratings": {...}}
     GET /api/31days  the #31Days page's posts, kept by tools/private/days31.py in data/private/31days/posts.json,
                      and GET /api/31days/thumbs/<name>.jpg their previews; "reddit" adds the challenge's Reddit comics
@@ -81,7 +89,9 @@ from caches import folder_keys, read_cache, write_cache  # noqa: E402
 # caches.folder_keys imports the build on its first call; loading it now, with the rest, keeps a server that runs for
 # days from pairing these modules with a newer build that no longer fits them (the save then fails with no answer).
 import build_malfoid_gallery  # noqa: E402, F401
+from build_emotes import EMOTES_DIR, EMOTES_SRC  # noqa: E402
 import detect_doodles  # noqa: E402
+import text_twins  # noqa: E402
 from media_folder import MediaIndex, can_ask, choose_folder, pick_folder, save_folder  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -95,14 +105,17 @@ DOODLES = detect_doodles.DECISIONS  # the owner's Doodle corrections, likewise
 # Tag corrections: API path -> (file, the tag's list name); the other list, "art", holds works marked without it.
 TAGS = {"/api/comics": (COMICS, "comic"), "/api/doodles": (DOODLES, "doodle")}
 PICKER = ROOT / "tools" / "doodle_picker.html"
+TWIN_PAGE = ROOT / "tools" / "text_twins.html"
+TWIN_IMG = "/text-twins/img/"
 HMARKS = ROOT / "data" / "private" / "h_marks.json"  # works marked to move into the H folder; never published
 MAX_PICKS = 20000
 MAX_BODY = 4 * 1024 * 1024
-EDIT_PATHS = {"/data/picks.json", "/api/picks", "/api/hmarks", *TAGS}
-API_PATHS = ("/api/picks", "/api/hmarks", *TAGS)
+EDIT_PATHS = {"/data/picks.json", "/api/picks", "/api/hmarks", "/api/text-twins", *TAGS}
+API_PATHS = ("/api/picks", "/api/hmarks", "/api/text-twins", *TAGS)
 ALLOW = ROOT / "data" / "private" / "serve_allow.json"  # the owner's Tailscale devices; never published
 MEDIA_CHOICE = ROOT / "data" / "private" / "serve_media.json"  # the images folder chosen last time; never published
 MEDIA_PREFIX = "/media/"
+EMOTES_MEDIA = f"{MEDIA_PREFIX}{EMOTES_DIR}/"
 H_MARKER = "__H.txt"  # a folder holding this file gets the H speech bubble line
 A_MARKER = "___A.txt"  # the owner's folder; any other folder hides the home page's Archive Activity
 DAYS31 = ROOT / "data" / "private" / "31days"  # the admin view's #31Days page; never published
@@ -177,19 +190,33 @@ def validate(body: object) -> list[str]:
     return filenames(body.get("picks"), "picks")
 
 
-def read_hmarks() -> list[str]:
+def read_hmarks() -> dict:
     try:
         data = json.loads(HMARKS.read_text(encoding="utf-8"))
     except FileNotFoundError:
         return []
-    marks = data.get("marks", []) if isinstance(data, dict) else []
-    return [m for m in marks if isinstance(m, str)]
+    data = data if isinstance(data, dict) else {}
+    return {k: [m for m in data.get(k, []) if isinstance(m, str)] for k in ("marks", "unmarks")}
 
 
 def validate_hmarks(body: object) -> dict:
     if not isinstance(body, dict):
-        raise ValueError('expected {"marks": [...]}')
-    return {"marks": sorted(filenames(body.get("marks"), "marks"))}
+        raise ValueError('expected {"marks": [...], "unmarks": [...]}')
+    return {k: sorted(filenames(body.get(k, []), k)) for k in ("marks", "unmarks")}
+
+
+def validate_twin_decisions(body: object) -> dict:
+    """{"decisions": {"<group key>": [files to delete]}}, each file one of its group's (the key lists them)."""
+    decisions = body.get("decisions") if isinstance(body, dict) else None
+    if not isinstance(decisions, dict) or len(decisions) > MAX_PICKS:
+        raise ValueError('expected {"decisions": {"<group key>": [...]}}')
+    for key, files in decisions.items():
+        if not isinstance(key, str) or not isinstance(files, list):
+            raise ValueError('expected {"decisions": {"<group key>": [...]}}')
+        members = set(key.split("|"))
+        if not all(isinstance(f, str) and f in members for f in files):
+            raise ValueError(f"a file outside its group: {key}")
+    return decisions
 
 
 def read_tag(path: Path, tag: str) -> dict:
@@ -265,9 +292,22 @@ class Handler(SimpleHTTPRequestHandler):
         local = super().translate_path(path)
         rel = urllib.parse.unquote(path.split("?", 1)[0].split("#", 1)[0])
         query = urllib.parse.parse_qs(urllib.parse.urlsplit(path).query)
+        if rel.startswith(EMOTES_MEDIA):
+            # The Emotes page's originals always come from the emotes folder in Malfoid/, whichever folder is picked.
+            folder = EMOTES_SRC.resolve()
+            name = rel[len(EMOTES_MEDIA):]
+            found = (folder / name).resolve()
+            ok = (found.is_relative_to(folder) and found.is_file()
+                  and not any(part.startswith(".") for part in Path(name).parts))
+            return str(found) if ok else str(Path(self.directory) / ".missing")
         if rel.startswith(MEDIA_PREFIX):
             found = self.media.find(rel[len(MEDIA_PREFIX):]) if self.media else None
             # A path that can't exist, so a work missing from the folder is a plain 404.
+            return str(found) if found else str(Path(self.directory) / ".missing")
+        if rel.startswith(TWIN_IMG):
+            name = rel[len(TWIN_IMG):]
+            found = next((d / name for d in text_twins.SOURCES if "/" not in name and not name.startswith(".")
+                          and (d / name).is_file()), None)
             return str(found) if found else str(Path(self.directory) / ".missing")
         if rel.startswith(DAYS31_FILES):
             folder = DAYS31_FOLDER.resolve()
@@ -403,15 +443,18 @@ class Handler(SimpleHTTPRequestHandler):
             self._json(HTTPStatus.OK, read_tag(*TAGS[self._path()]))
         elif self._path() == "/api/doodles/candidates":
             self._json(HTTPStatus.OK, {"works": doodle_candidates(review="review" in self.path.partition("?")[2])})
-        elif self._path() == "/doodle-picker":
-            body = PICKER.read_bytes()
+        elif self._path() == "/api/text-twins":
+            groups = text_twins.with_posts(text_twins.read_json(text_twins.TWINS).get("groups", []))
+            self._json(HTTPStatus.OK, {"groups": groups, "decisions": text_twins.read_json(text_twins.DECISIONS)})
+        elif self._path() in ("/doodle-picker", "/text-twins"):
+            body = (PICKER if self._path() == "/doodle-picker" else TWIN_PAGE).read_bytes()
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
         elif self._path() == "/api/hmarks":
-            self._json(HTTPStatus.OK, {"marks": read_hmarks()})
+            self._json(HTTPStatus.OK, read_hmarks())
         elif self._path() == "/api/media":
             m = self.media
             body = {"local": True, "files": m.names(), "name": m.root.name or str(m.root),
@@ -484,6 +527,7 @@ class Handler(SimpleHTTPRequestHandler):
         target, check = {
             "/api/picks": (PICKS, lambda b: {"picks": validate(b)}),
             "/api/hmarks": (HMARKS, validate_hmarks),
+            "/api/text-twins": (text_twins.DECISIONS, validate_twin_decisions),
             **{path: (file, validate_tag(tag)) for path, (file, tag) in TAGS.items()},
         }[self._path()]
         try:

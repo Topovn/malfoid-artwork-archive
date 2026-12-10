@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<!-- The owner's text twin picker, served only by tools/serve.py at /text-twins. Each screen shows one group of the
+     same drawing with different text, as tools/text_twins.py found them. Tap the versions to delete (keep English
+     text, then no text, then other languages), then Next: the choice is saved through PUT /api/text-twins.
+     Nothing tapped means keep them all. "Auto" lists the groups the classifier decided, for a check; saving one
+     there makes its choice the owner's. tools/text_twins.py trash moves the chosen files to the Trash. -->
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Text twins</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #121514;
+      --panel: #1b201e;
+      --line: #2c3431;
+      --text: #e6ece9;
+      --dim: #8b9792;
+      --accent: #3fb391;
+      --miss: #f08a7e;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      height: 100%;
+    }
+
+    body {
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+      color: var(--text);
+      font: 15px/1.4 system-ui, sans-serif;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 18px;
+    }
+
+    #artist {
+      flex: 1;
+      color: var(--dim);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    #left {
+      color: var(--dim);
+      font-variant-numeric: tabular-nums;
+    }
+
+    button,
+    select {
+      font: inherit;
+      color: var(--text);
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 8px 16px;
+      cursor: pointer;
+    }
+
+    select {
+      padding: 7px 10px;
+    }
+
+    button:disabled {
+      opacity: .5;
+      cursor: default;
+    }
+
+    #next {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #0b1310;
+      font-weight: 600;
+    }
+
+    #error {
+      color: var(--miss);
+    }
+
+    main {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      gap: 12px;
+      padding: 16px;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .twin {
+      flex: 1 1 0;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 0;
+      background: none;
+      border: 0;
+      border-radius: 10px;
+    }
+
+    .frame {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 3px solid transparent;
+      border-radius: 10px;
+      background: var(--panel);
+      overflow: hidden;
+    }
+
+    .frame img {
+      max-width: 100%;
+      max-height: 100%;
+      display: block;
+    }
+
+    .twin[aria-pressed="true"] .frame {
+      border-color: var(--miss);
+    }
+
+    .twin[aria-pressed="true"] img {
+      opacity: .3;
+    }
+
+    .twin[aria-pressed="true"] .frame::after {
+      content: "Delete";
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      padding: 2px 10px;
+      border-radius: 6px;
+      background: var(--miss);
+      color: #1a0d0b;
+      font-weight: 600;
+    }
+
+    .label {
+      display: flex;
+      gap: 8px;
+      align-items: baseline;
+      color: var(--dim);
+      font-size: 13px;
+      min-width: 0;
+    }
+
+    .lang {
+      flex: none;
+      padding: 1px 8px;
+      border-radius: 6px;
+      background: var(--line);
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .key {
+      flex: none;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .post {
+      flex: none;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    #empty {
+      margin: auto;
+      color: var(--dim);
+    }
+  </style>
+</head>
+
+<body>
+  <header>
+    <h1>Text twins</h1>
+    <span id="artist"></span>
+    <span id="error" role="alert"></span>
+    <span id="left"></span>
+    <select id="view" aria-label="Show">
+      <option value="open">To check</option>
+      <option value="auto">Auto</option>
+      <option value="done">Done</option>
+    </select>
+    <button id="prev" type="button">Previous</button>
+    <button id="next" type="button">Next</button>
+  </header>
+  <main id="stage" aria-live="polite"></main>
+  <script>
+    const LANG = { en: "English", cjk: "JA / ZH / KO", other: "Other text" };
+    const stage = document.getElementById("stage");
+    const view = document.getElementById("view");
+    const prev = document.getElementById("prev");
+    const next = document.getElementById("next");
+    const left = document.getElementById("left");
+    const error = document.getElementById("error");
+    const artist = document.getElementById("artist");
+    let groups = [];
+    let decisions = {};
+    let list = []; // the groups in the chosen view, fixed when the view is picked
+    let pos = 0;
+    let doomed = new Set(); // the files tapped on this screen
+
+    const decided = (g) => Object.hasOwn(decisions, g.key);
+    const inView = {
+      open: (g) => !decided(g) && !g.auto,
+      auto: (g) => !decided(g) && g.auto,
+      done: decided,
+    };
+
+    function pickView() {
+      list = groups.filter(inView[view.value]);
+      pos = 0;
+      show();
+    }
+
+    function show() {
+      stage.replaceChildren();
+      const g = list[pos];
+      const open = list.filter((x) => !decided(x)).length;
+      left.textContent = view.value === "done" ? `${list.length} done` : open ? `${open} left` : "All done";
+      prev.disabled = pos === 0;
+      next.disabled = !g;
+      artist.textContent = g ? "@" + g.artist : "";
+      if (!g) {
+        const p = document.createElement("p");
+        p.id = "empty";
+        p.textContent = "Nothing here";
+        stage.append(p);
+        return;
+      }
+      doomed = new Set(decided(g) ? decisions[g.key] : g.auto || []);
+      g.files.forEach((f, i) => {
+        const info = g.info[f] || {};
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "twin";
+        b.setAttribute("aria-pressed", String(doomed.has(f)));
+        b.title = info.text || f;
+        const frame = document.createElement("span");
+        frame.className = "frame";
+        const img = document.createElement("img");
+        img.src = "/text-twins/img/" + encodeURIComponent(f);
+        img.alt = f;
+        img.draggable = false;
+        frame.append(img);
+        const label = document.createElement("span");
+        label.className = "label";
+        const key = document.createElement("span");
+        key.className = "key";
+        key.textContent = i + 1;
+        const lang = document.createElement("span");
+        lang.className = "lang";
+        lang.textContent = LANG[info.lang] || "No text";
+        const post = document.createElement("span");
+        post.className = "post";
+        post.textContent = postLine(g, f, i);
+        const name = document.createElement("span");
+        name.className = "name";
+        name.textContent = f;
+        label.append(key, lang, post, name);
+        b.append(frame, label);
+        b.addEventListener("click", () => toggle(i));
+        stage.append(b);
+      });
+    }
+
+    const fmtDate = (ms) =>
+      new Date(ms).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+
+    // "Earlier · 3 Dec 2025 · ♥ 1,204": files come earliest first; two from one tweet share a date.
+    function postLine(g, f, i) {
+      const { p, v } = (g.posts || {})[f] || {};
+      const times = g.files.map((x) => (g.posts || {})[x]?.p || 0);
+      const order = !p || new Set(times).size < 2 ? "" : p === Math.min(...times) ? "Earlier" : p === Math.max(...times) ? "Later" : "";
+      return [order, p ? fmtDate(p) : "No date", v == null ? "♥ ?" : "♥ " + v.toLocaleString("en-US")]
+        .filter(Boolean)
+        .join(" · ");
+    }
+
+    function toggle(i) {
+      const g = list[pos];
+      const f = g && g.files[i];
+      if (!f) return;
+      doomed.has(f) ? doomed.delete(f) : doomed.add(f);
+      stage.children[i].setAttribute("aria-pressed", String(doomed.has(f)));
+    }
+
+    async function save() {
+      const g = list[pos];
+      if (!g) return;
+      next.disabled = prev.disabled = true;
+      error.textContent = "";
+      try {
+        // The latest decisions, so a second tab's saves survive.
+        const latest = (await fetch("/api/text-twins", { cache: "no-store" }).then((r) => r.json())).decisions || {};
+        latest[g.key] = g.files.filter((f) => doomed.has(f));
+        const res = await fetch("/api/text-twins", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ decisions: latest }),
+        });
+        if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
+        decisions = latest;
+        pos++;
+      } catch (err) {
+        error.textContent = `Not saved: ${err.message}`;
+      }
+      show();
+    }
+
+    function back() {
+      if (pos > 0) pos--;
+      show();
+    }
+
+    next.addEventListener("click", save);
+    prev.addEventListener("click", back);
+    view.addEventListener("change", pickView);
+    addEventListener("keydown", (e) => {
+      if (e.target === view || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (/^[1-9]$/.test(e.key)) toggle(Number(e.key) - 1);
+      else if (e.key === "Enter" || e.key === "ArrowRight") save();
+      else if (e.key === "ArrowLeft") back();
+      else return;
+      e.preventDefault();
+    });
+
+    fetch("/api/text-twins", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => {
+        groups = d.groups || [];
+        decisions = d.decisions || {};
+        pickView();
+      })
+      .catch((err) => {
+        error.textContent = `Couldn't load: ${err.message}`;
+      });
+  </script>
+</body>
+
+</html>
