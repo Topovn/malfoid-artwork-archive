@@ -4724,7 +4724,7 @@
   "status": "ok"
  },
  "gremlinfoid": {
-  "at": 1796831355,
+  "at": 1796913448,
   "status": "gone"
  },
  "grimoire_eis": {
@@ -7179,10 +7179,6 @@
   "id": "1573069544909901829",
   "status": "ok"
  },
- "kittew_art": {
-  "at": 1795170770,
-  "status": "gone"
- },
  "kitune_n": {
   "at": 1795170770,
   "current": "kinukokutan",
@@ -8078,7 +8074,7 @@
   "status": "gone"
  },
  "littleevillily": {
-  "at": 1796831355,
+  "at": 1796913448,
   "status": "gone"
  },
  "lizhiyan360": {
@@ -8236,6 +8232,10 @@
   "current": "LuckyFish0",
   "id": "1685482739867230208",
   "status": "ok"
+ },
+ "ludinsketches": {
+  "at": 1795170799,
+  "status": "gone"
  },
  "lue__l": {
   "at": 1795170800,
@@ -8900,7 +8900,7 @@
   "status": "ok"
  },
  "megaowch": {
-  "at": 1796831356,
+  "at": 1796913449,
   "status": "gone"
  },
  "megaseafood087": {
@@ -11819,12 +11819,6 @@
   "id": "1410911208065036293",
   "status": "ok"
  },
- "quatthro": {
-  "at": 1795170896,
-  "current": "quatthro",
-  "id": "1211511926728978433",
-  "status": "ok"
- },
  "qusqnfzks": {
   "at": 1795170897,
   "current": "qusqnfzks",
@@ -11972,7 +11966,7 @@
   "status": "ok"
  },
  "rakerra22": {
-  "at": 1796831356,
+  "at": 1796913450,
   "status": "gone"
  },
  "rakkarts": {
@@ -12914,7 +12908,7 @@
   "status": "ok"
  },
  "sanyazhao3n": {
-  "at": 1796831357,
+  "at": 1796913450,
   "status": "gone"
  },
  "sarikarip": {
@@ -13833,6 +13827,10 @@
   "id": "1802527222336753664",
   "status": "ok"
  },
+ "steel6636": {
+  "at": 1795170948,
+  "status": "gone"
+ },
  "stephenmarkson": {
   "at": 1795170949,
   "current": "StephenMarkson",
@@ -14038,7 +14036,7 @@
   "status": "ok"
  },
  "sydusartslinks": {
-  "at": 1796831357,
+  "at": 1796913451,
   "status": "gone"
  },
  "syhan__": {
@@ -14124,7 +14122,7 @@
   "status": "ok"
  },
  "tabedayotabe": {
-  "at": 1796831358,
+  "at": 1796913452,
   "status": "gone"
  },
  "tadakuun35532": {
@@ -15959,12 +15957,6 @@
   "at": 1795171006,
   "current": "Yolandabaka",
   "id": "3300186349",
-  "status": "ok"
- },
- "yoni_eoni": {
-  "at": 1795171006,
-  "current": "yoni_eoni",
-  "id": "2120466536838447104",
   "status": "ok"
  },
  "yooh_wannart": {
