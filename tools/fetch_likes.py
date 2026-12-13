@@ -6,12 +6,13 @@ That endpoint hides sensitive (age-restricted) tweets behind an empty tombstone,
 looked up again through the public FxTwitter API, which still sees them.
 Both are undocumented, so requests are paced gently and retried on rate limits.
 Results are cached in data/likes.json, and tweets fetched recently are skipped, so reruns are cheap.
-A count taken during a tweet's first week is still climbing, so those tweets are fetched again on every run
-until a count is taken after their first week.
+A count taken during a tweet's first week is still climbing, and so is one taken during its work's first week
+in the folder (an old post saved because it is getting attention again), so those tweets are fetched again on
+every run until a count is taken more than a week after both the posting and the saving.
 Run tools/build_malfoid_gallery.py afterwards to put the counts into the manifests.
 
 Usage:
-    python3 tools/fetch_likes.py                  # fetch tweets never fetched, fetched young, or older than 7 days
+    python3 tools/fetch_likes.py                  # fetch tweets never fetched, fetched young or newly saved, or older than 7 days
     python3 tools/fetch_likes.py --max-age-days 0 # refetch everything
 """
 
@@ -41,7 +42,7 @@ MANIFESTS = (full_manifest(),)
 LIKES = ROOT / "data" / "likes.json"
 ENDPOINT = "https://cdn.syndication.twimg.com/tweet-result?id={id}&lang=en&token=0"
 FALLBACK = "https://api.fxtwitter.com/status/{id}"
-SETTLE_DAYS = 7  # a count taken before the tweet is this old is refetched on every run
+SETTLE_DAYS = 7  # a count taken before the tweet, or its work in the folder, is this old is refetched on every run
 SNOWFLAKE_EPOCH_MS = 1288834974657  # X tweet IDs carry their creation time in milliseconds since this epoch
 WORKERS = 4
 MIN_INTERVAL = 0.15  # seconds between requests across all workers
@@ -108,10 +109,12 @@ def posted_at(tweet_id: str) -> float:
     return ((int(tweet_id) >> 22) + SNOWFLAKE_EPOCH_MS) / 1000
 
 
-def needs_fetch(tweet_id: str, entry: dict | None, cutoff: float) -> bool:
+def needs_fetch(tweet_id: str, entry: dict | None, cutoff: float, added: float = 0) -> bool:
+    """added: seconds since the Unix epoch when the tweet's newest work was added to the folder."""
     if entry is None or entry.get("status") != "ok" or entry["at"] < cutoff:
         return True
-    return entry["at"] - posted_at(tweet_id) < SETTLE_DAYS * 86400  # taken while the count was still climbing
+    # Taken while the count was still climbing: within a week of the posting or of the saving.
+    return entry["at"] - max(posted_at(tweet_id), added) < SETTLE_DAYS * 86400
 
 
 def main() -> int:
@@ -122,8 +125,12 @@ def main() -> int:
     items = [it for m in MANIFESTS if m.exists() for it in json.loads(m.read_text())["items"]]
     cache: dict[str, dict] = read_cache(LIKES)
     cutoff = time.time() - args.max_age_days * 86400
-    ids = sorted({it["t"] for it in items if it["t"]})
-    todo = [i for i in ids if needs_fetch(i, cache.get(i), cutoff)]
+    added: dict[str, float] = {}
+    for it in items:
+        if it["t"]:
+            added[it["t"]] = max(added.get(it["t"], 0), it["d"] / 1000)
+    ids = sorted(added)
+    todo = [i for i in ids if needs_fetch(i, cache.get(i), cutoff, added[i])]
     print(f"{len(ids)} tweets, {len(ids) - len(todo)} cached, {len(todo)} to fetch.", flush=True)
 
     counts: dict[str, int] = {}
