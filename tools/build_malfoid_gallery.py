@@ -296,8 +296,9 @@ def write_site_data(site_data: Path, items: list[dict], followers: dict, rel: di
 
 
 # Artists whose tweets are comics exactly when they hold at least this many images, whatever the measurements say:
-# they post single panels one or two at a time and comics as one tweet of many images. Keyed by lowercased handle.
-COMIC_BY_IMAGE_COUNT = {"vlakdra": 3}
+# they post single panels one or two at a time and comics as one tweet of many images, often one panel per image.
+# Keyed by lowercased handle.
+COMIC_BY_IMAGE_COUNT = {"vlakdra": 3, "slayerines": 3}
 
 
 def tag_tweet_comics(items: list[dict], decisions: dict) -> None:
