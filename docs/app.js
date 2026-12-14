@@ -154,7 +154,7 @@
     "100k": [100000, Infinity],
   };
   // Danbooru ratings ("r"), for the viewer's rating row and the gallery's rating filter.
-  const RATING_NAMES = { g: "General", s: "Sensitive", q: "Questionable" }; // the owner's server may add more
+  const RATING_NAMES = { g: "General", s: "Sensitive", q: "Questionable", e: "Explicit" }; // the owner's server may add more
   const danbooruUrl = (it) => (Number.isInteger(it.b) && it.b > 0 ? `https://danbooru.donmai.us/posts/${it.b}` : "");
   let items = [];
   // The copy's totals ("totals"): the published manifest counts only the works visitors see, the owner's full copy
@@ -837,6 +837,7 @@
       if (!res.ok) return;
       const { ratings } = await res.json();
       for (const [key, name] of Object.entries(ratings || {})) {
+        if (Object.hasOwn(RATING_NAMES, key)) continue; // already offered to everyone
         RATING_NAMES[key] = name;
         el.rating.add(new Option(name, key), el.rating.querySelector('option[value="none"]'));
       }
