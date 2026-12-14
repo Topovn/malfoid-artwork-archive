@@ -1897,9 +1897,9 @@
   const SWIPE_STEP = 60; // px sideways that step to the next work
   const SWIPE_FLICK = 0.4; // px/ms: a quick flick steps sooner
   const SLIDE_GAP = 16; // px between the picture and its neighbour sliding in beside it
-  const SLIDE_MS = 320; // a released swipe, which carries on at the finger's pace and eases off
+  const SLIDE_MS = 240; // a released swipe, which carries on at the finger's pace and eases off
   const SLIDE_EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)";
-  const STEP_MS = 420; // a step from rest by the arrows or keys, which picks up and eases off
+  const STEP_MS = 315; // a step from rest by the arrows or keys, which picks up and eases off
   const STEP_EASE = "cubic-bezier(0.65, 0, 0.35, 1)";
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const DISMISS_DIST = 110; // px down that close the viewer
