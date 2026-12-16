@@ -63,7 +63,9 @@
   const TIMELINE_START = "2026-09-01";
   const SHUFFLE_WEEKS_FROM = "2026-09-28"; // Shuffle's week picker starts here; earlier weeks hold too few works
   const TIMELINE_VIEW_END = "2026-10-01"; // the Timeline tab covers the early days, before the October wave
-  const TIMELINE_GROUPED_YEARS = new Set(["2022", "2023"]); // years shown as one group on their year marker, without days
+  const TIMELINE_BIG_BEFORE = "2026-09-27"; // days before this show their works at the early years' larger size
+  const TIMELINE_MONTHS_FROM = "2025"; // earlier years show as one group each
+  const TIMELINE_DAYS_FROM = "2026"; // earlier years (from TIMELINE_MONTHS_FROM) show one group per month, later ones one per day
   const VIDEO_EXTS = new Set(["mp4", "mov", "webm"]);
 
   const $ = (sel) => document.querySelector(sel);
@@ -2865,6 +2867,7 @@
   const tlView = { list: [], entries: [] };
   let earlyItems = []; // from data/early.json: anonymized, Timeline only, never in the gallery or shelves
   const tlDayFmt = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
+  const tlMonthFmt = new Intl.DateTimeFormat("en-US", { month: "long", timeZone: "UTC" });
 
   async function loadEarly() {
     try {
@@ -2962,48 +2965,50 @@
   }
 
   function buildTimelineView() {
-    const when = (it) => postedMs(it) || it.d;
-    const name = (it) => (it._early ? it.e.id : it.f);
-    // Early works with an exact date join the dated works on their day.
-    // Days run oldest first; within a day, Twitter works go by file name and early works by posting time.
-    const days = new Map();
-    const day = (it) => days.get(it) ?? days.set(it, dayKey(when(it))).get(it);
-    const recent = [...items, ...earlyItems.filter((it) => it.p)]
-      .filter((it) => day(it) < TIMELINE_VIEW_END)
-      .sort((a, b) => {
-        if (day(a) !== day(b)) return day(a) < day(b) ? -1 : 1;
-        if (!a._early && !b._early) return byFile(a, b);
-        return when(a) - when(b) || (name(a) < name(b) ? -1 : 1);
-      });
-    tlView.list = [...earlyItems.filter((it) => !it.p), ...recent];
-
-    // Entries: one per early year label, a "2026"-style year marker, then one per day.
-    // Works known only by year sit on that year's marker; there is no day to show.
-    const entries = [];
-    const marker = (year) => {
-      let m = entries.find((e) => e.year === year);
-      if (!m) entries.push((m = { key: "year:" + year, year, label: year, marker: true, works: [] }));
-      return m;
+    // Each work's day ("YYYY-MM-DD"), or "" when only its year is known.
+    const order = new Map(earlyItems.map((it, i) => [it, i]));
+    const info = new Map();
+    const key = (it) => {
+      let k = info.get(it);
+      if (k) return k;
+      if (it._early) {
+        const day = it.p ? dayKey(it.p) : it.d;
+        k = { year: day ? day.slice(0, 4) : String(it.e.year), day, ms: it.p || (it.d ? keyMs(it.d) : 0) };
+      } else {
+        const ms = postedMs(it) || it.d;
+        k = it.p || !it.y ? { year: dayKey(ms).slice(0, 4), day: dayKey(ms), ms } : { year: String(it.y), day: "", ms };
+      }
+      info.set(it, k);
+      return k;
     };
+    // Oldest first: by year, year-only works before dated ones, then by day.
+    // Within a day, Twitter works go by file name, early works by posting time, then their own order (comic pages stay in reading order).
+    tlView.list = [...items.filter((it) => (key(it).day || key(it).year) < TIMELINE_VIEW_END), ...earlyItems].sort((a, b) => {
+      const ka = key(a);
+      const kb = key(b);
+      if (ka.year !== kb.year) return ka.year < kb.year ? -1 : 1;
+      if (ka.day !== kb.day) return ka.day < kb.day ? -1 : 1;
+      if (!a._early && !b._early) return byFile(a, b);
+      if (a._early && b._early) return ka.ms - kb.ms || order.get(a) - order.get(b);
+      return ka.ms - kb.ms || (a._early ? -1 : 1);
+    });
+
+    // Entries: years before TIMELINE_MONTHS_FROM are one group each; later years get a year marker
+    // (holding works known only by year) and then one entry per month (before TIMELINE_DAYS_FROM) or per day.
+    const entries = [];
     tlView.list.forEach((it, i) => {
-      if (!it._early && !it.p && it.y) {
-        marker(String(it.y)).works.push(i);
-        return;
-      }
-      const undated = it._early && !it.p;
-      if (!undated && TIMELINE_GROUPED_YEARS.has(dayKey(when(it)).slice(0, 4))) {
-        marker(dayKey(when(it)).slice(0, 4)).works.push(i);
-        return;
-      }
-      const key = undated ? "early:" + it.label : dayKey(when(it));
+      const { year, day } = key(it);
+      const grouped = year < TIMELINE_MONTHS_FROM;
+      const monthly = year < TIMELINE_DAYS_FROM;
+      const k = grouped || !day ? "year:" + year : monthly ? day.slice(0, 7) : day;
       let cur = entries[entries.length - 1];
-      if (!cur || cur.key !== key) {
-        if (undated) {
-          cur = { key, year: String(it.e.year), label: it.label, early: true, works: [] };
-        } else {
-          marker(key.slice(0, 4));
-          cur = { key, label: tlDayFmt.format(new Date(keyMs(key))), works: [] };
+      if (!cur || cur.key !== k) {
+        if (!grouped && day && cur?.key !== "year:" + year && cur?.year !== year) {
+          entries.push({ key: "year:" + year, year, label: year, marker: true, works: [] });
         }
+        cur = grouped || !day
+          ? { key: k, year, label: year, marker: !grouped, early: grouped, big: true, works: [] }
+          : { key: k, year, label: (monthly ? tlMonthFmt : tlDayFmt).format(new Date(keyMs(day))), big: day < TIMELINE_BIG_BEFORE, works: [] };
         entries.push(cur);
       }
       cur.works.push(i);
@@ -3014,7 +3019,7 @@
     list.replaceChildren();
     for (const entry of entries) {
       const li = document.createElement("li");
-      li.className = "tl-entry" + (entry.marker ? " tl-marker" : "") + (entry.early ? " tl-year" : "");
+      li.className = "tl-entry" + (entry.marker ? " tl-marker" : "") + (entry.early ? " tl-year" : "") + (entry.big ? " tl-big" : "");
       const dot = document.createElement("span");
       dot.className = "tl-dot";
       dot.setAttribute("aria-hidden", "true");
