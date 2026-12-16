@@ -1,6 +1,42 @@
 {
  "early": [
   {
+   "id": "2004-1",
+   "year": 2004,
+   "label": "2004",
+   "thumb": "early/2004-1.webp",
+   "full": "early/2004-1-full.webp",
+   "w": 400,
+   "h": 531,
+   "fw": 600,
+   "fh": 796,
+   "credit": {
+    "name": "Tora_Chan",
+    "url": "https://www.animexx.de/fanart/charakter/89/287652/"
+   },
+   "source": "https://www.animexx.de/fanart/charakter/89/287652/",
+   "title": "Gender Bender",
+   "d": "2004-05-06"
+  },
+  {
+   "id": "2004-2",
+   "year": 2004,
+   "label": "2004",
+   "thumb": "early/2004-2.webp",
+   "full": "early/2004-2-full.webp",
+   "w": 400,
+   "h": 498,
+   "fw": 643,
+   "fh": 800,
+   "credit": {
+    "name": "Anne_Bonny",
+    "url": "https://www.animexx.de/fanart/charakter/89/292771/"
+   },
+   "source": "https://www.animexx.de/fanart/charakter/89/292771/",
+   "title": "Lady Draco^^",
+   "d": "2004-05-17"
+  },
+  {
    "id": "2005-1",
    "year": 2005,
    "label": "2005",
@@ -43,6 +79,24 @@
    "thumb": "early/2005-3.webp",
    "full": "early/2005-3-full.webp",
    "w": 400,
+   "h": 555,
+   "fw": 577,
+   "fh": 800,
+   "credit": {
+    "name": "seney666",
+    "url": "https://www.animexx.de/fanart/charakter/89/424693/"
+   },
+   "source": "https://www.animexx.de/fanart/charakter/89/424693/",
+   "title": "Draco mal anders",
+   "d": "2005-02-03"
+  },
+  {
+   "id": "2005-4",
+   "year": 2005,
+   "label": "2005",
+   "thumb": "early/2005-4.webp",
+   "full": "early/2005-4-full.webp",
+   "w": 400,
    "h": 435,
    "fw": 552,
    "fh": 600,
@@ -55,11 +109,29 @@
    "n": "Harry would be a tomboy with a sense of sexiness about her. Ron would be awkward. Hermione would look like someone's kid-brother-child-genius. And Draco would be the sluttiest girl in school.\n\nAnd somehow, a discovery is made that Ron has a distant muggle relation: Ronald McDonald."
   },
   {
-   "id": "2005-4",
+   "id": "2005-5",
    "year": 2005,
    "label": "2005",
-   "thumb": "early/2005-4.webp",
-   "full": "early/2005-4-full.webp",
+   "thumb": "early/2005-5.webp",
+   "full": "early/2005-5-full.webp",
+   "w": 400,
+   "h": 561,
+   "fw": 570,
+   "fh": 800,
+   "credit": {
+    "name": "Michou",
+    "url": "https://www.animexx.de/fanart/charakter/89/554732/"
+   },
+   "source": "https://www.animexx.de/fanart/charakter/89/554732/",
+   "title": "Lady Draco *duckentu*",
+   "d": "2005-09-10"
+  },
+  {
+   "id": "2005-6",
+   "year": 2005,
+   "label": "2005",
+   "thumb": "early/2005-6.webp",
+   "full": "early/2005-6-full.webp",
    "w": 400,
    "h": 500,
    "fw": 400,
@@ -421,6 +493,42 @@
    "thumb": "early/2008-1.webp",
    "full": "early/2008-1-full.webp",
    "w": 400,
+   "h": 598,
+   "fw": 535,
+   "fh": 800,
+   "credit": {
+    "name": "ray-rei-chan",
+    "url": "https://www.animexx.de/fanart/charakter/89/1179934/"
+   },
+   "source": "https://www.animexx.de/fanart/charakter/89/1179934/",
+   "title": "Es ist nicht leicht , ein Mädchen zu sein",
+   "d": "2008-01-22"
+  },
+  {
+   "id": "2008-2",
+   "year": 2008,
+   "label": "2008",
+   "thumb": "early/2008-2.webp",
+   "full": "early/2008-2-full.webp",
+   "w": 400,
+   "h": 525,
+   "fw": 610,
+   "fh": 800,
+   "credit": {
+    "name": "Varana",
+    "url": "https://www.animexx.de/fanart/charakter/89/1355838/"
+   },
+   "source": "https://www.animexx.de/fanart/charakter/89/1355838/",
+   "title": "Es ist nicht leicht ein Mädchen zu sein",
+   "d": "2008-09-06"
+  },
+  {
+   "id": "2008-3",
+   "year": 2008,
+   "label": "2008",
+   "thumb": "early/2008-3.webp",
+   "full": "early/2008-3-full.webp",
+   "w": 400,
    "h": 344,
    "fw": 698,
    "fh": 600,
@@ -433,11 +541,11 @@
    "n": "This is a series of girls from Hogwarts. These are commisions so please respect the owner. Thanks"
   },
   {
-   "id": "2008-2",
+   "id": "2008-4",
    "year": 2008,
    "label": "2008",
-   "thumb": "early/2008-2.webp",
-   "full": "early/2008-2-full.webp",
+   "thumb": "early/2008-4.webp",
+   "full": "early/2008-4-full.webp",
    "w": 400,
    "h": 548,
    "fw": 672,
@@ -706,7 +814,9 @@
    "w": 400,
    "h": 672,
    "fw": 799,
-   "fh": 1342
+   "fh": 1342,
+   "source": "https://thehound-and-thebird.tumblr.com/post/27425260109/female-malfoy-i-like-o-o",
+   "d": "2012-07-17"
   },
   {
    "id": "2012-2",
@@ -1263,41 +1373,6 @@
    "label": "2017",
    "thumb": "early/2017-4.webp",
    "full": "early/2017-4-full.webp",
-   "w": 400,
-   "h": 514,
-   "fw": 789,
-   "fh": 1013,
-   "credit": {
-    "name": "upthehillart",
-    "url": "https://www.deviantart.com/upthehillart"
-   },
-   "source": "https://www.deviantart.com/upthehillart/art/Female%21Drarry-1-685697008",
-   "d": "2017-07-08",
-   "n": "just playing with their portrayals!"
-  },
-  {
-   "id": "2017-5",
-   "year": 2017,
-   "label": "2017",
-   "thumb": "early/2017-5.webp",
-   "full": "early/2017-5-full.webp",
-   "w": 400,
-   "h": 220,
-   "fw": 1024,
-   "fh": 564,
-   "credit": {
-    "name": "upthehillart",
-    "url": "https://www.deviantart.com/upthehillart"
-   },
-   "source": "https://www.deviantart.com/upthehillart/art/Female%21Drarry-2-685697436",
-   "d": "2017-07-08"
-  },
-  {
-   "id": "2017-6",
-   "year": 2017,
-   "label": "2017",
-   "thumb": "early/2017-6.webp",
-   "full": "early/2017-6-full.webp",
    "w": 400,
    "h": 400,
    "fw": 700,
