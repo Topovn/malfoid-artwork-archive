@@ -47,6 +47,8 @@ MANIFESTS = (full_manifest(),)
 FOLLOWERS = ROOT / "data" / "followers.json"
 ENDPOINT = "https://api.fxtwitter.com/2/profile/{handle}"
 WORKERS = 2
+CONFIRM_WAIT = 60  # seconds between rounds of asking again about an account answered gone
+CONFIRM_ROUNDS = 3
 MIN_INTERVAL = 0.3  # seconds between requests across all workers
 HANDLE_RE = re.compile(r"^[A-Za-z0-9_]{1,15}$")
 # FxTwitter sometimes answers "not found" for a live account, so an account only counts as gone
@@ -131,17 +133,38 @@ def main() -> int:
     print(f"{len(handles)} artists, {len(handles) - len(todo)} cached, {len(todo)} to fetch.", flush=True)
 
     counts: dict[str, int] = {}
+
+    def record(key: str, followers: int | None, status: str) -> None:
+        # Keep the last known count if an account has since disappeared.
+        prev = cache.get(key, {}).get("followers")
+        cache[key] = {"followers": followers if followers is not None else prev, "status": status, "at": int(time.time())}
+        counts[status] = counts.get(status, 0) + 1
+
+    # FxTwitter answers "not found" for live accounts now and then, so an account not gone last time (or never
+    # fetched) is only recorded as gone once it is still gone in every round of asking again.
+    suspects: list[str] = []
     done = 0
     with ThreadPoolExecutor(WORKERS) as pool:
         for key, followers, status in pool.map(fetch, todo):
-            # Keep the last known count if an account has since disappeared.
-            prev = cache.get(key, {}).get("followers")
-            cache[key] = {"followers": followers if followers is not None else prev, "status": status, "at": int(time.time())}
-            counts[status] = counts.get(status, 0) + 1
+            known = cache.get(key, {})
+            if status == "gone" and known.get("status") != "gone":
+                suspects.append(key)
+            else:
+                record(key, followers, status)
             done += 1
             if done % 250 == 0:
                 write_cache(FOLLOWERS, cache, separators=(",", ":"), sort_keys=True)
                 print(f"  {done}/{len(todo)} {counts}", flush=True)
+    for round_ in range(CONFIRM_ROUNDS):
+        if not suspects:
+            break
+        print(f"Asking again about {len(suspects)} accounts answered gone in {CONFIRM_WAIT} s...", flush=True)
+        time.sleep(CONFIRM_WAIT)
+        answers = [fetch(key) for key in suspects]
+        suspects = [a[0] for a in answers if a[2] == "gone"]
+        for answer in answers:
+            if answer[2] != "gone" or round_ == CONFIRM_ROUNDS - 1:
+                record(*answer)
     write_cache(FOLLOWERS, cache, separators=(",", ":"), sort_keys=True)
     print(f"Done: {counts}")
 

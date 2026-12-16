@@ -1,9 +1,11 @@
 """A dropped connection is retried, not fatal. Run: python3 -m unittest discover -s tools -p 'test_*.py'"""
 
+import contextlib
 import http.client
 import io
 import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -85,3 +87,51 @@ class SettleTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ConfirmGoneTest(unittest.TestCase):
+    """A tweet or account not known to be gone is only recorded as gone if it still is in every round of asking again."""
+    TWEET = "2106060614028472360"
+
+    def run_main(self, module, item, answers, cache):
+        saved = {}
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest = Path(tmp) / "manifest.json"
+            manifest.write_text(json.dumps({"items": [item]}))
+            with mock.patch.object(module, "MANIFESTS", (manifest,)), \
+                    mock.patch.object(module, "read_cache", lambda *a, **k: dict(cache)), \
+                    mock.patch.object(module, "write_cache", lambda path, data, *a, **k: saved.update(data)), \
+                    mock.patch.object(module, "fetch", side_effect=answers), \
+                    mock.patch.object(module, "resolve_renames", create=True), \
+                    mock.patch("time.sleep"), mock.patch("sys.argv", ["prog"]), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                module.main()
+        return saved
+
+    def test_tweet_live_on_second_ask_is_counted(self):
+        item = {"t": self.TWEET, "d": 0, "a": "Artist"}
+        saved = self.run_main(fetch_likes, item, [(self.TWEET, None, "gone"), (self.TWEET, 462, "ok")], {})
+        self.assertEqual((saved[self.TWEET]["likes"], saved[self.TWEET]["status"]), (462, "ok"))
+
+    def test_tweet_already_gone_is_not_asked_twice(self):
+        item = {"t": self.TWEET, "d": 0, "a": "Artist"}
+        cache = {self.TWEET: {"likes": 5, "status": "gone", "at": 0}}
+        saved = self.run_main(fetch_likes, item, [(self.TWEET, None, "gone")], cache)
+        self.assertEqual((saved[self.TWEET]["likes"], saved[self.TWEET]["status"]), (5, "gone"))
+
+    def test_never_counted_tweet_already_gone_is_not_asked_twice(self):
+        item = {"t": self.TWEET, "d": 0, "a": "Artist"}
+        cache = {self.TWEET: {"likes": None, "status": "gone", "at": 0}}
+        saved = self.run_main(fetch_likes, item, [(self.TWEET, None, "gone")], cache)
+        self.assertEqual((saved[self.TWEET]["likes"], saved[self.TWEET]["status"]), (None, "gone"))
+
+    def test_tweet_gone_in_every_round_is_recorded_gone(self):
+        item = {"t": self.TWEET, "d": 0, "a": "Artist"}
+        answers = [(self.TWEET, None, "gone")] * (1 + fetch_likes.CONFIRM_ROUNDS)
+        saved = self.run_main(fetch_likes, item, answers, {})
+        self.assertEqual(saved[self.TWEET]["status"], "gone")
+
+    def test_account_live_on_second_ask_is_counted(self):
+        item = {"t": self.TWEET, "d": 0, "a": "Artist"}
+        saved = self.run_main(fetch_followers, item, [("artist", None, "gone"), ("artist", 7088, "ok")], {})
+        self.assertEqual((saved["artist"]["followers"], saved["artist"]["status"]), (7088, "ok"))
