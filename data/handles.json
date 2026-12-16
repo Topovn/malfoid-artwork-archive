@@ -3221,6 +3221,12 @@
   "id": "1776633874124009472",
   "status": "ok"
  },
+ "dcroah": {
+  "at": 1797394976,
+  "current": "Dcroah",
+  "id": "3154194536",
+  "status": "ok"
+ },
  "dddddddiving": {
   "at": 1795170661,
   "current": "ddddDdDiving",
@@ -4784,7 +4790,7 @@
   "status": "ok"
  },
  "gremlinfoid": {
-  "at": 1797386119,
+  "at": 1797408839,
   "status": "gone"
  },
  "grimoire_eis": {
@@ -4975,6 +4981,10 @@
   "id": "712605511028383746",
   "status": "ok"
  },
+ "hana_muko": {
+  "at": 1797394976,
+  "status": "gone"
+ },
  "hanaillustt67": {
   "at": 1795170709,
   "current": "HanaIllustT67",
@@ -5003,6 +5013,12 @@
   "at": 1795170710,
   "current": "Handa_Saika",
   "id": "1089887653812613120",
+  "status": "ok"
+ },
+ "haneulbusiness": {
+  "at": 1797394977,
+  "current": "HaneulBusiness",
+  "id": "2018464216143802368",
   "status": "ok"
  },
  "hang_g0923": {
@@ -5658,6 +5674,10 @@
   "current": "ib63319",
   "id": "1796926679224303616",
   "status": "ok"
+ },
+ "ibenz009": {
+  "at": 1797394978,
+  "status": "gone"
  },
  "icekia_": {
   "at": 1795170729,
@@ -7039,6 +7059,12 @@
   "id": "1182960138",
   "status": "ok"
  },
+ "keylgohan": {
+  "at": 1797394979,
+  "current": "keylgohan",
+  "id": "1569320936007950337",
+  "status": "ok"
+ },
  "keyokku": {
   "at": 1795170764,
   "current": "keyokku",
@@ -7291,6 +7317,12 @@
   "at": 1795170771,
   "current": "Kizessuu",
   "id": "1926695178934300672",
+  "status": "ok"
+ },
+ "kizmosi": {
+  "at": 1797394979,
+  "current": "kizmosi",
+  "id": "2465630178",
   "status": "ok"
  },
  "kjom802": {
@@ -8170,7 +8202,7 @@
   "status": "gone"
  },
  "littleevillily": {
-  "at": 1797386118,
+  "at": 1797408839,
   "status": "gone"
  },
  "lizhiyan360": {
@@ -9002,7 +9034,7 @@
   "status": "ok"
  },
  "megaowch": {
-  "at": 1797386119,
+  "at": 1797408840,
   "status": "gone"
  },
  "megaseafood087": {
@@ -12090,7 +12122,7 @@
   "status": "ok"
  },
  "rakerra22": {
-  "at": 1797386120,
+  "at": 1797408840,
   "status": "gone"
  },
  "rakkarts": {
@@ -13032,7 +13064,7 @@
   "status": "ok"
  },
  "sanyazhao3n": {
-  "at": 1797386120,
+  "at": 1797408840,
   "status": "gone"
  },
  "sarikarip": {
@@ -14166,7 +14198,7 @@
   "status": "ok"
  },
  "sydusartslinks": {
-  "at": 1797386120,
+  "at": 1797408841,
   "status": "gone"
  },
  "syhan__": {
@@ -14252,7 +14284,7 @@
   "status": "ok"
  },
  "tabedayotabe": {
-  "at": 1797386121,
+  "at": 1797408841,
   "status": "gone"
  },
  "tadakuun35532": {
@@ -16386,6 +16418,10 @@
   "current": "zemiedan",
   "id": "2054184969506000896",
   "status": "ok"
+ },
+ "zenier15": {
+  "at": 1797396545,
+  "status": "gone"
  },
  "zenyakisoba": {
   "at": 1795171014,
