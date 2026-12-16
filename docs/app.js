@@ -1503,15 +1503,23 @@
     [/(^|\.)novelpia\.com$/, "Novelpia"],
     [/(^|\.)gamer\.com\.tw$/, "Bahamut"],
     [/(^|\.)(x|twitter)\.com$/, "Twitter"],
+    [/(^|\.)animexx\.de$/, "Animexx"],
+    [/(^|\.)zerochan\.net$/, "Zerochan"],
+    [/(^|\.)fanart-central\.net$/, "Fanart Central"],
   ];
   // The source link's label, in full and in the short form the phone layout's single row of buttons uses.
+  // A site missing from SOURCE_SITES is named by its domain, so the label always says where the link goes.
+  // A Wayback Machine copy of a deleted post is named after the site it archived.
   function sourceLabel(url) {
     let host = "";
     try {
       host = new URL(url).hostname.toLowerCase();
+      const archived = host === "web.archive.org" && url.match(/\/web\/[^/]+\/(https?:\/\/.+)$/);
+      if (archived) host = new URL(archived[1]).hostname.toLowerCase();
     } catch { }
     const site = SOURCE_SITES.find(([re]) => re.test(host));
-    return site ? [`View on ${site[1]} ↗`, `${site[1]} ↗`] : ["View source ↗", "Source ↗"];
+    const name = site ? site[1] : host.replace(/^www\./, "");
+    return [`View on ${name} ↗`, `${name} ↗`];
   }
 
   // Viewer buttons carry a full label and a short one; the stylesheet shows the one that fits the layout.

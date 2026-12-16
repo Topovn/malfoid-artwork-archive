@@ -3,7 +3,8 @@
 
 Reads the works listed in data/early_years.json from folders inside Malfoid/ ('dir', default '_Early Arts').
 A work named after a subfolder is a comic: its images, in file-name order, become its pages,
-published one after another with a shared 'g' (the first page's id) so the viewer reads them as one work.
+published one after another with a shared 'g' (the first page's id) so the viewer reads them as one work;
+its 'pages' (file names) limits it to those images, the rest staying off the site.
 The handles in those filenames belong to reposters, not the artists, so nothing identifying is published:
 files get neutral names like 2013-1, are converted to sRGB and re-encoded with no metadata,
 and docs/data/early.json carries only years and labels.
@@ -60,11 +61,17 @@ def save_webp(im: Image.Image, width: int, dest: Path, quality: int) -> tuple[in
     return im.width, im.height
 
 
-def pages(path: Path) -> list[Path]:
-    """The work's images: the file itself, or a comic folder's images in file-name order."""
+def pages(path: Path, only: list[str] | None = None) -> list[Path]:
+    """The work's images: the file itself, or a comic folder's images in file-name order (only those named in 'only', if given)."""
     if path.is_file():
         return [path]
-    return sorted(p for p in path.iterdir() if p.is_file() and p.suffix.lower() in IMAGE_EXTS)
+    found = sorted(p for p in path.iterdir() if p.is_file() and p.suffix.lower() in IMAGE_EXTS)
+    if only is None:
+        return found
+    unknown = set(only) - {p.name for p in found}
+    if unknown:
+        sys.exit(f"Missing pages in {path}: {sorted(unknown)}")
+    return [p for p in found if p.name in only]
 
 
 def build_entry(src: Path, wid: str, meta: dict, group: str | None, wanted: set[str]) -> dict:
@@ -114,7 +121,7 @@ def main() -> int:
     missing = [str(p) for p in path_of.values() if not p.exists()]
     if missing:
         sys.exit(f"Missing: {missing}")
-    pages_of = {f: pages(p) for f, p in path_of.items()}
+    pages_of = {f: pages(p, works[f].get("pages")) for f, p in path_of.items()}
     empty = [str(path_of[f]) for f, ps in pages_of.items() if not ps]
     if empty:
         sys.exit(f"No images in: {empty}")
