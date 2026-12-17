@@ -12,7 +12,7 @@ every run until a count is taken more than a week after both the posting and the
 Run tools/build_malfoid_gallery.py afterwards to put the counts into the manifests.
 
 Usage:
-    python3 tools/fetch_likes.py                  # fetch tweets never fetched, fetched young or newly saved, or older than 7 days
+    python3 tools/fetch_likes.py                  # fetch tweets never fetched, fetched young or newly saved, or older than 14 days
     python3 tools/fetch_likes.py --max-age-days 0 # refetch everything
 """
 
@@ -121,7 +121,7 @@ def needs_fetch(tweet_id: str, entry: dict | None, cutoff: float, added: float =
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--max-age-days", type=float, default=7)
+    ap.add_argument("--max-age-days", type=float, default=14)
     args = ap.parse_args()
 
     items = [it for m in MANIFESTS if m.exists() for it in json.loads(m.read_text())["items"]]
