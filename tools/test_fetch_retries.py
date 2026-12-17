@@ -63,14 +63,14 @@ class GoneTest(unittest.TestCase):
 
 
 class SettleTest(unittest.TestCase):
-    """A count is refetched on every run until one is taken a week after both the posting and the saving."""
+    """A count is refetched on every run until one is taken a week after both the posting and the saving, then never again."""
     DAY = 86400
     TWEET = "1627515696073650176"  # posted 2023-02-20
 
-    def needs(self, at_days, added_days):
+    def needs(self, at_days, added_days, status="ok", cutoff=None):
         posted = fetch_likes.posted_at(self.TWEET)
-        entry = {"status": "ok", "likes": 63, "at": posted + at_days * self.DAY}
-        return fetch_likes.needs_fetch(self.TWEET, entry, cutoff=0, added=posted + added_days * self.DAY)
+        entry = {"status": status, "likes": 63, "at": posted + at_days * self.DAY}
+        return fetch_likes.needs_fetch(self.TWEET, entry, cutoff=cutoff, added=posted + added_days * self.DAY)
 
     def test_old_post_saved_recently_is_refetched(self):
         self.assertTrue(self.needs(at_days=1000, added_days=997))
@@ -84,9 +84,18 @@ class SettleTest(unittest.TestCase):
     def test_new_post_stops_once_a_count_is_taken_after_both_weeks(self):
         self.assertFalse(self.needs(at_days=8, added_days=0))
 
+    def test_gone_tweet_is_never_refetched(self):
+        self.assertFalse(self.needs(at_days=2, added_days=1, status="gone"))
 
-if __name__ == "__main__":
-    unittest.main()
+    def test_failed_fetch_is_retried(self):
+        self.assertTrue(self.needs(at_days=1005, added_days=0, status="failed"))
+
+    def test_cutoff_refetches_settled_and_gone_tweets_fetched_before_it(self):
+        cutoff = fetch_likes.posted_at(self.TWEET) + 2000 * self.DAY
+        self.assertTrue(self.needs(at_days=1005, added_days=0, cutoff=cutoff))
+        self.assertTrue(self.needs(at_days=1005, added_days=0, status="gone", cutoff=cutoff))
+        self.assertFalse(self.needs(at_days=2005, added_days=0, cutoff=cutoff))
+
 
 
 class ConfirmGoneTest(unittest.TestCase):
@@ -135,3 +144,6 @@ class ConfirmGoneTest(unittest.TestCase):
         item = {"t": self.TWEET, "d": 0, "a": "Artist"}
         saved = self.run_main(fetch_followers, item, [("artist", None, "gone"), ("artist", 7088, "ok")], {})
         self.assertEqual((saved["artist"]["followers"], saved["artist"]["status"]), (7088, "ok"))
+
+if __name__ == "__main__":
+    unittest.main()

@@ -5,15 +5,17 @@ Uses X's public embed endpoint (the one that powers embedded tweets), which need
 That endpoint hides sensitive (age-restricted) tweets behind an empty tombstone, so those are
 looked up again through the public FxTwitter API, which still sees them.
 Both are undocumented, so requests are paced gently and retried on rate limits.
-Results are cached in data/likes.json, and tweets fetched recently are skipped, so reruns are cheap.
+Results are cached in data/likes.json, so reruns are cheap.
 A count taken during a tweet's first week is still climbing, and so is one taken during its work's first week
 in the folder (an old post saved because it is getting attention again), so those tweets are fetched again on
 every run until a count is taken more than a week after both the posting and the saving.
+That settled count, like a tweet recorded gone, is never fetched again; failed fetches are retried on every run.
 Run tools/build_malfoid_gallery.py afterwards to put the counts into the manifests.
 
 Usage:
-    python3 tools/fetch_likes.py                  # fetch tweets never fetched, fetched young or newly saved, or older than 14 days
-    python3 tools/fetch_likes.py --max-age-days 0 # refetch everything
+    python3 tools/fetch_likes.py                   # fetch tweets never fetched, failed, or fetched young or newly saved
+    python3 tools/fetch_likes.py --max-age-days 30 # also refetch settled and gone tweets fetched over 30 days ago
+    python3 tools/fetch_likes.py --max-age-days 0  # refetch everything
 """
 
 from __future__ import annotations
@@ -111,9 +113,14 @@ def posted_at(tweet_id: str) -> float:
     return ((int(tweet_id) >> 22) + SNOWFLAKE_EPOCH_MS) / 1000
 
 
-def needs_fetch(tweet_id: str, entry: dict | None, cutoff: float, added: float = 0) -> bool:
-    """added: seconds since the Unix epoch when the tweet's newest work was added to the folder."""
-    if entry is None or entry.get("status") != "ok" or entry["at"] < cutoff:
+def needs_fetch(tweet_id: str, entry: dict | None, cutoff: float | None = None, added: float = 0) -> bool:
+    """added: seconds since the Unix epoch when the tweet's newest work was added to the folder.
+    cutoff: refetch any entry fetched before it (seconds since the Unix epoch); None refetches no settled or gone tweet."""
+    if entry is None or (cutoff is not None and entry["at"] < cutoff):
+        return True
+    if entry.get("status") == "gone":
+        return False
+    if entry.get("status") != "ok":
         return True
     # Taken while the count was still climbing: within a week of the posting or of the saving.
     return entry["at"] - max(posted_at(tweet_id), added) < SETTLE_DAYS * 86400
@@ -121,12 +128,12 @@ def needs_fetch(tweet_id: str, entry: dict | None, cutoff: float, added: float =
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--max-age-days", type=float, default=14)
+    ap.add_argument("--max-age-days", type=float, help="also refetch settled and gone tweets fetched this many days ago or more")
     args = ap.parse_args()
 
     items = [it for m in MANIFESTS if m.exists() for it in json.loads(m.read_text())["items"]]
     cache: dict[str, dict] = read_cache(LIKES)
-    cutoff = time.time() - args.max_age_days * 86400
+    cutoff = None if args.max_age_days is None else time.time() - args.max_age_days * 86400
     added: dict[str, float] = {}
     for it in items:
         if it["t"]:
