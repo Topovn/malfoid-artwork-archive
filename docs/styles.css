@@ -3157,7 +3157,7 @@ main {
   font-size: 15px;
 }
 
-/* My ideas: two request/result pairs, four images across in one line on wide screens. */
+/* My contributions: request/result pairs, two per row on wide screens. */
 .my-ideas {
   margin: 12px 0 44px;
 }
@@ -3210,9 +3210,9 @@ main {
   text-decoration: underline;
 }
 
-/* The tweet and the art shrink together, in their 300:240 desktop proportion, so both pairs share one row. */
+/* The idea tweet and the art tweet share the pair's width equally, so both pairs fit one row. */
 .idea-tweet {
-  flex: 5 1 0;
+  flex: 1 1 0;
   min-width: 0;
   max-width: 300px;
 }
@@ -3227,6 +3227,9 @@ main {
 
 .idea-tweet-author {
   margin: 0 0 8px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .idea-tweet-author span {
@@ -3243,7 +3246,6 @@ main {
 .idea-tweet-media {
   display: block;
   width: 100%;
-  max-width: 240px;
   height: auto;
   margin-top: 12px;
   border: 1px solid var(--border);
@@ -3258,22 +3260,13 @@ main {
   line-height: 1;
 }
 
-.idea-art {
-  flex: 4 1 0;
-  min-width: 0;
-  max-width: 240px;
-}
-
 .idea-art-link {
   display: block;
-  width: 100%;
-  border-radius: var(--radius);
+  margin-top: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
   overflow: hidden;
   background: var(--surface-2);
-}
-
-.idea-art-link {
-  border: 1px solid var(--border);
 }
 
 .idea-art-link img {
@@ -3349,14 +3342,12 @@ main {
     max-width: none;
   }
 
-  .idea-tweet-media {
-    max-width: 140px;
+  .idea-tweet blockquote {
+    padding: 10px 12px;
   }
 
-  .idea-art {
-    flex: 0 0 140px;
-    width: 140px;
-    max-width: none;
+  .idea-tweet-text {
+    font-size: 14px;
   }
 
   .idea-arrow {
@@ -3769,6 +3760,26 @@ main {
   color: var(--muted);
   font-weight: 600;
   font-size: 13px;
+}
+
+/* Header plus 8 rows of 38px; the rest scrolls inside. Row lines are inset shadows so
+   rows stay exactly 38px at any zoom, where a 1px border can render fractional. */
+#per-week-table .tablewrap {
+  max-height: calc(38px * 9);
+  overflow-y: auto;
+}
+
+#per-week-table .table th,
+#per-week-table .table td {
+  line-height: 20px;
+  border-bottom: 0;
+  box-shadow: inset 0 -1px 0 var(--border);
+}
+
+#per-week-table .table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--surface);
 }
 
 .table tbody tr:hover {
