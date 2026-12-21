@@ -18,16 +18,28 @@
   };
   const BURIED_MAX = 200; // Buried Malfoid: every original post (replies left out) under this many likes
   const SMALL_FOLLOWERS = 2000; // Small Artists: fewer followers than this (and not in Buried Malfoid)
-  // Overlooked Malfoid: every work whose likes fall under this share of the artist's followers,
+  // Lost Gems and Overlooked Gems show in the admin view only.
+  // Lost Gems: works under LOST_RATIO of their artist's usual likes (the median of the artist's other works),
+  // from artists whose usual likes reach LOST_MIN_USUAL. Replies stay out, as in Buried Gems.
+  const LOST_RATIO = 0.2;
+  const LOST_MIN_USUAL = 1000;
+  // Overlooked Gems: works whose likes fall under this share of the artist's followers,
   // from artists with at least OVERLOOKED_MIN_FOLLOWERS (below that the ratio is just noise).
   const OVERLOOKED_RATIO = 0.01;
   const OVERLOOKED_MIN_FOLLOWERS = 1500;
-  // Accounts that dub or translate Japanese comics: their followers come from the dubbing, so their reach isn't overlooked.
+  // Both leave out works younger than this: their like counts are still climbing (SETTLE_DAYS in tools/fetch_likes.py).
+  const SETTLE_MS = 7 * 86400 * 1000;
+  // Accounts that dub or translate Japanese comics: their likes and followers come from the dubbing, so they stay off Lost and Overlooked Gems.
   const COMIC_DUBBERS = new Set(["player1_please", "raymnd_x"]);
   // A small link under the handle on every card by these artists (lowercase handle).
   const ARTIST_LINKS = {
     yunayuispink: { text: "Thank You 🩷", label: "Thank you, @yunayuispink's livestream on YouTube", url: "https://www.youtube.com/watch?v=uXFL084iKvk" },
   };
+  // The same link for a single work, by file name; it wins over its artist's.
+  const WORK_LINKS = {
+    "Bramovan-2104764654840893744-01.jpg": { text: "#1 KYM 2026", label: "Know Your Meme's #1 meme of 2026", url: "https://knowyourmeme.com/editorials/meme-review/meme-of-the-year-the-top-20-memes-of-2026" },
+  };
+  const linkFor = (it) => WORK_LINKS[it.f] || ARTIST_LINKS[it._al];
   const SHELF_SIZE = 30; // works shown at once in the shuffled shelves
   const RANDOM_SHELF_SIZE = 20; // works shown at once in the like-range shelves and Buried Malfoid
   const LATEST_SHELF_SIZE = 20; // works shown in Recently Added Works and Newest Posted Works
@@ -82,6 +94,13 @@
     perPage: $("#per-page"),
     shuffleGrid: $("#shuffle-grid"),
     shuffleWeek: $("#shuffle-week"),
+    daySort: $("#day-sort"),
+    dayMonths: $("#day-months"),
+    dayPick: $("#day-pick"),
+    dayPickBtn: $("#day-pick-btn"),
+    dayPickMenu: $("#day-pick-menu"),
+    dayPickDays: $("#day-pick-days"),
+    dayEmpty: $("#day-empty"),
     pager: $("#pager"),
     count: $("#count"),
     activeArtist: $("#active-artist"),
@@ -119,7 +138,7 @@
     next: $("#next"),
   };
 
-  const VIEWS = ["home", "shuffle", "gallery", "timeline", "artists", "emotes", "days31", "malfoidverse", "about"];
+  const VIEWS = ["home", "shuffle", "onthisday", "gallery", "timeline", "artists", "emotes", "vocaloid", "malfoidverse", "about"];
   const DEFAULT_VIEW = VIEWS[0]; // shown at the bare address
   const VIEW_TITLES = {
     home: "The Malfoid Artwork Archive",
@@ -127,12 +146,13 @@
     artists: "Artist Lookup",
     timeline: "Malfoid History",
     shuffle: "Shuffle View",
+    onthisday: "On This Day",
     emotes: "Malfoid Emotes",
-    days31: "#31DaysOfMalfoid",
+    vocaloid: "Malfoid doing Vocaloid",
     malfoidverse: "Other Malfoid fan-made websites",
     about: "About",
   };
-  const state = { q: "", artist: "", likes: "", date: "", followers: "", rating: "", kind: "", sort: "shuffle", seed: 0, week: "", page: 1, emotePages: {}, view: DEFAULT_VIEW };
+  const state = { q: "", artist: "", likes: "", date: "", followers: "", rating: "", kind: "", sort: "shuffle", daySort: "shuffle", day: 0, seed: 0, week: "", page: 1, emotePages: {}, view: DEFAULT_VIEW };
   const PER_PAGE_OPTIONS = [50, 100, 150, 200, 250, 300];
   const DEFAULT_PER_PAGE = 100;
   // Gallery "Likes" filter: at least the first number and fewer than the second. Works without a count match none.
@@ -145,6 +165,9 @@
     "200": [200, 2000],
     "0": [0, 200],
   };
+  // The admin view's extra "Likes" choices: the works of the Lost Gems and Overlooked Gems shelves (see buildGems).
+  const GEM_FILTERS = { lostgems: "Lost Gems", overlooked: "Overlooked Gems" };
+  const gemTweets = { lostgems: new Set(), overlooked: new Set() }; // tweet IDs, filled in the admin view only
   // "Followers" filter in Artists and Gallery, same rules: artists without a count match none.
   const FOLLOWER_RANGES = {
     "0": [0, 2000],
@@ -169,6 +192,7 @@
   // (?view=visitor) and looks exactly as visitors see it. The choice is remembered for both sites.
   const VISITOR_VIEW_KEY = "malfoid-visitor-view";
   let visitorView = false;
+  let adminView = false; // the owner's server with the eye on: shows the admin-only shelves
   try {
     visitorView = localStorage.getItem(VISITOR_VIEW_KEY) === "1";
   } catch {
@@ -185,7 +209,12 @@
       }
       return;
     }
-    $("#nav-days31").hidden = visitorView;
+    adminView = !visitorView;
+    for (const id of ["#lost-gems", "#overlooked-gems"]) $(id).hidden = visitorView;
+    if (adminView) {
+      for (const [value, label] of Object.entries(GEM_FILTERS)) el.likes.add(new Option(label, value));
+      el.likes.value = state.likes;
+    }
     btn.setAttribute("aria-pressed", String(!visitorView));
     btn.setAttribute("aria-label", "Admin view");
     btn.title = visitorView ? "Visitor view" : "Admin view";
@@ -209,6 +238,7 @@
   const resolveHandle = (h) => formerHandles.get(h) || h;
   let filtered = [];
   let shuffleList = [];
+  let dayList = [];
   let pageStart = 0; // index in `filtered` of the first work on the current gallery page
   let lastFilterKey = null;
   let perPage = readPerPage("perPage");
@@ -307,6 +337,7 @@
   // Random orders: fresh on each load and each time Random is picked, steady while paging or filtering.
   let gallerySeed = newSeed();
   let artistSeed = newSeed();
+  let daySeed = newSeed();
 
   // Stable pseudo-random ranks: one set survives reloads, Shuffle picks a new seed.
   function stringHash(s) {
@@ -347,7 +378,7 @@
     // Old links may name an order or range that no longer exists.
     if (![...el.sort.options].some((o) => o.value === state.sort)) state.sort = "shuffle";
     if (state.likes === "30k") state.likes = "20k"; // 30K-50K folded into 20K-50K
-    if (!Object.hasOwn(LIKE_RANGES, state.likes)) state.likes = "";
+    if (!Object.hasOwn(LIKE_RANGES, state.likes) && !Object.hasOwn(GEM_FILTERS, state.likes)) state.likes = "";
     // Old links named a month relative to the day they were opened.
     if (state.date === "month") state.date = thisMonth();
     if (state.date === "lastmonth") state.date = shiftMonth(thisMonth(), -1);
@@ -363,6 +394,12 @@
     const hasFilters = ["q", "artist", "likes", "date", "followers", "rating", "type", "sort", "page"].some((k) => p.has(k));
     state.view = legacyRandom ? "shuffle" : VIEWS.includes(hash) ? hash : hasFilters ? "gallery" : DEFAULT_VIEW;
     if (state.view === "shuffle" && !state.seed) state.seed = newSeed();
+    // On This Day's address names its own order; the Gallery's goes back to Random.
+    state.daySort = "shuffle";
+    if (state.view === "onthisday") [state.daySort, state.sort] = [state.sort, "shuffle"];
+    // A picked day of the month; none means today's.
+    const day = Number(p.get("day"));
+    state.day = state.view === "onthisday" && Number.isInteger(day) && day >= 1 && day <= 31 ? day : 0;
     // The address's page number belongs to the gallery. Each artist's emotes page their own way, as page-<handle>;
     // numbers past the last page clamp when drawn.
     if (state.view === "emotes") state.page = 1;
@@ -392,6 +429,8 @@
       if (state.week) p.set("week", state.week);
       p.set("seed", state.seed);
     }
+    if (state.view === "onthisday" && state.daySort !== "shuffle") p.set("sort", state.daySort);
+    if (state.view === "onthisday" && state.day) p.set("day", state.day);
     if (state.view === "emotes") {
       for (const [handle, n] of Object.entries(state.emotePages)) if (n > 1) p.set(`page-${handle}`, n);
     }
@@ -415,6 +454,7 @@
     el.followers.value = state.followers;
     el.rating.value = state.rating;
     el.sort.value = state.sort;
+    el.daySort.value = state.daySort;
     el.date.value = state.date;
     el.perPage.value = String(perPage);
     el.artistPerPage.value = String(artistPerPage);
@@ -434,6 +474,19 @@
     return !!text && words.length > 0 && words.every((w) => text.includes(w));
   }
 
+  // The Order select's comparators, shared by the Gallery and On This Day; Random deals by the seed.
+  const WORK_ORDERS = {
+    added: byAdded,
+    newest: byNewest,
+    // Images from one tweet share its count, so they stay together.
+    liked: (a, b) => (sortLikes(b) ?? -1) - (sortLikes(a) ?? -1) || (a.t < b.t ? -1 : a.t > b.t ? 1 : 0) || a.i - b.i || byFile(a, b),
+    oldest: (a, b) => (postedMs(a) || Infinity) - (postedMs(b) || Infinity) || byFile(a, b),
+    artist: (a, b) => (a._al < b._al ? -1 : a._al > b._al ? 1 : postedMs(b) - postedMs(a) || byFile(a, b)),
+    name: (a, b) => nameCollator.compare(a._fn, b._fn) || byFile(a, b),
+  };
+  const workOrder = (sort, seed) =>
+    sort === "shuffle" ? (a, b) => randomRank(a, seed) - randomRank(b, seed) || byFile(a, b) : WORK_ORDERS[sort] || byAdded;
+
   function applyFilters() {
     const raw = foldSearch(state.q.trim());
     const exact = raw.startsWith("@");
@@ -452,7 +505,9 @@
     const out = items.filter((it) => {
       if (artist && it._al !== artist) return false;
       const likes = rankLikes(it);
-      if (state.likes && (likes == null || likes < minLikes || likes >= maxLikes)) return false;
+      if (Object.hasOwn(GEM_FILTERS, state.likes)) {
+        if (!gemTweets[state.likes].has(it.t)) return false;
+      } else if (state.likes && (likes == null || likes < minLikes || likes >= maxLikes)) return false;
       if (fromDay) {
         const day = postedDay(it);
         if (!day || day < fromDay || day >= toDay) return false;
@@ -492,17 +547,7 @@
     }
     comicArtistBefore = comicArtist;
 
-    const sorters = {
-      added: byAdded,
-      newest: byNewest,
-      // Images from one tweet share its count, so they stay together.
-      liked: (a, b) => (sortLikes(b) ?? -1) - (sortLikes(a) ?? -1) || (a.t < b.t ? -1 : a.t > b.t ? 1 : 0) || a.i - b.i || byFile(a, b),
-      oldest: (a, b) => (postedMs(a) || Infinity) - (postedMs(b) || Infinity) || byFile(a, b),
-      artist: (a, b) => (a._al < b._al ? -1 : a._al > b._al ? 1 : postedMs(b) - postedMs(a) || byFile(a, b)),
-      name: (a, b) => nameCollator.compare(a._fn, b._fn) || byFile(a, b),
-      shuffle: (a, b) => randomRank(a, gallerySeed) - randomRank(b, gallerySeed) || byFile(a, b),
-    };
-    out.sort(sorters[state.sort] || sorters.added);
+    out.sort(workOrder(state.sort, gallerySeed));
     filtered = out;
 
     // Any change to what is shown, or its order, starts again from page 1.
@@ -621,6 +666,16 @@
       x.addEventListener("click", () => setArtist(""));
       chip.append(x);
       el.activeArtist.append(chip);
+      if (!stats?.gone) {
+        const a = document.createElement("a");
+        a.className = "chip-profile";
+        a.href = profileUrl({ a: stats ? stats.handle : state.artist });
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        a.setAttribute("aria-label", "Twitter profile");
+        a.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M23.953 4.57a10 10 0 01-2.825.775 4.958 4.958 0 002.163-2.723c-.951.555-2.005.959-3.127 1.184a4.92 4.92 0 00-8.384 4.482C7.69 8.095 4.067 6.13 1.64 3.162a4.822 4.822 0 00-.666 2.475c0 1.71.87 3.213 2.188 4.096a4.904 4.904 0 01-2.228-.616v.06a4.923 4.923 0 003.946 4.827 4.996 4.996 0 01-2.212.085 4.936 4.936 0 004.604 3.417 9.867 9.867 0 01-6.102 2.105c-.39 0-.779-.023-1.17-.067a13.995 13.995 0 007.557 2.209c9.053 0 13.998-7.496 13.998-13.985 0-.21 0-.42-.015-.63A9.935 9.935 0 0024 4.59z"/></svg>Profile ↗';
+        el.activeArtist.append(a);
+      }
     }
     el.activeArtist.hidden = !el.activeArtist.children.length;
   }
@@ -655,9 +710,9 @@
     return b;
   }
 
-  // Puts the artist's link (ARTIST_LINKS) after the card's open button, or takes it off a recycled card.
+  // Puts the work's or artist's link (linkFor) after the card's open button, or takes it off a recycled card.
   function setArtistLink(card, it) {
-    const link = ARTIST_LINKS[it._al];
+    const link = linkFor(it);
     let a = card.querySelector(".card-link");
     card.classList.toggle("has-link", !!link);
     if (!link) return a?.remove();
@@ -1031,8 +1086,9 @@
     let cellW = 0;
     let cellH = 0;
     let gap = 12;
-    let top = 0;
     let frame = 0;
+    // Where the grid starts on the page, read when needed: what sits above it (On This Day's other months) can change height.
+    const pageTop = () => container.getBoundingClientRect().top + window.scrollY;
 
     function measure() {
       const width = container.clientWidth;
@@ -1048,7 +1104,6 @@
         y += cellH + gap;
       }
       container.style.height = Math.max(0, y - gap) + "px";
-      top = container.getBoundingClientRect().top + window.scrollY;
     }
 
     function makeCard() {
@@ -1125,6 +1180,7 @@
         return;
       }
       const pad = (cellH + gap) * OVERSCAN;
+      const top = pageTop();
       const from = window.scrollY - top - pad;
       const to = window.scrollY - top + window.innerHeight + pad;
       const wantCards = new Map();
@@ -1170,7 +1226,7 @@
     }
 
     function scrollToIndex(index) {
-      const y = top + rowYOfIndex(index);
+      const y = pageTop() + rowYOfIndex(index);
       if (y < window.scrollY + 70 || y + cellH > window.scrollY + window.innerHeight) window.scrollTo({ top: y - 90 });
     }
 
@@ -1233,6 +1289,118 @@
     state.seed = newSeed();
     renderShuffle();
     writeUrl(undefined, true);
+  }
+
+  // ---------- On This Day ----------
+  // Works posted on today's day of the month (or the day picked by the calendar button) since Malfoid began, by the
+  // visitor's own clock, one shelf per month, newest first. One card per tweet, as in Shuffle; the Order applies inside every month, and the viewer steps through them all.
+  el.daySort.append(...[...el.sort.options].map((o) => o.cloneNode(true)));
+  const dayMonthName = new Intl.DateTimeFormat("en-GB", { month: "short", year: "numeric" }); // "Sept 2026"
+  const localMonth = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  const dayMonths = new Map(); // "YYYY-MM" -> {section, grid, start, size}, kept so each month's grid is made once
+  let dayShown = []; // the months on the page, top to bottom
+  let dayDate = new Date(); // the latest date, up to today, with the day of the month the page shows; named in its title
+  const dayTitleFmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" }); // "20 Dec"
+  const viewTitle = (view) => (view === "onthisday" ? `On This Day (${dayTitleFmt.format(dayDate)})` : VIEW_TITLES[view]);
+  let dayTimer = 0;
+
+  function dayMonth(key) {
+    if (dayMonths.has(key)) return dayMonths.get(key);
+    const section = document.createElement("section");
+    section.className = "shelf";
+    const head = document.createElement("div");
+    head.className = "shelf-head";
+    const title = document.createElement("h2");
+    title.textContent = dayMonthName.format(new Date(+key.slice(0, 4), +key.slice(5) - 1, 1));
+    head.append(title);
+    const box = document.createElement("div");
+    box.className = "grid";
+    section.append(head, box);
+    const m = { section, start: 0, size: 0 };
+    m.grid = makeVirtualGrid({
+      container: box,
+      isActive: () => state.view === "onthisday" && section.isConnected,
+      onOpen: (i, list, btn) => openViewer(m.start + i, dayList, btn),
+    });
+    dayMonths.set(key, m);
+    return m;
+  }
+
+  // The month grid holding a slot of dayList, and the slot's place in it.
+  function daySlot(index) {
+    const m = dayShown.find((m) => index >= m.start && index < m.start + m.size);
+    return m ? { grid: m.grid, local: index - m.start } : { grid: null, local: -1 };
+  }
+
+  // The day picker: the days 1 to 31, seven to a row, and Today to go back to today's.
+  el.dayPickDays.append(
+    ...Array.from({ length: 31 }, (_, i) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.dataset.day = b.textContent = String(i + 1);
+      return b;
+    }),
+  );
+
+  // The picker opens to the right of its button, shifted left just enough to keep the page margin on screen.
+  function setDayPick(open) {
+    el.dayPickBtn.setAttribute("aria-expanded", String(open));
+    el.dayPickMenu.hidden = !open;
+    if (!open) return;
+    // Layout sizes, since the menu is still scaled by its opening animation; never past the left margin either.
+    const margin = el.dayPick.closest(".hero").getBoundingClientRect().left;
+    const left = el.dayPick.getBoundingClientRect().left;
+    const over = left + el.dayPickMenu.offsetWidth - (document.documentElement.clientWidth - margin);
+    el.dayPickMenu.style.left = over > 0 ? `${-Math.min(over, left - margin)}px` : "";
+  }
+
+  function pickDay(day) {
+    state.day = day === new Date().getDate() ? 0 : day;
+    setDayPick(false);
+    el.dayPickBtn.focus();
+    renderOnThisDay();
+    writeUrl(undefined, true);
+  }
+
+  function renderOnThisDay() {
+    const now = new Date();
+    const day = state.day || now.getDate();
+    // Step back from this month to the latest one that has had this day already.
+    dayDate = new Date(now.getFullYear(), now.getMonth(), day);
+    for (let back = 1; dayDate > now || dayDate.getDate() !== day; back++) dayDate = new Date(now.getFullYear(), now.getMonth() - back, day);
+    if (state.view === "onthisday") $("#hero-title").textContent = viewTitle("onthisday");
+    for (const b of el.dayPickDays.children) {
+      b.setAttribute("aria-pressed", String(Number(b.dataset.day) === day));
+      b.classList.toggle("today", Number(b.dataset.day) === now.getDate());
+    }
+    el.dayPickBtn.classList.toggle("picked", state.day > 0);
+    const from = TIMELINE_START.slice(0, 7);
+    const byMonth = new Map();
+    for (const it of items.slice().sort(workOrder(state.daySort, daySeed))) {
+      if (!it.p || (it.t && tweetPages.get(it.t)[0] !== it)) continue;
+      const posted = new Date(it.p);
+      const month = localMonth(posted);
+      if (posted.getDate() !== day || month < from) continue;
+      if (!byMonth.has(month)) byMonth.set(month, []);
+      byMonth.get(month).push(it);
+    }
+    const months = [...byMonth.keys()].sort().reverse();
+    dayShown = months.map(dayMonth);
+    el.dayMonths.replaceChildren(...dayShown.map((m) => m.section));
+    dayList = [];
+    months.forEach((month, i) => {
+      const list = byMonth.get(month);
+      Object.assign(dayShown[i], { start: dayList.length, size: list.length });
+      dayList.push(...list);
+      dayShown[i].grid.setData(list);
+    });
+    tweetLists.add(dayList);
+    el.dayEmpty.hidden = dayList.length > 0;
+    // Deal the next day's works at local midnight.
+    clearTimeout(dayTimer);
+    const midnight = new Date(now);
+    midnight.setHours(24, 0, 0, 0);
+    dayTimer = setTimeout(renderOnThisDay, midnight - Date.now());
   }
 
   // ---------- Post text ----------
@@ -1470,10 +1638,12 @@
       viewerReturnFocus = null;
       return;
     }
+    const day = state.view === "onthisday" && viewerBase === dayList ? daySlot(viewerIndex) : null;
     const g =
       state.view === "gallery" && viewerBase === filtered ? grid
         : state.view === "shuffle" && viewerBase === shuffleList ? shuffleGrid
-          : null;
+          : day ? day.grid
+            : null;
     // The viewer may have stepped onto another page; show that page so the work is visible.
     if (g === grid && viewerIndex >= 0) {
       const page = Math.floor(viewerIndex / perPage) + 1;
@@ -1484,7 +1654,7 @@
     }
     if (!restoring) writeUrl(undefined, pushClose);
     if (g) {
-      const local = g === grid ? viewerIndex - pageStart : viewerIndex;
+      const local = g === grid ? viewerIndex - pageStart : day ? day.local : viewerIndex;
       g.scrollToIndex(local);
       g.schedule();
       requestAnimationFrame(() => g.focusIndex(local));
@@ -1660,7 +1830,7 @@
 
     el.viewerArtist.textContent = "@" + it.a;
     el.viewerArtist.href = profileUrl(it);
-    const link = ARTIST_LINKS[it._al];
+    const link = linkFor(it);
     el.viewerLink.hidden = !link;
     if (link) {
       el.viewerLink.href = link.url;
@@ -2192,16 +2362,15 @@
 
   // ---------- Home: shelves ----------
 
-  const shelves = { pick: [], fame: [], famous: [], popular: [], big: [], gems: [], hidden: [], small: [], buried: [], added: [], newest: [] };
-  const shelfPools = { famous: [], popular: [], big: [], gems: [], hidden: [], small: [], buried: [] };
+  const shelves = { pick: [], fame: [], famous: [], popular: [], big: [], gems: [], hidden: [], small: [], buried: [], lostgems: [], overlooked: [], added: [], newest: [] };
+  const shelfPools = { famous: [], popular: [], big: [], gems: [], hidden: [], small: [], buried: [], lostgems: [], overlooked: [] };
   // Shelves that draw a fresh set on every load (Shuffle picks another), one artist at a time, and how many they show.
   const RANDOM_SHELVES = Object.fromEntries(
-    [...Object.keys(SHELF_LIKE_RANGES), "buried"].map((k) => [k, RANDOM_SHELF_SIZE])
+    [...Object.keys(SHELF_LIKE_RANGES), "buried", ...Object.keys(GEM_FILTERS)].map((k) => [k, RANDOM_SHELF_SIZE])
   );
   const shelfSeeds = Object.fromEntries(Object.keys(RANDOM_SHELVES).map((k) => [k, newSeed()]));
   // My Personal Favorite shows all its works in a fresh order on every load, kept for the visit
-  // so the pick shelf doesn't jump while picks are edited. (Overlooked did too; it is switched off for now.)
-  // const overlookedSeed = newSeed();
+  // so the pick shelf doesn't jump while picks are edited.
   const pickSeed = newSeed();
 
   // A small seeded shuffle for Small Artists, which draws a fresh set on every load.
@@ -2216,16 +2385,30 @@
     return out;
   }
 
-  function buildShelves() {
-    // One entry per tweet: its first image, carrying the tweet's like count.
+  // One entry per tweet: its first image, carrying the tweet's like count.
+  function homeTweets() {
     const byTweet = new Map();
     for (const it of items) {
       if (it.v == null || !it.t || isVideo(it)) continue; // Videos stay off the home shelves (My Personal Favorite excepted)
       const cur = byTweet.get(it.t);
       if (!cur || it.i < cur.i) byTweet.set(it.t, it);
     }
-    const tweets = [...byTweet.values()];
+    return [...byTweet.values()];
+  }
 
+  // Lost Gems and Overlooked Gems (admin view only): one shelf pool each, and the tweets behind their gallery filter.
+  function buildGems(tweets) {
+    if (!adminView) return;
+    const settled = tweets.filter((it) => (!it.p || Date.now() - it.p >= SETTLE_MS) && !COMIC_DUBBERS.has(it._al));
+    shelfPools.lostgems = lostGems(settled.filter((it) => !it.q));
+    shelfPools.overlooked = settled.filter((it) => {
+      const fo = artistStats.get(it._al).followers;
+      return fo >= OVERLOOKED_MIN_FOLLOWERS && it.v < fo * OVERLOOKED_RATIO;
+    });
+    for (const k of Object.keys(GEM_FILTERS)) gemTweets[k] = new Set(shelfPools[k].map((it) => it.t));
+  }
+
+  function buildShelves(tweets) {
     shelves.fame = tweets
       .filter((it) => it.v != null)
       .sort((a, b) => b.v - a.v)
@@ -2248,17 +2431,8 @@
       if (!best || it.v > best.v) bestByArtist.set(it._al, it);
     }
     // Small Artists shows an artist's best work, so those artists stay off the like-range shelves.
-    // The like-range shelves and Buried Malfoid draw from every work in their like range, one artist at a time.
+    // The like-range shelves, Buried Gems, Lost Gems and Overlooked Gems draw from every work in their like range, one artist at a time.
     const bests = [...bestByArtist.values()];
-    // Overlooked Malfoid artworks is switched off for now, with its section in index.html.
-    // It showed every qualifying work, shuffled, and kept those works off Buried Malfoid.
-    // shelves.overlooked = tweets
-    //   .filter((it) => {
-    //     const fo = artistStats.get(it._al).followers;
-    //     return fo >= OVERLOOKED_MIN_FOLLOWERS && !COMIC_DUBBERS.has(it._al) && it.v < fo * OVERLOOKED_RATIO;
-    //   })
-    //   .sort((a, b) => randomRank(a, overlookedSeed) - randomRank(b, overlookedSeed) || (a.f < b.f ? -1 : 1));
-    // const overlooked = new Set(shelves.overlooked);
     shelfPools.buried = tweets.filter((it) => it.v < BURIED_MAX && !it.q);
     shelfPools.small = bests.filter(
       (it) => it.v >= BURIED_MAX && (artistStats.get(it._al).followers ?? Infinity) < SMALL_FOLLOWERS
@@ -2268,7 +2442,9 @@
       shelfPools[k] = tweets.filter((it) => it.v >= min && it.v < max && !small.has(it._al));
     }
 
-    for (const name of Object.keys(RANDOM_SHELVES)) shuffleShelf(name, shelfSeeds[name]);
+    for (const name of Object.keys(RANDOM_SHELVES)) {
+      if (adminView || !Object.hasOwn(GEM_FILTERS, name)) shuffleShelf(name, shelfSeeds[name]);
+    }
     shuffleShelf("small");
     // The gallery's first works when ordered by Recently added and by Newest posted, videos included.
     // Newest Posted Works is switched off for now, with its section in index.html: it mostly repeated Recently Added.
@@ -2276,9 +2452,34 @@
     // shelves.newest = items.slice().sort(byNewest).slice(0, LATEST_SHELF_SIZE);
 
     renderShelf("fame");
-    // renderShelf("overlooked");
     renderShelf("added");
     // renderShelf("newest");
+  }
+
+  // Lost Gems: each artist's works far under the median of that artist's other works (two works at least).
+  function lostGems(tweets) {
+    const byArtist = new Map();
+    for (const it of tweets) {
+      let group = byArtist.get(it._al);
+      if (!group) byArtist.set(it._al, (group = []));
+      group.push(it);
+    }
+    const median = (vals) => {
+      const mid = vals.length >> 1;
+      return vals.length % 2 ? vals[mid] : (vals[mid - 1] + vals[mid]) / 2;
+    };
+    const out = [];
+    for (const group of byArtist.values()) {
+      if (group.length < 2) continue;
+      const vals = group.map((it) => it.v).sort((a, b) => a - b);
+      for (const it of group) {
+        const others = vals.slice();
+        others.splice(others.indexOf(it.v), 1);
+        const usual = median(others);
+        if (usual >= LOST_MIN_USUAL && it.v < usual * LOST_RATIO) out.push(it);
+      }
+    }
+    return out;
   }
 
   // One artist max: pick artists with the seed, then one of that artist's works in the pool, in shuffled order.
@@ -2423,6 +2624,8 @@
     ["#gems-link", "2k"],
     ["#hidden-link", "200"],
     ["#buried-link", "0"],
+    ["#lostgems-link", "lostgems"],
+    ["#overlooked-link", "overlooked"],
   ]) {
     $(id).addEventListener("click", (e) => {
       e.preventDefault();
@@ -2991,7 +3194,7 @@
     };
     // Oldest first: by year, year-only works before dated ones, then by day.
     // Within a day, Twitter works go by file name, early works by posting time, then their own order (comic pages stay in reading order).
-    tlView.list = [...items.filter((it) => (key(it).day || key(it).year) < TIMELINE_VIEW_END), ...earlyItems].sort((a, b) => {
+    tlView.list = [...items.filter((it) => !it.nt && (key(it).day || key(it).year) < TIMELINE_VIEW_END), ...earlyItems].sort((a, b) => {
       const ka = key(a);
       const kb = key(b);
       if (ka.year !== kb.year) return ka.year < kb.year ? -1 : 1;
@@ -3185,7 +3388,7 @@
   }
 
   // The highlight sits on the current tab in the bar, or on More when the current page is in its menu
-  // (including Shuffle and Timeline on narrow screens, where their bar tabs are hidden).
+  // (including Shuffle, On This Day and Timeline on narrow screens, where their bar tabs are hidden).
   // It glides only between two tabs; on load and resize it just appears in place.
   const navPill = $(".nav-pill");
   function placeNavPill(glide) {
@@ -3425,138 +3628,166 @@
     $("#emote-viewer").focus();
   }
 
-  // ---------- #31Days ----------
-  // The owner's #31DaysOfMalfoid watch, in the admin view only: posts with the tag by artists already in the Malfoid
-  // folder, kept by tools/private/days31.py and served by tools/serve.py. Each card opens the post on X. Comics posted
-  // on Reddit come first, each shown whole: every panel at once, in reading order. Anywhere the list can't load (the
-  // published site, the visitor view) the page sends the visitor home.
-  let days31Request = null;
+  // ---------- Vocaloid ----------
+  // The owner's 31 daily Vocaloid drawings (tools/build_vocaloid.py), one cell per day with its X post and songs.
+  // A drawing opens in the viewer, which steps through the days. For now the page shows only in the admin view;
+  // anywhere else it sends the visitor home.
+  let vocaloidRequest = null;
 
-  function leaveDays31() {
-    if (state.view !== "days31") return;
+  // The songs under each drawing stay blurred, so visitors can guess them first; hovering one shows it, and
+  // Show Spoiler shows them all until Hide Spoiler.
+  $("#vocaloid-spoilers").addEventListener("click", (e) => {
+    const shown = e.currentTarget.getAttribute("aria-pressed") !== "true";
+    e.currentTarget.setAttribute("aria-pressed", String(shown));
+    e.currentTarget.textContent = shown ? "Hide Spoiler" : "Show Spoiler";
+    $("#view-vocaloid").classList.toggle("spoilers-shown", shown);
+  });
+
+  function leaveVocaloid() {
+    if (state.view !== "vocaloid") return;
     state.view = DEFAULT_VIEW;
     showView();
     writeUrl();
   }
 
-  function days31Card(post) {
-    const li = document.createElement("li");
-    li.className = "card d31-card";
+  function vocaloidLink(label, url, className) {
     const a = document.createElement("a");
-    a.className = "card-hit";
-    a.href = `https://x.com/${encodeURIComponent(post.a)}/status/${encodeURIComponent(post.id)}`;
+    a.className = className;
+    a.href = url;
     a.target = "_blank";
     a.rel = "noopener noreferrer";
-    a.setAttribute("aria-label", `@${post.a}, Day ${post.day}`);
-    const img = document.createElement("img");
-    img.alt = "";
-    img.decoding = "async";
-    img.loading = "lazy";
-    img.addEventListener("load", () => img.classList.add("ready"));
-    img.src = "api/31days/thumbs/" + encodeURIComponent(post.m[0].f);
-    const badges = document.createElement("span");
-    badges.className = "badges";
-    if (post.m[0].v) badges.append(badge("Video", true));
-    if (post.m.length > 1) badges.append(badge(`${post.m.length} images`, false));
-    if (post.saved) badges.append(badge("Saved", false, "badge-saved"));
-    const meta = document.createElement("span");
-    meta.className = "card-meta";
-    const handle = document.createElement("span");
-    handle.className = "card-handle";
-    handle.textContent = "@" + post.a;
-    meta.append(handle);
-    a.append(img, badges, meta);
+    a.textContent = label;
+    return a;
+  }
+
+  // A song (or Day 19's pixiv work, as wide as the card): its thumbnail, its label ("Original", "Ado Cover") and its title below.
+  function vocaloidSong(link) {
+    const li = document.createElement("li");
+    if (/^https:\/\/www\.pixiv\.net\//.test(link.url)) li.className = "voc-wide";
+    const a = vocaloidLink("", link.url, "voc-song");
+    const thumb = document.createElement("span");
+    thumb.className = "voc-song-thumb";
+    if (link.thumb) {
+      const img = document.createElement("img");
+      img.alt = "";
+      img.decoding = "async";
+      img.loading = "lazy";
+      img.src = link.thumb;
+      thumb.append(img);
+    }
+    const label = document.createElement("span");
+    label.className = "voc-song-label";
+    label.textContent = link.label;
+    a.append(thumb, label);
+    if (link.title) {
+      const title = document.createElement("span");
+      title.className = "voc-song-title";
+      title.textContent = link.title;
+      a.append(title);
+    }
     li.append(a);
     return li;
   }
 
-  function days31Comic(comic) {
-    const section = document.createElement("section");
-    section.className = "d31-comic";
-    const h = document.createElement("h3");
-    const link = document.createElement("a");
-    link.href = comic.url;
-    link.target = "_blank";
-    link.rel = "noopener noreferrer";
-    const title = document.createElement("b");
-    title.textContent = comic.title;
-    link.append(title, ` by u/${comic.u}`);
-    h.append(link);
-    const panels = document.createElement("ol");
-    panels.className = "d31-panels";
-    // The viewer shows the comic bare: the page, the arrows and its page dots, with none of a work's details.
-    const pages = comic.files.map((file, i) => {
-      const src = "api/31days/files/" + file.split("/").map(encodeURIComponent).join("/");
-      return { _early: true, _bare: true, e: { thumb: src, full: src }, label: `${comic.title}, page ${i + 1}`, links: [] };
-    });
-    panels.append(
-      ...pages.map(({ e: { full: src } }, i) => {
-        const li = document.createElement("li");
-        const a = document.createElement("a");
-        a.href = src;
-        a.addEventListener("click", (ev) => {
-          if (ev.button || ev.metaKey || ev.ctrlKey || ev.shiftKey) return; // a new tab when asked for
-          ev.preventDefault();
-          openViewer(i, pages, a);
-        });
-        const img = document.createElement("img");
-        img.alt = `Panel ${i + 1}`;
-        img.decoding = "async";
-        img.loading = "lazy";
-        img.src = src;
-        a.append(img);
-        li.append(a);
-        return li;
-      })
-    );
-    section.append(h, panels);
-    return section;
-  }
-
-  function renderDays31(posts, comics) {
-    const days = new Map();
-    for (const post of posts) {
-      if (!post.m?.length) continue;
-      if (!days.has(post.day)) days.set(post.day, []);
-      days.get(post.day).push(post);
+  // One card: a day of the challenge, or an extra drawn after it.
+  function vocaloidCell(entry, pictures) {
+    const li = document.createElement("li");
+    li.className = "voc-day";
+    const picture = pictures.find((it) => it.entry === entry);
+    let art;
+    if (picture) {
+      art = document.createElement("a");
+      art.href = picture.e.full;
+      art.addEventListener("click", (ev) => {
+        if (ev.button || ev.metaKey || ev.ctrlKey || ev.shiftKey) return; // a new tab when asked for
+        ev.preventDefault();
+        openViewer(pictures.indexOf(picture), pictures, art);
+      });
+      const img = document.createElement("img");
+      img.alt = entry.name;
+      img.width = picture.e.tw;
+      img.height = picture.e.th;
+      img.decoding = "async";
+      img.loading = "lazy";
+      img.src = picture.e.thumb;
+      art.append(img);
+    } else {
+      art = document.createElement("div");
+      art.textContent = entry.mark;
     }
-    $("#days31-list").replaceChildren(
-      ...comics.map(days31Comic),
-      ...[...days.keys()].sort((a, b) => b - a).map((day) => {
-        const section = document.createElement("section");
-        section.className = "d31-day";
-        const h = document.createElement("h3");
-        h.textContent = `Day ${day}`;
-        const list = document.createElement("ul");
-        list.className = "d31-grid";
-        list.append(...days.get(day).sort((a, b) => b.p - a.p).map(days31Card));
-        section.append(h, list);
-        return section;
-      })
-    );
+    art.classList.add("voc-art");
+    const head = document.createElement("div");
+    head.className = "voc-head";
+    const no = document.createElement("span");
+    no.className = "voc-no";
+    no.textContent = entry.name;
+    head.append(no);
+    if (entry.post) head.append(vocaloidLink("Post ↗", entry.post, "voc-post"));
+    const title = document.createElement("h3");
+    title.className = "voc-title";
+    title.textContent = entry.title;
+    title.hidden = !entry.title;
+    const songs = document.createElement("ul");
+    songs.className = "voc-songs";
+    songs.append(...entry.links.map(vocaloidSong));
+    const spoiler = document.createElement("div"); // the part that stays blurred until hovered
+    spoiler.className = "voc-spoiler";
+    spoiler.append(title, songs);
+    li.append(art, head, spoiler);
+    return li;
   }
 
-  function loadDays31() {
-    if (visitorView || !onLocalhost) return leaveDays31();
-    days31Request ||= fetch("api/31days", { cache: "no-store" })
+  function renderVocaloid(days, extras) {
+    // The viewer shows each drawing bare: the picture and the arrows, with none of a work's details. It steps
+    // through the days, then the extras.
+    const pictures = [...days, ...extras].filter((d) => d.thumb).map((d) => ({
+      _early: true, _bare: true, entry: d, label: d.name, links: [],
+      e: { thumb: d.thumb, full: d.full, w: d.fw, h: d.fh, tw: d.w, th: d.h },
+    }));
+    $("#vocaloid-grid").replaceChildren(...days.map((d) => vocaloidCell(d, pictures)));
+    $("#vocaloid-extras").replaceChildren(...extras.map((d) => vocaloidCell(d, pictures)));
+    $("#vocaloid-extra").hidden = !extras.length;
+  }
+
+  function loadVocaloid() {
+    if ($("#vocaloid-grid").childElementCount) return;
+    const safe = (l) => l && typeof l.label === "string" && l.label && typeof l.url === "string" && isSafeUrl(l.url);
+    const clean = (d) => ({
+      ...d,
+      title: typeof d.title === "string" ? d.title : "",
+      post: typeof d.post === "string" && isSafeUrl(d.post) ? d.post : "",
+      links: (Array.isArray(d.links) ? d.links : []).filter(safe).map((l) => ({
+        label: l.label,
+        url: l.url,
+        title: typeof l.title === "string" ? l.title : "",
+        thumb: typeof l.thumb === "string" && /^vocaloid\/links\/[\w-]+\.webp$/.test(l.thumb) ? l.thumb : "",
+      })),
+    });
+    const list = (v) => (Array.isArray(v) ? v : []);
+    vocaloidRequest ||= fetch("data/vocaloid.json")
       .then((res) => {
         if (!res.ok) throw new Error(res.status + " " + res.statusText);
         return res.json();
       })
-      .then((data) => renderDays31(data.posts || [], data.reddit || []))
+      .then((data) => renderVocaloid(
+        list(data.days).filter((d) => Number.isInteger(d?.day))
+          .map((d) => ({ ...clean(d), name: `Day ${d.day}`, mark: String(d.day) })),
+        list(data.extras).filter((d) => Number.isInteger(d?.extra))
+          .map((d) => ({ ...clean(d), name: `Extra ${d.extra}`, mark: `E${d.extra}` }))
+      ))
       .catch((err) => {
         console.error(err);
-        leaveDays31();
+        leaveVocaloid();
       })
       .finally(() => {
-        days31Request = null; // every visit rereads the list, which a scan may have grown
+        vocaloidRequest = null;
       });
   }
 
   // Home carries the stats line, whose "i" opens and closes its coverage note; the choice lasts for the browser tab's visit.
-  // Every other page drops the line and shows its note outright. The main site's Gallery, Artists and Shuffle have none.
+  // Every other page drops the line and shows its note outright. The main site's Gallery, Artists, Shuffle and On This Day have none.
   // The note starts open, except in the admin view (tools/serve.py with the eye on), which starts with it closed.
-  const hasNote = (view) => !["gallery", "artists", "shuffle", "about"].includes(view);
+  const hasNote = (view) => !["gallery", "artists", "shuffle", "onthisday", "about"].includes(view);
   const NOTE_CLOSED_KEY = "malfoid-note-closed-home";
   let noteChoice = null; // "1" closed, "0" opened during this visit
   try {
@@ -3573,15 +3804,17 @@
   }
 
   function showView() {
-    $("#hero-title").textContent = VIEW_TITLES[state.view];
+    $("#hero-title").textContent = viewTitle(state.view);
+    el.dayPick.hidden = state.view !== "onthisday";
+    setDayPick(false);
     el.heroMeta.hidden = state.view !== "home";
     $("#hero-notes").hidden = !hasNote(state.view);
     setNotes(hasNote(state.view) && !(state.view === "home" && homeNoteClosed));
     for (const v of VIEWS) $(`#view-${v}`).hidden = state.view !== v;
     // The Timeline gathers early works from every platform, so it has its own coverage note.
     $("#tl-coverage").hidden = state.view !== "timeline";
-    $("#x-coverage").hidden = ["timeline", "emotes", "days31", "malfoidverse"].includes(state.view);
-    $("#days31-coverage").hidden = state.view !== "days31";
+    $("#x-coverage").hidden = ["timeline", "emotes", "vocaloid", "malfoidverse"].includes(state.view);
+    $("#vocaloid-coverage").hidden = state.view !== "vocaloid";
     $("#sites-coverage").hidden = state.view !== "malfoidverse";
     // The Malfoidverse page already lists these sites, so the footer drops its line pointing to them.
     $("#footer-sites").hidden = state.view === "malfoidverse";
@@ -3595,19 +3828,24 @@
       if (emoteSets.length) renderEmotes();
       else loadEmotes();
     }
-    if (state.view === "days31") loadDays31();
+    if (state.view === "vocaloid") loadVocaloid();
     if (state.view === "gallery") grid.relayout();
     else grid.schedule(); // drops grid nodes while hidden
     if (state.view === "shuffle") shuffleGrid.relayout();
     else shuffleGrid.schedule();
+    for (const m of dayShown) {
+      if (state.view === "onthisday") m.grid.relayout();
+      else m.grid.schedule();
+    }
     if (state.view === "timeline") requestAnimationFrame(updateRail);
     if (state.view === "artists" && !el.artists.childElementCount && items.length) renderArtists();
     if (state.view === "home") requestAnimationFrame(drawChart);
   }
 
-  // Entering Shuffle, or Gallery and Artists while ordered randomly, deals a fresh shuffle.
+  // Entering Shuffle, or Gallery, Artists and On This Day while ordered randomly, deals a fresh shuffle.
   function enterView(view) {
     if (view === "shuffle") state.seed = newSeed();
+    if (view === "onthisday") daySeed = newSeed();
     const shuffleGallery = view === "gallery" && state.sort === "shuffle";
     const shuffleArtists = view === "artists" && el.artistSort.value === "random";
     const artistsShown = el.artists.childElementCount > 0; // otherwise showView renders them
@@ -3616,6 +3854,7 @@
     state.view = view;
     showView(); // the grid must be visible before it measures itself
     if (view === "shuffle") renderShuffle();
+    if (view === "onthisday") renderOnThisDay(); // also picks up a new day
     if (shuffleGallery) applyFilters();
     if (shuffleArtists && artistsShown) renderArtists();
   }
@@ -3634,10 +3873,12 @@
     state.page = page; // the URL's page wins on history navigation
     renderPage();
     if (state.view === "shuffle") renderShuffle();
+    if (state.view === "onthisday") renderOnThisDay();
     showView();
 
     const list =
       state.view === "shuffle" ? shuffleList
+        : state.view === "onthisday" ? dayList
         : state.view === "timeline" ? tlView.list
           : state.view === "gallery" ? filtered
             : null;
@@ -3651,6 +3892,9 @@
         grid.scrollToIndex(idx - pageStart);
       } else if (state.view === "shuffle") {
         shuffleGrid.scrollToIndex(idx);
+      } else if (state.view === "onthisday") {
+        const { grid: g, local } = daySlot(idx);
+        g.scrollToIndex(local);
       } else if (state.view === "timeline") {
         $(`#tl-list .tl-card[data-index="${idx}"]`)?.scrollIntoView({ block: "center" });
       }
@@ -3755,6 +3999,12 @@
     writeUrl(undefined, true);
   });
   $("#shuffle-btn").addEventListener("click", reshuffle);
+  el.daySort.addEventListener("change", () => {
+    state.daySort = el.daySort.value;
+    if (state.daySort === "shuffle") daySeed = newSeed();
+    renderOnThisDay();
+    writeUrl(undefined, true);
+  });
   el.shuffleWeek.addEventListener("change", () => {
     state.week = el.shuffleWeek.value;
     renderShuffle();
@@ -3776,6 +4026,22 @@
   // The search form never submits anywhere; Enter just keeps the live filter.
   $("#toolbar").addEventListener("submit", (e) => e.preventDefault());
   $("#more-btn").addEventListener("click", () => setMoreMenu($("#more-menu").hidden));
+  el.dayPickBtn.addEventListener("click", () => setDayPick(el.dayPickMenu.hidden));
+  el.dayPickDays.addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-day]");
+    if (b) pickDay(Number(b.dataset.day));
+  });
+  $("#day-pick-today").addEventListener("click", () => pickDay(new Date().getDate()));
+  document.addEventListener("pointerdown", (e) => e.target.closest(".day-pick") || setDayPick(false));
+  el.dayPick.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || el.dayPickMenu.hidden) return;
+    e.stopPropagation();
+    setDayPick(false);
+    el.dayPickBtn.focus();
+  });
+  el.dayPick.addEventListener("focusout", (e) => {
+    if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setDayPick(false);
+  });
   document.addEventListener("pointerdown", (e) => e.target.closest(".nav-more") || setMoreMenu(false));
   $(".nav-more").addEventListener("keydown", (e) => {
     if (e.key !== "Escape" || $("#more-menu").hidden) return;
@@ -3914,6 +4180,7 @@
     try {
       const [res] = await Promise.all([fetch(dataUrl("data/manifest.json")), loadPicks(), loadEarly(), ...TAGS.map((t) => t.load()), /* H marks: loadHMarks(), */ loadSettings(), loadLocalMedia()]);
       setupAdminToggle(res);
+      if (!adminView && Object.hasOwn(GEM_FILTERS, state.likes)) el.likes.value = state.likes = ""; // admin-only filters
       if (!res.ok) throw new Error(res.status + " " + res.statusText);
       data = await res.json();
     } catch (err) {
@@ -3972,11 +4239,14 @@
     renderHero(data);
     loadTexts();
 
+    const tweets = homeTweets();
+    buildGems(tweets); // before the gallery filters: a link may open the Lost Gems or Overlooked Gems filter
     applyFilters();
     buildShuffleWeeks();
     renderShuffle();
+    renderOnThisDay();
     renderPickShelf();
-    buildShelves();
+    buildShelves(tweets);
     buildTimeline();
     buildTimelineView();
     showView();
@@ -3984,7 +4254,11 @@
     writeUrl();
 
     if (workParam) {
-      const list = state.view === "shuffle" ? shuffleList : state.view === "timeline" ? tlView.list : filtered;
+      const list =
+        state.view === "shuffle" ? shuffleList
+          : state.view === "onthisday" ? dayList
+            : state.view === "timeline" ? tlView.list
+              : filtered;
       const idx = slotOf(list, workParam);
       if (idx >= 0) {
         if (state.view === "gallery") {
@@ -3994,6 +4268,10 @@
           grid.scrollToIndex(idx - pageStart);
         }
         if (state.view === "shuffle") shuffleGrid.scrollToIndex(idx);
+        if (state.view === "onthisday") {
+          const { grid: g, local } = daySlot(idx);
+          g.scrollToIndex(local);
+        }
         if (state.view === "timeline") $(`#tl-list .tl-card[data-index="${idx}"]`)?.scrollIntoView({ block: "center" });
         openInSlot(list, idx, list[idx].f === workParam ? list[idx] : itemByFile.get(workParam), false); // the work URL is already the current entry
       }

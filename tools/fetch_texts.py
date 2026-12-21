@@ -26,7 +26,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from fetch_likes import ENDPOINT as EMBED, FALLBACK as ENDPOINT, MANIFESTS, WORKERS, get_json  # noqa: E402
+from fetch_likes import ENDPOINT, FALLBACK as EMBED, MANIFESTS, WORKERS, get_json, tombstone_reason  # noqa: E402
 from caches import read_cache, write_cache  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -56,13 +56,14 @@ def fetch(tweet_id: str) -> tuple[str, str | None, str | None, str]:
     tweet = (data or {}).get("tweet") or {}
     if isinstance(tweet.get("text"), str):
         return tweet_id, tweet["text"].strip(), tweet.get("replying_to"), "ok"
-    if code in (401, 404):  # deleted, suspended or protected
-        return tweet_id, None, None, "gone"
-    # FxTwitter fails on the odd tweet; X's embed endpoint can still serve most of them.
-    _, data = get_json(EMBED.format(id=tweet_id))
+    # FxTwitter fails on the odd tweet, and answers "not found" for live sensitive tweets now and then;
+    # X's embed endpoint serves most of the first and names the reason when a tweet is really unavailable.
+    embed_code, data = get_json(EMBED.format(id=tweet_id))
     text = embed_text(data or {})
     if text is not None:
         return tweet_id, text, data.get("in_reply_to_screen_name"), "ok"
+    if tombstone_reason(data) or (code in (401, 404) and embed_code == 404):  # deleted, suspended or protected
+        return tweet_id, None, None, "gone"
     return tweet_id, None, None, "failed" if code == 0 else f"http {code}"
 
 

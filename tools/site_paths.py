@@ -17,12 +17,14 @@ Single works can be hidden the same way: those listed in data/private/hidden_wor
 forbids using or reposting it (see tools/detect_image_notices.py).
 
 Skipped artists (data/private/skip_artists.txt, one X handle per line) go further: the build leaves their works out
-of both copies and out of the totals, as if the files weren't in the folders at all.
+of both copies and out of the totals, as if the files weren't in the folders at all. The list is also how every scan and
+fetch knows which accounts to pass by; its "# AI:" section holds the artists who post AI works.
 """
 
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -102,12 +104,58 @@ def write_hidden_works(record: dict) -> None:
     tmp.replace(HIDDEN_WORKS)
 
 
-def skipped_handles() -> set[str]:
-    """Lowercased handles of the skipped artists: one per line in skip_artists.txt, '#' starts a comment.
+SECTION_RE = re.compile(r"# (\w[\w ]*):")  # a section heading such as "# AI: post AI-made images"
 
+
+def skip_list() -> dict[str, str]:
+    """Lowercased handle -> section ("Reposters", "AI", "Blocked") of every artist in skip_artists.txt.
+
+    One handle per line under its section heading; any other '#' starts a note, such as why the artist is listed.
     Refuses to go on without the file, so a build on a machine without it can never publish skipped artists.
     """
     if not SKIP_ARTISTS.exists():
         sys.exit(f"{SKIP_ARTISTS.relative_to(ROOT)} is missing, so skipped artists can't be left out of the sites.")
-    lines = (line.split("#", 1)[0].strip() for line in SKIP_ARTISTS.read_text().splitlines())
-    return {line.lower() for line in lines if line}
+    section, out = "", {}
+    for line in SKIP_ARTISTS.read_text().splitlines():
+        if m := SECTION_RE.match(line):
+            section = m.group(1)
+        handle = line.split("#", 1)[0].strip().lower()
+        if handle:
+            out[handle] = section
+    return out
+
+
+def skipped_handles() -> set[str]:
+    """Lowercased handles of every skipped artist, whatever their section."""
+    return set(skip_list())
+
+
+def ai_handles() -> set[str]:
+    """Lowercased handles of the artists in the skip list's AI section."""
+    return {h for h, section in skip_list().items() if section == "AI"}
+
+
+def add_skipped(section: str, notes: dict[str, str]) -> list[str]:
+    """Add each handle (handle -> note, may be empty) to the end of the section, unless the list has it already.
+
+    Returns the handles added, in the order given.
+    """
+    have = skipped_handles()
+    lines = SKIP_ARTISTS.read_text().splitlines()
+    at = next((i for i, line in enumerate(lines) if (m := SECTION_RE.match(line)) and m.group(1) == section), None)
+    if at is None:
+        sys.exit(f"No '# {section}:' section in {SKIP_ARTISTS.name}.")
+    at += 1
+    while at < len(lines) and lines[at].strip() and not lines[at].startswith("#"):
+        at += 1
+    added = []
+    for handle, note in notes.items():
+        handle = handle.strip().lstrip("@")
+        if handle and handle.lower() not in have:
+            have.add(handle.lower())
+            added.append(handle)
+            lines.insert(at, f"{handle}  # {note}" if note else handle)
+            at += 1
+    if added:
+        SKIP_ARTISTS.write_text("\n".join(lines) + "\n")
+    return added

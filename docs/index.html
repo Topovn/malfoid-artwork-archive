@@ -23,10 +23,10 @@
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=69">
+  <link rel="stylesheet" href="styles.css?v=83">
   <script src="theme.js?v=2"></script>
   <script src="config.js"></script>
-  <script src="app.js?v=72" defer></script>
+  <script src="app.js?v=91" defer></script>
 </head>
 
 <body>
@@ -67,6 +67,7 @@
         <a href="./" data-view="home" aria-current="page">Home</a>
         <a href="#gallery" data-view="gallery">Gallery</a>
         <a href="#artists" data-view="artists">Artists</a>
+        <a href="#onthisday" data-view="onthisday" class="nav-roomy">On This Day</a>
         <a href="#shuffle" data-view="shuffle" class="nav-wide">Shuffle</a>
         <a href="#timeline" data-view="timeline" class="nav-wide">Timeline</a>
         <div class="nav-more">
@@ -76,9 +77,10 @@
             </svg></button>
           <div class="nav-menu" id="more-menu" hidden>
             <a href="#timeline" data-view="timeline" class="nav-narrow">Timeline</a>
+            <a href="#onthisday" data-view="onthisday" class="nav-roomy">On This Day</a>
             <a href="#shuffle" data-view="shuffle" class="nav-narrow">Shuffle</a>
             <a href="#emotes" data-view="emotes">Emotes</a>
-            <a href="#days31" data-view="days31" id="nav-days31" hidden>#31Days</a>
+            <a href="#vocaloid" data-view="vocaloid">Vocaloid</a>
             <a href="#malfoidverse" data-view="malfoidverse">Malfoidverse</a>
             <a href="#about" data-view="about">About</a>
             <div class="nav-menu-theme">
@@ -105,7 +107,21 @@
 
   <main id="main">
     <section class="hero">
-      <h1 id="hero-title">The Malfoid Artwork Archive</h1>
+      <div class="hero-title-row">
+        <h1 id="hero-title">The Malfoid Artwork Archive</h1>
+        <!-- On This Day's day picker (see renderOnThisDay in app.js). -->
+        <div class="day-pick" id="day-pick" hidden>
+          <button type="button" class="day-pick-btn" id="day-pick-btn" aria-label="Pick a day" aria-expanded="false"
+            aria-controls="day-pick-menu"><svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="18" rx="2" />
+              <path d="M16 2v4M8 2v4M3 10h18" />
+            </svg></button>
+          <div class="day-pick-menu" id="day-pick-menu" hidden>
+            <div class="day-pick-days" id="day-pick-days"></div>
+            <button type="button" class="day-pick-today" id="day-pick-today">Today</button>
+          </div>
+        </div>
+      </div>
       <p class="hero-meta" id="hero-meta">Loading the collection…<button type="button" class="info-toggle"
           id="info-toggle" aria-expanded="true" aria-controls="hero-notes" aria-label="About this archive"><span
             aria-hidden="true">i</span></button></p>
@@ -114,7 +130,8 @@
           <p class="hero-coverage" id="tl-coverage" hidden><span>Below are all the works I can find predates Oct 2026
               that resembles Malfoid, counting all the platforms, DM me <a href="https://x.com/Topovn" target="_blank"
                 rel="noopener noreferrer">@Topovn</a> if I missed any, especially those predates September 23
-              2026<br>Before Malfoid became a thing, she was known as Fem Draco / Female Draco Malfoy etc, often appeared in #drarry or #hpdm
+              2026<br>Before Malfoid became a thing, she was known as Fem Draco / Female Draco Malfoy etc, often
+              appeared in #drarry or #hpdm
               tag across platforms</span></p>
           <p class="hero-coverage" id="x-coverage"><span>Covers wholesome hand-drawn artwork only, posted on Twitter
               (X). NO AI and 18+. Art on Pixiv, Instagram and other sites isn't tracked (maybe one day)<br>This is not
@@ -122,10 +139,9 @@
                 href="https://x.com/Topovn" target="_blank" rel="noopener noreferrer">@Topovn</a> if I missed your art
               or you found any AI/18+ arts that doesn't belong here<br>Or if you want your artwork to be removed please
               DM me too</span></p>
-          <p class="hero-coverage" id="days31-coverage" hidden><span><a
-                href="https://www.reddit.com/r/Malfoid/comments/1y8z6bm/31daysofmalfoid_decemberchristmas_challenge/"
-                target="_blank" rel="noopener noreferrer">#31DaysOfMalfoid December/Christmas Challenge</a> on <a
-                href="https://www.reddit.com/r/Malfoid/" target="_blank" rel="noopener noreferrer">r/Malfoid</a></span>
+          <p class="hero-coverage" id="vocaloid-coverage" hidden><span>I challenged myself to draw Malfoid cover
+              Vocaloid songs for 31 days straight (14/11/26 - 13/12/26), can you recognize them?</span><button
+              type="button" class="voc-spoiler-btn" id="vocaloid-spoilers" aria-pressed="false">Show Spoiler</button>
           </p>
           <p class="hero-coverage" id="sites-coverage" hidden><span>Different aligned goals unite</span></p>
         </div>
@@ -269,6 +285,36 @@
         <div class="shelf-track" id="buried-track"></div>
       </section>
 
+      <section class="shelf" id="lost-gems" aria-labelledby="lostgems-title" hidden>
+        <div class="shelf-head">
+          <div>
+            <h2 id="lostgems-title"><a href="?likes=lostgems#gallery" id="lostgems-link">Lost Gems</a></h2>
+            <p class="shelf-sub">Works far below their artist's usual likes, one per artist</p>
+          </div>
+          <div class="shelf-controls">
+            <button type="button" class="shelf-shuffle" data-shuffle="lostgems">Shuffle</button>
+            <button type="button" class="shelf-btn" data-scroll="-1" aria-label="Scroll Lost Gems left">‹</button>
+            <button type="button" class="shelf-btn" data-scroll="1" aria-label="Scroll Lost Gems right">›</button>
+          </div>
+        </div>
+        <div class="shelf-track" id="lostgems-track"></div>
+      </section>
+
+      <section class="shelf" id="overlooked-gems" aria-labelledby="overlooked-title" hidden>
+        <div class="shelf-head">
+          <div>
+            <h2 id="overlooked-title"><a href="?likes=overlooked#gallery" id="overlooked-link">Overlooked Gems</a></h2>
+            <p class="shelf-sub">Works with few likes for their artist's follower count, one per artist</p>
+          </div>
+          <div class="shelf-controls">
+            <button type="button" class="shelf-shuffle" data-shuffle="overlooked">Shuffle</button>
+            <button type="button" class="shelf-btn" data-scroll="-1" aria-label="Scroll Overlooked Gems left">‹</button>
+            <button type="button" class="shelf-btn" data-scroll="1" aria-label="Scroll Overlooked Gems right">›</button>
+          </div>
+        </div>
+        <div class="shelf-track" id="overlooked-track"></div>
+      </section>
+
       <section class="shelf" id="small-artists" aria-labelledby="small-title">
         <div class="shelf-head">
           <div>
@@ -283,22 +329,6 @@
         </div>
         <div class="shelf-track" id="small-track"></div>
       </section>
-
-      <!-- Overlooked Malfoid artworks is switched off for now (see buildShelves in app.js).
-      <section class="shelf" id="overlooked-malfoid" aria-labelledby="overlooked-title">
-        <div class="shelf-head">
-          <div>
-            <h2 id="overlooked-title">Overlooked Malfoid artworks</h2>
-            <p class="shelf-sub">Low interaction count compared to artists' followers count</p>
-          </div>
-          <div class="shelf-controls">
-            <button type="button" class="shelf-btn" data-scroll="-1" aria-label="Scroll Overlooked Malfoid artworks left">‹</button>
-            <button type="button" class="shelf-btn" data-scroll="1" aria-label="Scroll Overlooked Malfoid artworks right">›</button>
-          </div>
-        </div>
-        <div class="shelf-track" id="overlooked-track"></div>
-      </section>
-      -->
 
       <section class="shelf" id="recently-added" aria-labelledby="added-title">
         <div class="shelf-head">
@@ -377,7 +407,9 @@
                       rel="noopener noreferrer">@Ni7NiA7</a></span></p>
                 <a class="idea-art-link" href="https://x.com/Ni7NiA7/status/2113016585950789961/photo/1" target="_blank"
                   rel="noopener noreferrer" aria-label="Open the artwork by @Ni7NiA7 on Twitter">
-                  <img src="fun/ni7nia7-art.webp" alt="Fan art by @Ni7NiA7 of a chibi Malfoid peeking over a globe with a Malfoid flag" width="800" height="800" loading="lazy" decoding="async">
+                  <img src="fun/ni7nia7-art.webp"
+                    alt="Fan art by @Ni7NiA7 of a chibi Malfoid peeking over a globe with a Malfoid flag" width="800"
+                    height="800" loading="lazy" decoding="async">
                 </a>
               </blockquote>
               <figcaption><a href="https://x.com/Ni7NiA7/status/2113016585950789961" target="_blank"
@@ -403,12 +435,14 @@
             <span class="idea-arrow" aria-hidden="true">→</span>
             <figure class="idea-tweet">
               <blockquote>
-                <p class="idea-tweet-author"><strong>hallowleaf</strong> <span><a href="https://x.com/hallowleaf" target="_blank"
-                      rel="noopener noreferrer">@hallowleaf</a></span></p>
+                <p class="idea-tweet-author"><strong>hallowleaf</strong> <span><a href="https://x.com/hallowleaf"
+                      target="_blank" rel="noopener noreferrer">@hallowleaf</a></span></p>
                 <p class="idea-tweet-text">unfortunately for Harry, she loved the movie</p>
-                <a class="idea-art-link" href="https://x.com/hallowleaf/status/2122431288212635668/photo/1" target="_blank"
-                  rel="noopener noreferrer" aria-label="Open the artwork by @hallowleaf on Twitter">
-                  <img src="fun/potter-art.webp" alt="Fan art by @hallowleaf of Lily sitting on Harry's shoulders, tugging his hair while he cooks" width="1401" height="2048" loading="lazy" decoding="async">
+                <a class="idea-art-link" href="https://x.com/hallowleaf/status/2122431288212635668/photo/1"
+                  target="_blank" rel="noopener noreferrer" aria-label="Open the artwork by @hallowleaf on Twitter">
+                  <img src="fun/potter-art.webp"
+                    alt="Fan art by @hallowleaf of Lily sitting on Harry's shoulders, tugging his hair while he cooks"
+                    width="1401" height="2048" loading="lazy" decoding="async">
                 </a>
               </blockquote>
               <figcaption><a href="https://x.com/hallowleaf/status/2122431288212635668" target="_blank"
@@ -422,7 +456,8 @@
                       rel="noopener noreferrer">@Topovn</a></span></p>
                 <p class="idea-tweet-text">Dumb sketch idea</p>
                 <img class="idea-tweet-media" src="fun/asuzu-idea.webp"
-                  alt="Rough sketch titled Goodbye Pottah ft. Malfoy, a girl waving goodbye with a smug smile" width="480" height="493" loading="lazy" decoding="async">
+                  alt="Rough sketch titled Goodbye Pottah ft. Malfoy, a girl waving goodbye with a smug smile"
+                  width="480" height="493" loading="lazy" decoding="async">
               </blockquote>
               <figcaption><a href="https://x.com/Topovn/status/2121257472333898218" target="_blank"
                   rel="noopener noreferrer">View on Twitter ↗</a></figcaption>
@@ -430,12 +465,15 @@
             <span class="idea-arrow" aria-hidden="true">→</span>
             <figure class="idea-tweet">
               <blockquote>
-                <p class="idea-tweet-author"><strong>Asuzu / Naa (Malfoid Anime OP Animation)</strong> <span><a href="https://x.com/AsuzuReincarnat" target="_blank"
+                <p class="idea-tweet-author"><strong>Asuzu / Naa (Malfoid Anime OP Animation)</strong> <span><a
+                      href="https://x.com/AsuzuReincarnat" target="_blank"
                       rel="noopener noreferrer">@AsuzuReincarnat</a></span></p>
                 <p class="idea-tweet-text">Sayonara, Pottah!<br>(idea from the goat Topo)</p>
-                <a class="idea-art-link" href="https://x.com/AsuzuReincarnat/status/2121481214448259194/photo/1" target="_blank"
-                  rel="noopener noreferrer" aria-label="Open the artwork by @AsuzuReincarnat on Twitter">
-                  <img src="fun/asuzu-art.webp" alt="Fan art by @AsuzuReincarnat of Malfoid waving goodbye to Harry" width="800" height="531" loading="lazy" decoding="async">
+                <a class="idea-art-link" href="https://x.com/AsuzuReincarnat/status/2121481214448259194/photo/1"
+                  target="_blank" rel="noopener noreferrer"
+                  aria-label="Open the artwork by @AsuzuReincarnat on Twitter">
+                  <img src="fun/asuzu-art.webp" alt="Fan art by @AsuzuReincarnat of Malfoid waving goodbye to Harry"
+                    width="800" height="531" loading="lazy" decoding="async">
                 </a>
               </blockquote>
               <figcaption><a href="https://x.com/AsuzuReincarnat/status/2121481214448259194" target="_blank"
@@ -447,9 +485,11 @@
               <blockquote>
                 <p class="idea-tweet-author"><strong>Topo</strong> <span><a href="https://x.com/Topovn" target="_blank"
                       rel="noopener noreferrer">@Topovn</a></span></p>
-                <p class="idea-tweet-text">Malfoy with her pigtails though... I would love to see someone re-create this scene</p>
+                <p class="idea-tweet-text">Malfoy with her pigtails though... I would love to see someone re-create this
+                  scene</p>
                 <img class="idea-tweet-media" src="fun/pigtails-idea.webp"
-                  alt="Screenshot of a 2002 LiveJournal post about drawing Draco as a girl with pigtails" width="480" height="736" loading="lazy" decoding="async">
+                  alt="Screenshot of a 2002 LiveJournal post about drawing Draco as a girl with pigtails" width="480"
+                  height="736" loading="lazy" decoding="async">
               </blockquote>
               <figcaption><a href="https://x.com/Topovn/status/2133390097806757945" target="_blank"
                   rel="noopener noreferrer">View on Twitter ↗</a></figcaption>
@@ -457,12 +497,14 @@
             <span class="idea-arrow" aria-hidden="true">→</span>
             <figure class="idea-tweet">
               <blockquote>
-                <p class="idea-tweet-author"><strong>Egg Blade</strong> <span><a href="https://x.com/EggBlade" target="_blank"
-                      rel="noopener noreferrer">@EggBlade</a></span></p>
-                <p class="idea-tweet-text">It is VERY bad... for Harry, that is. 2001 #malfoid is INSANE, so here you go. Draconia with pigtails.<br><br>Also, 4,000 followers?! (꒪ȏ꒪;)</p>
-                <a class="idea-art-link" href="https://x.com/EggBlade/status/2133562867026665896/photo/1" target="_blank"
-                  rel="noopener noreferrer" aria-label="Open the artwork by @EggBlade on Twitter">
-                  <img src="fun/eggblade-art.webp" alt="Fan art by @EggBlade of Draconia with pigtails" width="520" height="800" loading="lazy" decoding="async">
+                <p class="idea-tweet-author"><strong>Egg Blade</strong> <span><a href="https://x.com/EggBlade"
+                      target="_blank" rel="noopener noreferrer">@EggBlade</a></span></p>
+                <p class="idea-tweet-text">It is VERY bad... for Harry, that is. 2001 #malfoid is INSANE, so here you
+                  go. Draconia with pigtails.<br><br>Also, 4,000 followers?! (꒪ȏ꒪;)</p>
+                <a class="idea-art-link" href="https://x.com/EggBlade/status/2133562867026665896/photo/1"
+                  target="_blank" rel="noopener noreferrer" aria-label="Open the artwork by @EggBlade on Twitter">
+                  <img src="fun/eggblade-art.webp" alt="Fan art by @EggBlade of Draconia with pigtails" width="520"
+                    height="800" loading="lazy" decoding="async">
                 </a>
               </blockquote>
               <figcaption><a href="https://x.com/EggBlade/status/2133562867026665896" target="_blank"
@@ -554,6 +596,28 @@
         </div>
       </div>
       <div id="shuffle-grid" class="grid" aria-label="Shuffled works"></div>
+    </section>
+
+    <section id="view-onthisday" class="view" hidden>
+      <div class="shelf-head">
+        <div>
+          <p class="shelf-sub">Malfoid artworks posted on this very same day in previous months</p>
+        </div>
+        <div class="shelf-controls">
+          <label class="field field-inline">
+            <span class="field-label"><svg class="label-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m21 16-4 4-4-4M17 20V4M3 8l4-4 4 4M7 4v16" />
+              </svg>Order</span>
+            <span class="select">
+              <!-- Filled with the Gallery's orders (see #sort) by app.js. -->
+              <select id="day-sort"></select>
+            </span>
+          </label>
+        </div>
+      </div>
+      <!-- One shelf per month, newest first (see renderOnThisDay in app.js). -->
+      <div id="day-months"></div>
+      <p id="day-empty" class="empty" hidden>No works were posted on this day.</p>
     </section>
 
     <section id="view-gallery" class="view" hidden>
@@ -756,11 +820,13 @@
       <nav class="emote-jump" id="emote-jump" aria-label="Artists" hidden></nav>
       <div class="emote-set" data-handle="AsuzuReincarnat">
         <p class="hero-coverage emote-credit"><a href="https://x.com/AsuzuReincarnat" target="_blank"
-            rel="noopener noreferrer">@AsuzuReincarnat</a> made these lovely Malfoid emotes, available for free on his VGen</p>
+            rel="noopener noreferrer">@AsuzuReincarnat</a> made these lovely Malfoid emotes, available for free on his
+          VGen</p>
       </div>
       <div class="emote-set" data-handle="CuteAssTigerENVtuber">
         <p class="hero-coverage emote-credit"><a href="https://www.reddit.com/user/CuteAssTigerENVtuber/"
-            target="_blank" rel="noopener noreferrer">u/CuteAssTigerENVtuber</a> made these lovely Malfoid emotes for the
+            target="_blank" rel="noopener noreferrer">u/CuteAssTigerENVtuber</a> made these lovely Malfoid emotes for
+          the
           <a href="https://www.reddit.com/r/Malfoid/comments/1xplte7/comment/19t7jo4o5ppxf/?context=1&amp;screen_view_count=2"
             target="_blank" rel="noopener noreferrer">r/Malfoid</a> community, feel free to download and use them
         </p>
@@ -864,9 +930,7 @@
         <li>I save the post's media from Twitter with the <a href="https://github.com/EltonChou/TwitterMediaHarvest"
             target="_blank" rel="noopener noreferrer">Twitter
             Media Harvest</a> extension, which auto names each file with artist handle and tweet ID</li>
-        <li>Then a build script reads those files, makes the thumbnails you see in the grid and writes one data file
-          listing
-          every artwork</li>
+        <li>My python script then reads those files, makes the thumbnails and writes in the data file listing every artwork</li>
         <li>The full-size originals go to <a href="https://github.com/Topovn/malfoid-artwork-archive/releases"
             target="_blank" rel="noopener noreferrer">GitHub Releases</a>, and the thumbnails and data file are
           published with the site</li>
@@ -893,7 +957,7 @@
       <ul>
         <li>Friends who helped me adding artworks and making sure we don't miss anyone, especially from artists with low
           follower counts: Psen, Aserbtt, BenjaGenie and folks over on Malfoid Discord</li>
-        <li>ELysiaLover for their shared folder and Malfoid Archive for the huge archive database</li>
+        <li>ELysiaLover for their shared folder, Rhedak for helping me setting up the page and Malfoid Archive for the huge archive database</li>
         <li>All 3000+ artists who joined in and drew Malfoid, no matter how big or small, how early or late</li>
       </ul>
 
@@ -913,8 +977,12 @@
       </details>
     </section>
 
-    <section id="view-days31" class="view" hidden>
-      <div id="days31-list" class="d31"></div>
+    <section id="view-vocaloid" class="view" hidden>
+      <ol id="vocaloid-grid" class="voc-grid"></ol>
+      <section class="voc-extra" id="vocaloid-extra" hidden>
+        <h2>Extra</h2>
+        <ol id="vocaloid-extras" class="voc-grid"></ol>
+      </section>
     </section>
 
     <section id="view-artists" class="view" hidden>

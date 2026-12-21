@@ -13,6 +13,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fetch_followers  # noqa: E402
 import fetch_likes  # noqa: E402
+import fetch_texts  # noqa: E402
 
 
 class Reply(io.BytesIO):
@@ -119,31 +120,94 @@ class ConfirmGoneTest(unittest.TestCase):
 
     def test_tweet_live_on_second_ask_is_counted(self):
         item = {"t": self.TWEET, "d": 0, "a": "Artist"}
-        saved = self.run_main(fetch_likes, item, [(self.TWEET, None, "gone"), (self.TWEET, 462, "ok")], {})
+        saved = self.run_main(fetch_likes, item, [(self.TWEET, None, "gone", "This post was deleted by the post author."), (self.TWEET, 462, "ok", None)], {})
         self.assertEqual((saved[self.TWEET]["likes"], saved[self.TWEET]["status"]), (462, "ok"))
 
     def test_tweet_already_gone_is_not_asked_twice(self):
         item = {"t": self.TWEET, "d": 0, "a": "Artist"}
         cache = {self.TWEET: {"likes": 5, "status": "gone", "at": 0}}
-        saved = self.run_main(fetch_likes, item, [(self.TWEET, None, "gone")], cache)
+        saved = self.run_main(fetch_likes, item, [(self.TWEET, None, "gone", "This post was deleted by the post author.")], cache)
         self.assertEqual((saved[self.TWEET]["likes"], saved[self.TWEET]["status"]), (5, "gone"))
 
     def test_never_counted_tweet_already_gone_is_not_asked_twice(self):
         item = {"t": self.TWEET, "d": 0, "a": "Artist"}
         cache = {self.TWEET: {"likes": None, "status": "gone", "at": 0}}
-        saved = self.run_main(fetch_likes, item, [(self.TWEET, None, "gone")], cache)
+        saved = self.run_main(fetch_likes, item, [(self.TWEET, None, "gone", "This post was deleted by the post author.")], cache)
         self.assertEqual((saved[self.TWEET]["likes"], saved[self.TWEET]["status"]), (None, "gone"))
 
     def test_tweet_gone_in_every_round_is_recorded_gone(self):
         item = {"t": self.TWEET, "d": 0, "a": "Artist"}
-        answers = [(self.TWEET, None, "gone")] * (1 + fetch_likes.CONFIRM_ROUNDS)
+        answers = [(self.TWEET, None, "gone", "This post was deleted by the post author.")] * (1 + fetch_likes.CONFIRM_ROUNDS)
         saved = self.run_main(fetch_likes, item, answers, {})
         self.assertEqual(saved[self.TWEET]["status"], "gone")
+        self.assertEqual(saved[self.TWEET]["reason"], "This post was deleted by the post author.")
 
     def test_account_live_on_second_ask_is_counted(self):
         item = {"t": self.TWEET, "d": 0, "a": "Artist"}
         saved = self.run_main(fetch_followers, item, [("artist", None, "gone"), ("artist", 7088, "ok")], {})
         self.assertEqual((saved["artist"]["followers"], saved["artist"]["status"]), (7088, "ok"))
+
+
+class TombstoneTest(unittest.TestCase):
+    """FxTwitter supplies the count first. Its "not found" answer is checked against X's embed endpoint,
+    which answers a live sensitive tweet with an empty tombstone and an unavailable one with X's reason.
+    Only that reason settles a tweet as gone."""
+    TWEET = "2106913190839787790"
+    EMPTY = {"__typename": "TweetTombstone", "tombstone": {}}
+    DELETED = {"__typename": "TweetTombstone",
+               "tombstone": {"text": {"text": "This post was deleted by the post author. Learn more", "entities": []}}}
+    FX_NOT_FOUND = {"code": 404, "message": "NOT_FOUND", "tweet": None}
+
+    # Replies in the order the services must be asked: FxTwitter first, then X's embed endpoint.
+    SERVICES = ("https://api.fxtwitter.com/", "https://cdn.syndication.twimg.com/")
+
+    def served(self, module, replies):
+        replies, asked = list(replies), []
+
+        def get_json(url):
+            self.assertTrue(url.startswith(self.SERVICES[len(asked)]), f"request {len(asked) + 1} went to {url}")
+            asked.append(url)
+            return replies.pop(0)
+        return mock.patch.object(module, "get_json", side_effect=get_json)
+
+    def answers(self, *replies):
+        return self.served(fetch_likes, replies)
+
+    def test_reason_is_read_from_the_tombstone(self):
+        self.assertEqual(fetch_likes.tombstone_reason(self.DELETED), "This post was deleted by the post author.")
+        self.assertIsNone(fetch_likes.tombstone_reason(self.EMPTY))
+        self.assertIsNone(fetch_likes.tombstone_reason(None))
+
+    def test_likes_come_from_fxtwitter_first(self):
+        with self.answers((200, {"code": 200, "tweet": {"likes": 21}})):
+            self.assertEqual(fetch_likes.fetch(self.TWEET), (self.TWEET, 21, "ok", None))
+
+    def test_likes_of_tweet_fxtwitter_misses_come_from_x(self):
+        with self.answers((404, self.FX_NOT_FOUND), (200, {"favorite_count": 21, "__typename": "Tweet"})):
+            self.assertEqual(fetch_likes.fetch(self.TWEET), (self.TWEET, 21, "ok", None))
+
+    def test_likes_of_live_sensitive_tweet_x_cannot_see_are_failed_not_gone(self):
+        with self.answers((404, self.FX_NOT_FOUND), (200, self.EMPTY)):
+            self.assertEqual(fetch_likes.fetch(self.TWEET), (self.TWEET, None, "http 404", None))
+
+    def test_tweet_with_a_reason_is_gone_with_it(self):
+        with self.answers((404, self.FX_NOT_FOUND), (200, self.DELETED)):
+            self.assertEqual(fetch_likes.fetch(self.TWEET),
+                             (self.TWEET, None, "gone", "This post was deleted by the post author."))
+
+    def text_fetch(self, *replies):
+        with self.served(fetch_texts, replies):
+            return fetch_texts.fetch(self.TWEET)
+
+    def test_text_of_live_sensitive_tweet_fxtwitter_misses_is_failed_not_gone(self):
+        self.assertEqual(self.text_fetch((404, self.FX_NOT_FOUND), (200, self.EMPTY)), (self.TWEET, None, None, "http 404"))
+
+    def test_text_of_tweet_with_a_reason_is_gone(self):
+        self.assertEqual(self.text_fetch((404, self.FX_NOT_FOUND), (200, self.DELETED)), (self.TWEET, None, None, "gone"))
+
+    def test_text_comes_from_fxtwitter(self):
+        self.assertEqual(self.text_fetch((200, {"code": 200, "tweet": {"text": "Malfoid ", "replying_to": None}})),
+                         (self.TWEET, "Malfoid", None, "ok"))
 
 if __name__ == "__main__":
     unittest.main()

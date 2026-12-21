@@ -421,6 +421,8 @@ def main() -> int:
     # Doodles: tools/detect_doodles.py scans the Malfoid folder; the owner's corrections in data/doodles.json win.
     doodle_feats = read_cache(detect_doodles.FEATURES)
     doodle_fixes = read_cache(detect_doodles.DECISIONS, groups=detect_doodles.GROUPS)
+    # Works the owner keeps off the Timeline wall, such as a long comic series that would flood its year.
+    timeline_hidden = set(read_cache(DATA / "timeline_hidden.json", groups=("files",)).get("files", []))
     texts_path = DATA / "texts.json"
     text_cache = read_cache(texts_path)
     estimates_path = DATA / "like_estimates.json"
@@ -481,6 +483,8 @@ def main() -> int:
         if item["k"] == "art" and detect_doodles.is_doodle(
                 p.name, handle, text_cache.get(tweet, {}).get("text"), doodle_feats.get(p.name), doodle_fixes):
             item["m"] = 1
+        if p.name in timeline_hidden:
+            item["nt"] = 1  # kept off the Timeline wall
         if text_cache.get(tweet, {}).get("reply"):
             item["q"] = 1  # a reply (to the artist's own thread or another account), kept off Buried Malfoid
         if tweet in likes and likes[tweet].get("likes") is not None:

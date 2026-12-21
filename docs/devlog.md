@@ -1,6 +1,7 @@
 # Devlog
 
-- **16/12/2026**: Added lot more early FemDraco artworks to the Timeline wall 
+- **20/12/2026**: Added On This Day & My Daily Vocaloid Challenge page
+- **16/12/2026**: Added more early FemDraco artworks to the Timeline wall 
 - **10/12/2026**: Added more Emotes
 - **09/12/2026**: Added animations throughout the site
 - **07/12/2026**: Added Download all button for Emotes, About page, changed Light theme to Light/Gryffindor theme

@@ -157,7 +157,8 @@ select {
   display: flex;
   align-items: center;
   gap: 12px;
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0; /* the folder chip gives way to the tabs */
 }
 
 .brand-icon {
@@ -303,7 +304,8 @@ select {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
   max-width: 180px;
   height: 28px;
   padding: 0 10px 0 8px;
@@ -354,8 +356,8 @@ select {
 .nav {
   position: relative;
   display: flex;
+  flex: none; /* the tabs keep their room; the brand group gives way */
   gap: 4px;
-  min-width: 0;
   margin-left: auto;
 }
 
@@ -479,14 +481,15 @@ select {
   padding: 10px;
 }
 
-/* Shuffle and Timeline sit in the top bar where there's room, and in More otherwise */
-@media (min-width: 641px) {
+/* Shuffle and Timeline (nav-wide/nav-narrow) sit in the top bar where there's room, and in More otherwise;
+   On This Day (nav-roomy) needs a wider bar. Widths fit the admin view's extra header buttons. */
+@media (min-width: 720px) {
   .nav-menu .nav-narrow {
     display: none;
   }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 719px) {
   .nav > .nav-wide {
     display: none;
   }
@@ -497,86 +500,243 @@ select {
   }
 }
 
-/* #31Days (admin view): one grid of posts per challenge day; the cards reuse the gallery card's look */
-.d31-day {
-  margin-top: 24px;
+@media (min-width: 840px) {
+  .nav-menu .nav-roomy {
+    display: none;
+  }
 }
 
-.d31-day h3 {
-  margin: 0 0 12px;
-  font-size: 18px;
+@media (max-width: 839px) {
+  .nav > .nav-roomy {
+    display: none;
+  }
+
+  .nav-more:has(.nav-roomy[aria-current="page"]) .nav-more-btn {
+    color: var(--accent);
+    background: var(--accent-soft);
+  }
 }
 
-.d31-grid {
+/* Vocaloid: one cell per day, four across, the drawing on white paper above its day, title and song links */
+.voc-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.d31-grid .d31-card {
-  position: relative;
-  aspect-ratio: 3 / 4;
-  contain: content;
+.voc-extra {
+  margin-top: 48px;
 }
 
-.d31-card .card-hit {
-  cursor: pointer;
+.voc-extra h2 {
+  margin: 0 0 16px;
+  font-size: 24px;
 }
 
-.badges .badge-saved {
-  background: #2f7d4f;
-  margin-left: auto;
+.voc-day {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
 }
 
-/* A Reddit comic, shown whole: its panels in reading order, four across on wide screens and two on phones */
-.d31-comic {
-  margin-top: 24px;
+/* The drawing shows whole, at its own shape; a day without one keeps a 4:3 box with its number */
+.voc-art {
+  display: grid;
+  place-items: center;
+  border-radius: calc(var(--radius) - 4px);
+  overflow: hidden;
+  background: #fff;
+  color: #9a9a9a;
+  font-size: 32px;
+  font-weight: 600;
 }
 
-.d31-comic h3 {
-  margin: 0 0 12px;
-  font-size: 18px;
-  font-weight: 400;
+div.voc-art {
+  aspect-ratio: 4 / 3;
 }
 
-.d31-comic h3 a {
+a.voc-art {
+  cursor: zoom-in;
+}
+
+.voc-art img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.voc-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.voc-no {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.voc-post {
+  color: var(--muted);
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.voc-post:hover {
+  color: var(--accent);
+}
+
+.voc-title {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.3;
+}
+
+.voc-songs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 10px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A pixiv work (Day 19) takes the card's full width */
+.voc-songs .voc-wide {
+  grid-column: 1 / -1;
+}
+
+.voc-song {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   color: var(--text);
   text-decoration: none;
 }
 
-.d31-comic h3 a::after {
-  content: " \2197";
-  color: var(--muted);
+.voc-song-thumb {
+  aspect-ratio: 16 / 9;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--surface-2);
 }
 
-.d31-comic h3 a:hover b {
+.voc-song-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.2s;
+}
+
+.voc-song:hover .voc-song-thumb img {
+  transform: scale(1.04);
+}
+
+.voc-song-label {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.voc-song-title {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+.voc-song:hover .voc-song-title {
   color: var(--accent);
 }
 
-.d31-panels {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(calc(50% - 3px), 300px), 1fr));
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+#vocaloid-coverage:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
 }
 
-.d31-panels a {
-  display: block;
-  overflow: hidden;
+.voc-spoiler-btn {
+  height: 32px;
+  padding: 0 14px;
   border: 1px solid var(--border);
-  border-radius: 6px;
-  background: #fff;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--accent);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
 }
 
-.d31-panels img {
-  display: block;
-  width: 100%;
-  height: auto;
+.voc-spoiler-btn:hover,
+.voc-spoiler-btn[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* Spoilers: each day's title and songs stay blurred until that area (never the drawing) is hovered or focused,
+   or until Show Spoiler shows them all */
+.voc-spoiler {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.voc-title,
+.voc-song {
+  filter: blur(8px);
+  transition: filter 0.2s;
+}
+
+.voc-spoiler:hover :is(.voc-title, .voc-song),
+.voc-spoiler:focus-within :is(.voc-title, .voc-song),
+.spoilers-shown .voc-title,
+.spoilers-shown .voc-song {
+  filter: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .voc-title,
+  .voc-song {
+    transition: none;
+  }
+}
+
+@media (max-width: 1100px) {
+  .voc-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .voc-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+}
+
+@media (max-width: 480px) {
+  .voc-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* Emotes */
@@ -1101,11 +1261,139 @@ main {
   color: var(--accent);
 }
 
-.hero h1 {
-  margin: 0;
+/* The title's size is the row's, so On This Day's calendar button scales and spaces itself in step with it. */
+.hero-title-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.3em;
   font-size: clamp(32px, 4.4vw, 48px);
+}
+
+.hero h1 {
+  min-width: 0;
+  margin: 0;
+  font-size: 1em;
   line-height: 1.1;
   letter-spacing: -0.02em;
+}
+
+/* On This Day's calendar button and its day picker, which drops from it like the More menu. */
+/* Centred on the title's ink (0.64em down its first line, measured in the title font), parentheses and "y" included. */
+.day-pick {
+  --size: max(36px, 0.9em);
+  position: relative;
+  flex: none;
+  margin-top: calc(0.64em - var(--size) / 2);
+}
+
+.day-pick[hidden] {
+  display: none;
+}
+
+.day-pick-btn {
+  display: grid;
+  place-items: center;
+  width: var(--size);
+  height: var(--size);
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: inherit;
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s;
+}
+
+.day-pick-btn svg {
+  width: max(18px, 0.46em);
+  height: max(18px, 0.46em);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.day-pick-btn:hover,
+.day-pick-btn[aria-expanded="true"] {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.day-pick-btn.picked {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.day-pick-menu {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 8px);
+  left: 0; /* opens to the right, shifted back by setDayPick in app.js where the screen ends first */
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+  transform-origin: top left;
+  transition: opacity 0.15s cubic-bezier(0.2, 0, 0, 1), transform 0.18s cubic-bezier(0.2, 0, 0, 1);
+}
+
+@starting-style {
+  .day-pick-menu {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+}
+
+.day-pick-menu[hidden] {
+  display: none;
+}
+
+.day-pick-days {
+  display: grid;
+  grid-template-columns: repeat(7, 36px);
+  gap: 4px;
+}
+
+.day-pick-days button,
+.day-pick-today {
+  height: 36px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.day-pick-days button:hover,
+.day-pick-today:hover {
+  background: var(--accent-soft);
+}
+
+.day-pick-days button.today {
+  border-color: var(--border);
+}
+
+.day-pick-days button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--bg);
+  font-weight: 600;
+}
+
+.day-pick-today {
+  border-color: var(--border);
+  color: var(--accent);
+  font-weight: 600;
 }
 
 .hero-meta {
@@ -1245,10 +1533,11 @@ main {
   padding: 16px 0;
 }
 
-/* With no stats line or note above them, the main site's Gallery and Artists searches and Random's line start where Home's line does. */
+/* With no stats line or note above them, the main site's Gallery and Artists searches, Random's line and On This Day's order start where Home's line does. */
 .hero:has(~ #view-gallery:not([hidden])),
 .hero:has(~ #view-artists:not([hidden])),
-.hero:has(~ #view-shuffle:not([hidden])) {
+.hero:has(~ #view-shuffle:not([hidden])),
+.hero:has(~ #view-onthisday:not([hidden])) {
   padding-bottom: 0;
 }
 
@@ -1483,6 +1772,7 @@ main {
 
 .chip-row {
   display: flex;
+  align-items: center;
   gap: 8px;
 }
 
@@ -1514,6 +1804,27 @@ main {
 
 .chip button:hover {
   background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+.chip-profile {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 4px;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.chip-profile:hover {
+  text-decoration: underline;
+}
+
+.chip-profile svg {
+  width: 15px;
+  height: 15px;
+  fill: currentColor;
 }
 
 .chip-label {
@@ -2801,7 +3112,7 @@ main {
     padding: 20px 0 4px;
   }
 
-  .hero h1 {
+  .hero-title-row {
     font-size: 30px;
   }
 
@@ -3396,7 +3707,7 @@ main {
   border-radius: 8px;
 }
 
-#view-shuffle .shelf-head {
+:is(#view-shuffle, #view-onthisday) > .shelf-head {
   align-items: center;
 }
 
@@ -3845,21 +4156,21 @@ main {
     align-items: flex-start;
   }
 
-  #view-shuffle .shelf-head {
+  :is(#view-shuffle, #view-onthisday) > .shelf-head {
     flex-direction: column;
     align-items: stretch;
     padding-top: 2px;
   }
 
-  #view-shuffle .shelf-controls {
+  :is(#view-shuffle, #view-onthisday) > .shelf-head .shelf-controls {
     align-items: flex-end;
   }
 
-  #view-shuffle .shelf-controls .field-inline {
+  :is(#view-shuffle, #view-onthisday) > .shelf-head .shelf-controls .field-inline {
     flex: 1;
   }
 
-  #view-shuffle .shelf-controls .select select {
+  :is(#view-shuffle, #view-onthisday) > .shelf-head .shelf-controls .select select {
     width: 100%;
   }
 }

@@ -25,10 +25,6 @@ data/picks.json. This server serves the gallery folder like `python3 -m http.ser
                      (data/private/text_twin_decisions.json), and GET /text-twins/img/<name> the full-size image
                      from Malfoid/ or its _LostTweets/
     GET /api/settings  the extra rating names from the owner's private settings, {"ratings": {...}}
-    GET /api/31days  the #31Days page's posts, kept by tools/private/days31.py in data/private/31days/posts.json,
-                     and GET /api/31days/thumbs/<name>.jpg their previews; "reddit" adds the challenge's Reddit comics
-                     listed in data/private/31days/reddit.json, with their panels from Malfoid/31Days/u:<user>/
-                     at GET /api/31days/files/u:<user>/<title> <NN>.<ext>
     GET /api/media   {"local": true, "files": [...], "name": "<folder>", "h": <holds __H.txt>, "a": <holds ___A.txt>}
                      when full-size files
                      come from a folder on this machine, else {"local": false}; "pick" says whether this browser may
@@ -118,12 +114,6 @@ MEDIA_PREFIX = "/media/"
 EMOTES_MEDIA = f"{MEDIA_PREFIX}{EMOTES_DIR}/"
 H_MARKER = "__H.txt"  # a folder holding this file gets the H speech bubble line
 A_MARKER = "___A.txt"  # the owner's folder; any other folder hides the home page's Archive Activity
-DAYS31 = ROOT / "data" / "private" / "31days"  # the admin view's #31Days page; never published
-DAYS31_THUMBS = "/api/31days/thumbs/"
-DAYS31_THUMB_RE = re.compile(r"[\w-]+\.jpg")
-DAYS31_FOLDER = HARVEST_ROOT / "Malfoid" / "31Days"  # the challenge's downloads; Reddit ones sit in u:<user>/
-DAYS31_FILES = "/api/31days/files/"
-PANEL_EXTS = (".png", ".jpg", ".jpeg", ".webp", ".gif")
 LOOPBACK = "127.0.0.1"
 
 
@@ -247,21 +237,6 @@ def doodle_candidates(review: bool = False) -> list[dict]:
     return sorted(out, key=lambda c: -c["rank"])
 
 
-def reddit_comics() -> list[dict]:
-    """The #31Days Reddit comics listed in reddit.json ({"posts": [{"u", "title", "url"}]}), each with its panels:
-    the files named "<title> <NN>.<ext>" in Malfoid/31Days/u:<user>/, in number order. A comic with none is left out."""
-    listed = DAYS31 / "reddit.json"
-    comics = []
-    for post in json.loads(listed.read_text()).get("posts", []) if listed.is_file() else []:
-        folder = DAYS31_FOLDER / f"u:{post['u']}"
-        panel = re.compile(re.escape(post["title"]) + r" (\d+)(\.\w+)", re.I)
-        found = sorted((int(m[1]), f.name) for f in folder.glob("*") if (m := panel.fullmatch(f.name))
-                       and m[2].lower() in PANEL_EXTS) if folder.is_dir() else []
-        if found:
-            comics.append({**post, "files": [f"u:{post['u']}/{name}" for _, name in found]})
-    return comics
-
-
 def validate_tag(tag: str):
     def check(body: object) -> dict:
         if not isinstance(body, dict):
@@ -309,15 +284,6 @@ class Handler(SimpleHTTPRequestHandler):
             found = next((d / name for d in text_twins.SOURCES if "/" not in name and not name.startswith(".")
                           and (d / name).is_file()), None)
             return str(found) if found else str(Path(self.directory) / ".missing")
-        if rel.startswith(DAYS31_FILES):
-            folder = DAYS31_FOLDER.resolve()
-            found = (folder / rel[len(DAYS31_FILES):]).resolve()
-            ok = found.is_relative_to(folder) and found.suffix.lower() in PANEL_EXTS and found.is_file()
-            return str(found) if ok else str(Path(self.directory) / ".missing")
-        if rel.startswith(DAYS31_THUMBS):
-            name = rel[len(DAYS31_THUMBS):]
-            ok = DAYS31_THUMB_RE.fullmatch(name)
-            return str(DAYS31 / "thumbs" / name) if ok else str(Path(self.directory) / ".missing")
         if rel in FULL_FILES and query.get("view") == ["visitor"]:
             return local  # the admin toggle is off: the published copy
         if rel in FULL_FILES or (rel.startswith(FULL_FALLBACK) and not os.path.exists(local)):
@@ -462,11 +428,6 @@ class Handler(SimpleHTTPRequestHandler):
             self._json(HTTPStatus.OK, {**body, "pick": self._from_this_machine()})
         elif self._path() == "/api/settings":
             self._json(HTTPStatus.OK, {"ratings": settings().get("ratings", {})})
-        elif self._path() == "/api/31days":
-            posts = DAYS31 / "posts.json"
-            data = json.loads(posts.read_text()) if posts.is_file() else {"scanned": "", "posts": []}
-            reddit = reddit_comics()
-            self._json(HTTPStatus.OK, {**data, "reddit": reddit} if reddit else data)
         else:
             super().do_GET()
 

@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Fetch approximate like counts for every tweet in the gallery, the H folder's included.
 
-Uses X's public embed endpoint (the one that powers embedded tweets), which needs no login.
-That endpoint hides sensitive (age-restricted) tweets behind an empty tombstone, so those are
-looked up again through the public FxTwitter API, which still sees them.
+Uses the public FxTwitter API first, as tools/fetch_texts.py does. When it misses a live tweet, X's
+public embed endpoint is asked as a backup for the count and for X's reason when a tweet is gone.
 Both are undocumented, so requests are paced gently and retried on rate limits.
 Results are cached in data/likes.json, so reruns are cheap.
 A count taken during a tweet's first week is still climbing, and so is one taken during its work's first week
@@ -42,8 +41,8 @@ ROOT = Path(__file__).resolve().parent.parent
 # The full manifests, so hidden artists (see tools/site_paths.py) stay current in the owner's view too.
 MANIFESTS = (full_manifest(),)
 LIKES = ROOT / "data" / "likes.json"
-ENDPOINT = "https://cdn.syndication.twimg.com/tweet-result?id={id}&lang=en&token=0"
-FALLBACK = "https://api.fxtwitter.com/status/{id}"
+ENDPOINT = "https://api.fxtwitter.com/status/{id}"
+FALLBACK = "https://cdn.syndication.twimg.com/tweet-result?id={id}&lang=en&token=0"
 SETTLE_DAYS = 7  # a count taken before the tweet, or its work in the folder, is this old is refetched on every run
 SNOWFLAKE_EPOCH_MS = 1288834974657  # X tweet IDs carry their creation time in milliseconds since this epoch
 WORKERS = 4
@@ -91,21 +90,31 @@ def get_json(url: str) -> tuple[int, dict | None]:
     return 0, None
 
 
-def fetch(tweet_id: str) -> tuple[str, int | None, str]:
-    """Return (id, likes or None if the tweet is gone, status)."""
+def tombstone_reason(data: dict | None) -> str | None:
+    """X's reason a tweet is unavailable, from its embed endpoint's tombstone ("This post was deleted by the post
+    author.", "This post is from a suspended account.", "...limits who can view their posts.", ...), or None.
+    A live sensitive tweet gets an empty tombstone, so no reason means the tweet may well be live."""
+    text = (((data or {}).get("tombstone") or {}).get("text") or {}).get("text")
+    return text.removesuffix("Learn more").strip() or None if isinstance(text, str) else None
+
+
+def fetch(tweet_id: str) -> tuple[str, int | None, str, str | None]:
+    """Return (id, likes or None if unknown, status, X's reason if the tweet is gone)."""
     code, data = get_json(ENDPOINT.format(id=tweet_id))
-    if data is not None and "favorite_count" in data and data.get("__typename") != "TweetTombstone":
-        return tweet_id, int(data["favorite_count"]), "ok"
-    if code not in (200, 404):
-        return tweet_id, None, "failed" if code == 0 else f"http {code}"
-    # A tombstone or 404 here can also mean a live sensitive tweet; ask FxTwitter.
-    code, data = get_json(FALLBACK.format(id=tweet_id))
     tweet = (data or {}).get("tweet") or {}
     if isinstance(tweet.get("likes"), int):
-        return tweet_id, tweet["likes"], "ok"
-    if code in (401, 404):  # deleted, suspended or protected
-        return tweet_id, None, "gone"
-    return tweet_id, None, "failed"
+        return tweet_id, tweet["likes"], "ok", None
+    # FxTwitter misses the odd live tweet, and answers "not found" for sensitive tweets now and then.
+    # X's embed endpoint is the backup for those, and names the reason when a tweet is really unavailable.
+    fx_code = code
+    code, data = get_json(FALLBACK.format(id=tweet_id))
+    if data is not None and "favorite_count" in data and data.get("__typename") != "TweetTombstone":
+        return tweet_id, int(data["favorite_count"]), "ok", None
+    if reason := tombstone_reason(data):  # deleted, suspended, protected or removed
+        return tweet_id, None, "gone", reason
+    if fx_code in (401, 404) and code in (401, 403, 404):
+        return tweet_id, None, "gone", None
+    return tweet_id, None, "failed" if fx_code == 0 else f"http {fx_code}", None
 
 
 def posted_at(tweet_id: str) -> float:
@@ -144,23 +153,25 @@ def main() -> int:
 
     counts: dict[str, int] = {}
 
-    def record(tweet_id: str, likes: int | None, status: str) -> None:
+    def record(tweet_id: str, likes: int | None, status: str, reason: str | None) -> None:
         # Keep the last known count if a tweet has since disappeared.
         prev = cache.get(tweet_id, {}).get("likes")
         cache[tweet_id] = {"likes": likes if likes is not None else prev, "status": status, "at": int(time.time())}
+        if reason:  # X's words, e.g. "This post was deleted by the post author."
+            cache[tweet_id]["reason"] = reason
         counts[status] = counts.get(status, 0) + 1
 
-    # FxTwitter answers "not found" for live tweets now and then, so a tweet not gone last time (or never
-    # fetched) is only recorded as gone once it is still gone in every round of asking again.
+    # A tweet not gone last time (or never fetched) is only recorded as gone once it is still gone in every
+    # round of asking again, since a gone tweet is never fetched again.
     suspects: list[str] = []
     done = 0
     with ThreadPoolExecutor(WORKERS) as pool:
-        for tweet_id, likes, status in pool.map(fetch, todo):
+        for tweet_id, likes, status, reason in pool.map(fetch, todo):
             known = cache.get(tweet_id, {})
             if status == "gone" and known.get("status") != "gone":
                 suspects.append(tweet_id)
             else:
-                record(tweet_id, likes, status)
+                record(tweet_id, likes, status, reason)
             done += 1
             if done % 250 == 0:
                 write_cache(LIKES, cache, separators=(",", ":"), sort_keys=True)
