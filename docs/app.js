@@ -50,7 +50,7 @@
   const SHUFFLE_SIZE = 50; // works shown in the Shuffle view, one per artist
   const LONG_VIDEO = 30; // videos this many seconds or longer count as Videos (see isVideo)
   const VIDEO_ARTISTS = new Set(["alessandro49472"]); // every work by these artists counts as Videos
-  const ANIMATION_ARTISTS = new Set(["asuzureincarnat"]); // every video by these artists counts as Animations, however long
+  const ANIMATION_ARTISTS = new Set(["asuzureincarnat", "kateofleninka", "coolboy1234510"]); // every video by these artists counts as Animations, however long
   const VIDEO_WORKS = new Set([ // short works that still count as Videos
     "tenmeida-2108357386880606323-01.mp4",
     "Genshin_T1-2107730480061911364-01.mp4",
@@ -61,7 +61,6 @@
   const ANIMATION_WORKS = new Set([ // long works that still count as Animations
     "felutiahime-2117929539955560644-01.mp4",
     "NakanouKouheiii-2117761397958275391-01.mp4",
-    "Coolboy1234510-2114767762493235555-01.mp4",
     "Allamas_Llamas-2109004627169644734-01.mp4",
     "_Togl_-2108905395859357979-01.mp4",
     "atomika39-2117064065730437601-01.mp4",
