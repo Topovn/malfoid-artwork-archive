@@ -248,6 +248,13 @@ select {
   }
 }
 
+/* Opened by an artist's page; clicks still reach what is under it. */
+.brand-tip.is-open {
+  opacity: 1;
+  transform: none;
+  transition: opacity 0.18s cubic-bezier(0.2, 0, 0, 1), transform 0.22s cubic-bezier(0.2, 0, 0, 1);
+}
+
 /* The folder tools/serve.py points at holds __H.txt. */
 .brand-tip.is-h,
 .brand-tip.is-h::before {
@@ -3272,11 +3279,11 @@ main {
     min-width: 0;
   }
 
-  /* Columns are sized to each filter's longest choice ("Recently added", "Last 7 days", the Per page label). */
+  /* Columns are sized to each filter's longest choice ("Recently added", "Last 30 days", the Per page label). */
   .field-trio {
     flex-basis: 100%;
     display: grid;
-    grid-template-columns: minmax(0, 145fr) minmax(0, 114fr) minmax(0, 76fr);
+    grid-template-columns: minmax(0, 144fr) minmax(0, 124fr) minmax(0, 73fr);
     gap: 8px;
   }
 
@@ -3370,15 +3377,15 @@ main {
   }
 }
 
-/* Under 390px the three one-row filters need every pixel: the label icons go and the selects tighten. */
-@media (max-width: 389px) {
+/* Under 400px the three one-row filters need every pixel: the label icons go and the selects tighten. */
+@media (max-width: 399px) {
   .field-label .label-icon {
     display: none;
   }
 
   .field-trio {
-    grid-template-columns: minmax(0, 138fr) minmax(0, 108fr) minmax(0, 60fr);
-    gap: 5px;
+    grid-template-columns: minmax(0, 141fr) minmax(0, 121fr) minmax(0, 55fr);
+    gap: 4px;
   }
 
   #view-artists .field-trio {
@@ -3386,7 +3393,7 @@ main {
   }
 
   .field-trio .select select {
-    padding-left: 7px;
+    padding-left: 6px;
     padding-right: 20px;
   }
 

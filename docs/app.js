@@ -46,7 +46,10 @@
   // Works of the kind an artist needs to show in the Artists view with Cartoonists or Animators on;
   // a lone comic page isn't much of a comic to read.
   const MIN_ARTIST_WORKS = { comic: 2, anim: 1 };
-  const POPULAR_SHELF_SIZE = 20; // works shown in Popular This Month and Popular in the Past 7 Days
+  const POPULAR_SHELF_SIZE = 20; // works shown in Popular in the last 7 Days and Popular in the last 30 Days
+  // The Posted filter's rolling ranges, as [newest, oldest] days ago with today as day 1.
+  // Last 30 days starts where Last 7 days ends, so the two never share a work (nor do their home shelves).
+  const ROLLING_RANGES = { "7d": [1, 7], "30d": [8, 30] };
   const SHUFFLE_SIZE = 50; // works shown in the Shuffle view, one per artist
   const LONG_VIDEO = 30; // videos this many seconds or longer count as Videos (see isVideo)
   const VIDEO_ARTISTS = new Set(["alessandro49472"]); // every work by these artists counts as Videos
@@ -266,7 +269,7 @@
   const byFile = (a, b) => (a.f < b.f ? -1 : a.f > b.f ? 1 : 0);
   const byAdded = (a, b) => b.d - a.d || byFile(a, b);
   const byNewest = (a, b) => postedMs(b) - postedMs(a) || byFile(a, b);
-  // Likes for sorting and filtering: the real count, else a lost tweet's hidden estimate (the artist's average).
+  // Likes for sorting and filtering: the real count, else the hidden one of a lost tweet never fetched (0 unless set by hand).
   const rankLikes = (it) => it.v ?? it.e;
   // Most liked order: a young tweet's hidden ranking value ("g", see add_young_ranks in tools/build_malfoid_gallery.py)
   // stands in for a count still climbing in its first week.
@@ -381,7 +384,7 @@
     // Old links named a month relative to the day they were opened.
     if (state.date === "month") state.date = thisMonth();
     if (state.date === "lastmonth") state.date = shiftMonth(thisMonth(), -1);
-    if (state.date !== "7d" && !postedMonths().includes(state.date)) state.date = "";
+    if (!Object.hasOwn(ROLLING_RANGES, state.date) && !postedMonths().includes(state.date)) state.date = "";
     if (!Object.hasOwn(FOLLOWER_RANGES, state.followers)) state.followers = "";
     if (state.rating !== "none" && !Object.hasOwn(RATING_NAMES, state.rating)) state.rating = "";
     const seed = Number(p.get("seed"));
@@ -503,7 +506,7 @@
 
     const out = items.filter((it) => {
       if (artist && it._al !== artist) return false;
-      const likes = rankLikes(it);
+      const likes = it.v ?? (it.e || undefined); // a lost tweet's hidden 0 means unknown, so it fits no range
       if (Object.hasOwn(GEM_FILTERS, state.likes)) {
         if (!gemTweets[state.likes].has(it.t)) return false;
       } else if (state.likes && (likes == null || likes < minLikes || likes >= maxLikes)) return false;
@@ -644,6 +647,52 @@
     window.scrollTo({ top: countLine.getBoundingClientRect().top + window.scrollY - bar - 16 });
   }
 
+  // The site icon's speech bubble. These artists' gallery pages have their own line; everywhere else shows the usual one.
+  const ARTIST_QUOTES = {
+    topovn: "You are viewing the artworks from the creator of this site himself, Potter",
+    yunayuispink: "Thank you Yunayu 🩷",
+    redteneri: "The one who started it all",
+  };
+  const QUOTE_MS = 4000; // the bubble's own fade-out waits 2s more
+  let usualQuote = $("#brand-quote").textContent;
+  let quotedArtist = ""; // the artist whose line is in the bubble, or "" for the usual one
+  let quoteTimer = 0;
+  function renderQuote() {
+    const handle = state.view === "gallery" ? resolveHandle(state.artist.toLowerCase()) : "";
+    const artist = Object.hasOwn(ARTIST_QUOTES, handle) ? handle : "";
+    $("#brand-quote").textContent = artist ? ARTIST_QUOTES[artist] : usualQuote;
+    if (artist === quotedArtist) return;
+    quotedArtist = artist;
+    const tip = $(".brand-tip");
+    clearTimeout(quoteTimer);
+    if (tip.classList.contains("is-open")) {
+      // Closes at once, so the fade-out never shows the next line.
+      tip.style.transition = "none";
+      tip.classList.remove("is-open");
+      void tip.offsetWidth;
+      tip.style.transition = "";
+    }
+    if (artist && firstQuote(artist)) {
+      tip.classList.add("is-open");
+      quoteTimer = setTimeout(() => tip.classList.remove("is-open"), QUOTE_MS);
+    }
+  }
+
+  // An artist's line opens by itself the first time their page shows in the browser tab's visit; after that, on hover.
+  const quotesShown = new Set();
+  function firstQuote(artist) {
+    const key = `quote-shown-${artist}`;
+    try {
+      if (sessionStorage.getItem(key)) return false;
+      sessionStorage.setItem(key, "1");
+    } catch (e) {
+      // Blocked storage: remembered until the page reloads.
+    }
+    if (quotesShown.has(artist)) return false;
+    quotesShown.add(artist);
+    return true;
+  }
+
   // The follower range shows as a plain label (changed from the Followers select); the artist chip can be cleared.
   function renderChips() {
     el.activeArtist.replaceChildren();
@@ -677,6 +726,7 @@
       }
     }
     el.activeArtist.hidden = !el.activeArtist.children.length;
+    renderQuote();
   }
 
   function setArtist(handle) {
@@ -845,7 +895,8 @@
       localMedia = body.local === true;
       if (localMedia && Array.isArray(body.files)) localFiles = new Set(body.files);
       if (localMedia && body.h === true) {
-        $("#brand-quote").textContent = H_QUOTE;
+        usualQuote = H_QUOTE;
+        renderQuote();
         $(".brand-tip").classList.add("is-h");
       }
       activity = !localMedia || body.a === true;
@@ -2413,8 +2464,8 @@
       .sort((a, b) => b.v - a.v)
       .slice(0, FAME_SIZE);
 
-    // The most liked works posted this calendar month and in the past 7 days, in the gallery's Most liked order.
-    for (const [name, range] of [["month", thisMonth()], ["week", "7d"]]) {
+    // The most liked works posted in the past 7 days, and 8 to 30 days ago, in the gallery's Most liked order.
+    for (const [name, range] of [["week", "7d"], ["month", "30d"]]) {
       const [from, to] = dateRange(range);
       shelves[name] = tweets
         .filter((it) => postedDay(it) >= from && postedDay(it) < to)
@@ -2604,12 +2655,12 @@
     });
   }
   for (const [id, date] of [
-    ["#month-link", () => thisMonth()],
-    ["#week-link", () => "7d"],
+    ["#week-link", "7d"],
+    ["#month-link", "30d"],
   ]) {
     $(id).addEventListener("click", (e) => {
       e.preventDefault();
-      showGallery({ date: date(), sort: "liked", q: "", artist: "", likes: "", followers: "", kind: "", page: 1 });
+      showGallery({ date, sort: "liked", q: "", artist: "", likes: "", followers: "", kind: "", page: 1 });
     });
   }
   $("#pick-link").addEventListener("click", (e) => {
@@ -2694,22 +2745,21 @@
     for (let m = TIMELINE_START.slice(0, 7); m <= thisMonth(); m = shiftMonth(m, 1)) out.push(m);
     return out;
   }
-  // A "Posted" range as [first day, day after]: "7d" is the past 7 days with today, "YYYY-MM" a calendar month.
+  // A "Posted" range as [first day, day after]: a rolling range from ROLLING_RANGES, or "YYYY-MM" a calendar month.
   function dateRange(name) {
-    if (name === "7d") {
+    if (Object.hasOwn(ROLLING_RANGES, name)) {
+      const [newest, oldest] = ROLLING_RANGES[name];
       const today = keyMs(dayKey(Date.now()));
-      return [keyIso(today - 6 * DAY), keyIso(today + DAY)];
+      return [keyIso(today - (oldest - 1) * DAY), keyIso(today - (newest - 2) * DAY)];
     }
     if (/^\d{4}-\d{2}$/.test(name)) return [`${name}-01`, `${shiftMonth(name, 1)}-01`];
     return null;
   }
-  // The months go ahead of "Last 7 days" and "All time"; Popular This Month links to this one.
   function buildDateOptions() {
-    // After All time and Last 7 days, the months newest first.
+    // After All time, Last 7 days and Last 30 days, the months newest first.
     el.date.append(...postedMonths().reverse().map((m) => new Option("", m)));
     nameDateMonths();
     phoneFilters.addEventListener("change", nameDateMonths);
-    $("#month-link").href = `?date=${thisMonth()}&sort=liked#gallery`;
   }
   function nameDateMonths() {
     const format = phoneFilters.matches ? monthShort : monthName;
@@ -3287,6 +3337,25 @@
 
   // ---------- Artists view ----------
 
+  // Each artist's card shows one of their most liked works, drawn afresh on every load: from the top 10 with more than
+  // 20 works, else the top 5. A tweet counts once, by its first still image; animations stand in only without stills.
+  function pickCovers() {
+    const works = new Map();
+    for (const it of items) {
+      if (!works.has(it._al)) works.set(it._al, []);
+      works.get(it._al).push(it);
+    }
+    for (const [key, all] of works) {
+      const stills = all.filter((it) => it.k === "art");
+      const seen = new Set();
+      const top = (stills.length ? stills : all)
+        .sort((a, b) => (sortLikes(b) ?? -1) - (sortLikes(a) ?? -1) || a.i - b.i || byFile(a, b))
+        .filter((it) => !it.t || (!seen.has(it.t) && seen.add(it.t)))
+        .slice(0, all.length > 20 ? 10 : 5);
+      artistStats.get(key).cover = top[Math.floor(Math.random() * top.length)];
+    }
+  }
+
   let artistList = [];
   let artistPage = 1;
   // The kind the Cartoonists or Animators toggle narrows the artists to, or "" with both off.
@@ -3803,6 +3872,7 @@
   }
 
   function showView() {
+    renderQuote();
     $("#hero-title").textContent = viewTitle(state.view);
     el.dayPick.hidden = state.view !== "onthisday";
     setDayPick(false);
@@ -3878,9 +3948,9 @@
     const list =
       state.view === "shuffle" ? shuffleList
         : state.view === "onthisday" ? dayList
-        : state.view === "timeline" ? tlView.list
-          : state.view === "gallery" ? filtered
-            : null;
+          : state.view === "timeline" ? tlView.list
+            : state.view === "gallery" ? filtered
+              : null;
     const idx = work && list ? slotOf(list, work) : -1;
     viewerPushed = false;
     restoring = true; // opening or closing the viewer here must not write history
@@ -3911,7 +3981,7 @@
   window.addEventListener("popstate", restoreFromUrl);
   window.addEventListener("hashchange", restoreFromUrl);
 
-  for (const a of document.querySelectorAll(".nav a[data-view], .footer a[data-view], .brand")) {
+  for (const a of document.querySelectorAll(".nav a[data-view], .footer a[data-view], .ideas-note a[data-view], .brand")) {
     a.addEventListener("click", (e) => {
       e.preventDefault();
       enterView(a.dataset.view || DEFAULT_VIEW);
@@ -4219,12 +4289,11 @@
       const s = artistStats.get(it._al);
       if (!s) {
         const fo = followers[it._al] ?? null;
-        artistStats.set(it._al, { key: it._al, handle: it.a, count: 1, latest: it.d, cover: it, followers: fo, gone: gone.has(it._al), formers: [], likes: 0, likedTweets: new Set() });
+        artistStats.set(it._al, { key: it._al, handle: it.a, count: 1, latest: it.d, cover: null, followers: fo, gone: gone.has(it._al), formers: [], likes: 0, likedTweets: new Set() });
       }
       else {
         s.count++;
         if (it.d > s.latest) s.latest = it.d;
-        if (it.k === "art" && s.cover.k !== "art") s.cover = it;
       }
       const stats = artistStats.get(it._al);
       if (it._ao && !stats.formers.includes(it._ao)) stats.formers.push(it._ao);
@@ -4234,6 +4303,7 @@
         stats.likes += it.v;
       }
     }
+    pickCovers();
 
     renderHero(data);
     loadTexts();

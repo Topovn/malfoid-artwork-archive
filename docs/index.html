@@ -23,10 +23,10 @@
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=83">
+  <link rel="stylesheet" href="styles.css?v=85">
   <script src="theme.js?v=2"></script>
   <script src="config.js"></script>
-  <script src="app.js?v=92" defer></script>
+  <script src="app.js?v=94" defer></script>
 </head>
 
 <body>
@@ -193,36 +193,36 @@
         <div class="shelf-track" id="popular-track"></div>
       </section>
 
-      <section class="shelf" id="popular-month" aria-labelledby="month-title" hidden>
-        <div class="shelf-head">
-          <div>
-            <h2 id="month-title"><a href="?date=month&amp;sort=liked#gallery" id="month-link">Popular This Month</a>
-            </h2>
-          </div>
-          <div class="shelf-controls">
-            <button type="button" class="shelf-btn" data-scroll="-1"
-              aria-label="Scroll Popular This Month left">‹</button>
-            <button type="button" class="shelf-btn" data-scroll="1"
-              aria-label="Scroll Popular This Month right">›</button>
-          </div>
-        </div>
-        <div class="shelf-track" id="month-track"></div>
-      </section>
-
       <section class="shelf" id="popular-week" aria-labelledby="week-title" hidden>
         <div class="shelf-head">
           <div>
-            <h2 id="week-title"><a href="?date=7d&amp;sort=liked#gallery" id="week-link">Popular in the Past 7 Days</a>
+            <h2 id="week-title"><a href="?date=7d&amp;sort=liked#gallery" id="week-link">Popular in the last 7 Days</a>
             </h2>
           </div>
           <div class="shelf-controls">
             <button type="button" class="shelf-btn" data-scroll="-1"
-              aria-label="Scroll Popular in the Past 7 Days left">‹</button>
+              aria-label="Scroll Popular in the last 7 Days left">‹</button>
             <button type="button" class="shelf-btn" data-scroll="1"
-              aria-label="Scroll Popular in the Past 7 Days right">›</button>
+              aria-label="Scroll Popular in the last 7 Days right">›</button>
           </div>
         </div>
         <div class="shelf-track" id="week-track"></div>
+      </section>
+
+      <section class="shelf" id="popular-month" aria-labelledby="month-title" hidden>
+        <div class="shelf-head">
+          <div>
+            <h2 id="month-title"><a href="?date=30d&amp;sort=liked#gallery" id="month-link">Popular in the last 30 Days</a>
+            </h2>
+          </div>
+          <div class="shelf-controls">
+            <button type="button" class="shelf-btn" data-scroll="-1"
+              aria-label="Scroll Popular in the last 30 Days left">‹</button>
+            <button type="button" class="shelf-btn" data-scroll="1"
+              aria-label="Scroll Popular in the last 30 Days right">›</button>
+          </div>
+        </div>
+        <div class="shelf-track" id="month-track"></div>
       </section>
 
       <section class="shelf" id="big-gems" aria-labelledby="big-title">
@@ -512,9 +512,8 @@
             </figure>
           </div>
         </div>
-        <p class="ideas-note">I'm currently doing a Malfoid doing Vocaloid daily challenge on my Twitter for 30+ days,
-          if you are interested you can <a href="https://x.com/Topovn" target="_blank" rel="noopener noreferrer">follow
-            me</a> to see what I draw next!</p>
+        <p class="ideas-note">I also challenged myself to draw Malfoid cover Vocaloid songs for 31 days straight, you can check it
+          out <a href="#vocaloid" data-view="vocaloid">here</a>
       </section>
 
       <section class="timeline" id="timeline" aria-labelledby="timeline-title" hidden>
@@ -712,6 +711,7 @@
               <select id="date">
                 <option value="">All time</option>
                 <option value="7d">Last 7 days</option>
+                <option value="30d">Last 30 days</option>
               </select>
             </span>
           </label>

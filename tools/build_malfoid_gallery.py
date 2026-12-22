@@ -37,6 +37,7 @@ from functools import cache
 from concurrent.futures import ProcessPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from statistics import median
 from zoneinfo import ZoneInfo
 
 from PIL import Image, ImageOps
@@ -123,12 +124,28 @@ def posted_ms(tweet_id: str) -> int:
     return (int(tweet_id) >> 22) + TWITTER_EPOCH_MS if tweet_id else 0
 
 
+def add_lost_likes(items: list[dict], estimates: dict) -> None:
+    """Give works with no fetched like count a hidden one ("e"), which the site sorts and filters by but never shows.
+
+    A lost tweet keeps its last fetched count ("v"); one deleted before any fetch counts as 0. A manual number in
+    data/like_estimates.json wins over the 0, and also covers deleted tweets outside _LostTweets.
+    """
+    for it in items:
+        it.pop("e", None)
+        if "v" in it:
+            continue
+        if it["t"] in estimates:
+            it["e"] = int(estimates[it["t"]])
+        elif "l" in it:
+            it["e"] = 0
+
+
 def add_young_ranks(items: list[dict], young_tweets: set[str]) -> None:
     """Give tweets whose like count was taken during their first week a hidden ranking value ("g").
 
     Such a count is still climbing, so it ranks below older tweets of the same pull. The value is the artist's
-    average likes per settled tweet. A young tweet that already beats that average ranks by its own count and
-    joins the average, lifting the artist's other young tweets. Artists with no settled tweet yet rank by their
+    median likes per settled tweet, which one or two viral tweets barely move. A young tweet that already beats
+    that median ranks by its own count and joins it, lifting the artist's other young tweets. Artists with no settled tweet yet rank by their
     current counts. Lost tweets are left out. The site sorts by it but never shows it.
     """
     by_artist: dict[str, dict[str, int]] = {}
@@ -140,12 +157,12 @@ def add_young_ranks(items: list[dict], young_tweets: set[str]) -> None:
         settled = [v for t, v in counts.items() if t not in young_tweets]
         if not settled:
             continue
-        floor = sum(settled) / len(settled)
+        floor = median(settled)
         exploding = [v for t, v in counts.items() if t in young_tweets and v > floor]
-        average = round((sum(settled) + sum(exploding)) / (len(settled) + len(exploding)))
+        typical = round(median(settled + exploding))
         for t, v in counts.items():
-            if t in young_tweets and v <= floor and average > v:
-                rank[t] = average
+            if t in young_tweets and v <= floor and typical > v:
+                rank[t] = typical
     for it in items:
         it.pop("g", None)
         if it["t"] in rank and "v" in it and "l" not in it:
@@ -502,23 +519,7 @@ def main() -> int:
 
     tag_tweet_comics(items, comic_fixes)
 
-    # Lost tweets were mostly deleted before their likes could be fetched. Give those a hidden estimate ("e"):
-    # the artist's average likes per tweet still up, counting each tweet once however many images it has.
-    # The site sorts and filters by it but never shows it, since it is a guess.
-    live_likes: dict[str, dict[str, int]] = {}
-    for it in items:
-        if "v" in it and "l" not in it and it["t"]:
-            live_likes.setdefault(it["a"].lower(), {})[it["t"]] = it["v"]
-    # A manual estimate in data/like_estimates.json wins over the average, and also covers deleted tweets outside _LostTweets.
-    for it in items:
-        counts = live_likes.get(it["a"].lower())
-        if "v" in it:
-            continue
-        if it["t"] in estimates:
-            it["e"] = int(estimates[it["t"]])
-        elif "l" in it and counts:
-            it["e"] = round(sum(counts.values()) / len(counts))
-
+    add_lost_likes(items, estimates)
     add_young_ranks(items, young_tweets)
 
     public = [it for it in items if "z" not in it and "j" not in it]
