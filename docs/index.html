@@ -23,10 +23,10 @@
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=85">
+  <link rel="stylesheet" href="styles.css?v=92">
   <script src="theme.js?v=2"></script>
   <script src="config.js"></script>
-  <script src="app.js?v=94" defer></script>
+  <script src="app.js?v=107" defer></script>
 </head>
 
 <body>
@@ -134,10 +134,10 @@
               appeared in #drarry or #hpdm
               tag across platforms</span></p>
           <p class="hero-coverage" id="x-coverage"><span>Covers wholesome hand-drawn artwork only, posted on Twitter
-              (X). NO AI and 18+. Art on Pixiv, Instagram and other sites isn't tracked (maybe one day)<br>This is not
+              (X). NO AI and NSFW. Art on Pixiv, Instagram and other sites isn't tracked (maybe one day)<br>This is not
               every art out there on Twitter nor I have every pieces of every artists on this site, DM me <a
                 href="https://x.com/Topovn" target="_blank" rel="noopener noreferrer">@Topovn</a> if I missed your art
-              or you found any AI/18+ arts that doesn't belong here<br>Or if you want your artwork to be removed please
+              or you found any AI/NSFW arts that doesn't belong here<br>Or if you want your artwork to be removed please
               DM me too</span></p>
           <p class="hero-coverage" id="vocaloid-coverage" hidden><span>I challenged myself to draw Malfoid cover
               Vocaloid songs for 31 days straight (14/11/26 - 13/12/26), can you recognize them?</span><button
@@ -629,8 +629,10 @@
                 <circle cx="11" cy="11" r="7" />
                 <path d="m20 20-3.5-3.5" />
               </svg>
-              <input id="q" type="search" placeholder="Artist, tweet ID or post text" autocomplete="off"
-                spellcheck="false">
+              <input id="q" type="search" placeholder="Artist, tag, tweet ID or post text" autocomplete="off"
+                spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false"
+                aria-controls="q-suggest">
+              <ul class="suggest" id="q-suggest" role="listbox" aria-label="Artists and tags" hidden></ul>
             </span>
           </label>
           <label class="field field-inline" id="rating-field">
@@ -649,6 +651,29 @@
               </select>
             </span>
           </label>
+          <div class="field tags-field" id="tags-field">
+            <button type="button" class="tags-btn" id="tags-btn" aria-expanded="false" aria-controls="tag-pop"
+              aria-haspopup="dialog"><svg class="label-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z" />
+                <circle cx="7.5" cy="7.5" r="1.5" />
+              </svg><span id="tags-btn-label">Tags</span></button>
+            <div class="tag-pop" id="tag-pop" role="dialog" aria-label="Tags" hidden>
+              <div class="tag-find-row">
+                <span class="search-box tag-find">
+                  <svg class="field-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="11" cy="11" r="7" />
+                    <path d="m20 20-3.5-3.5" />
+                  </svg>
+                  <input id="tag-q" type="search" placeholder="Find a tag" autocomplete="off" spellcheck="false"
+                    aria-label="Find a tag" aria-describedby="tag-help-tip">
+                </span>
+                <span class="tag-help" tabindex="0" aria-label="Tags not listed">?<span class="tag-tip"
+                    id="tag-help-tip" role="tooltip"></span></span>
+              </div>
+              <div class="tag-groups" id="tag-groups" role="tablist" aria-label="Tag groups"></div>
+              <ul class="tag-list" id="tag-list"></ul>
+            </div>
+          </div>
         </div>
         <label class="field field-inline">
           <span class="field-label"><svg class="label-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -798,6 +823,7 @@
       <div class="status">
         <p id="count" aria-live="polite"></p>
         <div id="active-artist" class="chip-row" hidden></div>
+        <div id="tag-chips" class="chip-row" hidden></div>
       </div>
 
       <div id="grid" class="grid" aria-label="Works"></div>
@@ -899,11 +925,11 @@
       <dl class="about-facts">
         <div>
           <dt>Covers</dt>
-          <dd>Hand-drawn Malfoid artworks posted on Twitter (X), if it looks like her I add it here</dd>
+          <dd>Hand-drawn SFW Malfoid artworks posted on Twitter (X), if it looks like her I add it here</dd>
         </div>
         <div>
           <dt>Leaves out</dt>
-          <dd>AI-made, WIPs and process videos, and 18+ artworks (DM me to view privately). Some AI-assisted comics are
+          <dd>AI-made, WIPs and process videos, and NSFW artworks (DM me to view privately). Some AI-assisted comics are
             fine as long as I can see the human touch-ups behind it</dd>
         </div>
         <div>
@@ -970,7 +996,7 @@
             href="data/manifest.json"><code>data/manifest.json</code></a>. Thumbnails live in <code>thumbs/</code> and
           full-size originals in GitHub Releases</p>
 
-        <h3>Run it locally (use it to view the 18+ artworks)</h3>
+        <h3>Run it locally (use it to view the NSFW artworks)</h3>
         <p>Given you have the same folder and file name structure setup, see <a
             href="https://github.com/Topovn/malfoid-artwork-archive/blob/main/docs/run-locally.md" target="_blank"
             rel="noopener noreferrer">run-locally.md</a> for more info</p>
@@ -994,7 +1020,9 @@
               <circle cx="11" cy="11" r="7" />
               <path d="m20 20-3.5-3.5" />
             </svg>
-            <input id="artist-q" type="search" placeholder="Artist handle" autocomplete="off" spellcheck="false">
+            <input id="artist-q" type="search" placeholder="Artist handle" autocomplete="off" spellcheck="false"
+              role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="artist-q-suggest">
+            <ul class="suggest" id="artist-q-suggest" role="listbox" aria-label="Artists" hidden></ul>
           </span>
         </label>
         <button type="button" class="toggle-btn toggle-icon" id="artist-comics" aria-pressed="false"><svg
@@ -1145,6 +1173,11 @@
         <a class="btn" id="viewer-extra" target="_blank" rel="noopener noreferrer" hidden></a>
         <button class="btn" id="viewer-more" type="button"></button>
       </div>
+      <button class="viewer-tag-toggle" id="viewer-tag-toggle" type="button" aria-expanded="false"
+        aria-controls="viewer-tag-groups" hidden><span></span><svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m6 9 6 6 6-6" />
+        </svg></button>
+      <section class="viewer-tag-groups" id="viewer-tag-groups" aria-label="Tags" hidden></section>
       <p class="viewer-note" id="viewer-note" hidden></p>
     </aside>
   </dialog>

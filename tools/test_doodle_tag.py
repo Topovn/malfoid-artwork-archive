@@ -14,8 +14,8 @@ COLORED = {"colored": 0.4, "v": dd.COLOR_VERSION}
 NO_MARKS = {"doodle": [], "art": []}
 
 
-def doodle(text=None, feats=COLORED, handle="artist", name="artist-1-01.jpg", marks=NO_MARKS):
-    return dd.is_doodle(name, handle, text, feats, marks)
+def doodle(text=None, feats=COLORED, handle="artist", name="artist-1-01.jpg", marks=NO_MARKS, tags=None):
+    return dd.is_doodle(name, handle, text, feats, marks, tags)
 
 
 class DoodleRuleTest(unittest.TestCase):
@@ -61,6 +61,16 @@ class DoodleRuleTest(unittest.TestCase):
         self.assertFalse(doodle(feats={**COLORLESS, "score": 0.1}))
         self.assertFalse(doodle(feats={**COLORED, "score": 0.9}))
         self.assertFalse(doodle(feats={**COLORLESS, "rank": 0.9}))  # the picker's order never tags
+
+    def test_wd_sketch_or_lineart_tags_colored_works_too(self):
+        self.assertTrue(doodle(tags={"sketch": 0.7}))
+        self.assertTrue(doodle(tags={"lineart": 0.6}))
+        self.assertFalse(doodle(tags={"sketch": 0.3}))
+
+    def test_owner_marks_and_artist_rules_beat_wd_tags(self):
+        name = "Sachi_Hwa-1-01.jpg"
+        self.assertFalse(doodle(name=name, marks={"doodle": [], "art": [name]}, tags={"sketch": 0.9}))
+        self.assertFalse(doodle(handle="Sachi_Hwa", name=name, tags={"sketch": 0.9}))
 
     def test_unscanned_works_are_never_doodles(self):
         self.assertFalse(doodle("rkgk", feats=None, handle="ashitagawa_hrak"))

@@ -12,9 +12,10 @@ Matching is per file, so every image of a multi-image tweet links to its own pos
    adding older works.
 3. By the owner's list: "Malfoid non-Twitter sources.csv" in the Malfoid folder names posts for tweets that are gone.
 
-Results are cached in data/danbooru.json, keyed by filename. Run tools/build_malfoid_gallery.py
+Results are cached in data/danbooru.json, keyed by filename, with each post's general tags for the tag search. Run tools/build_malfoid_gallery.py
 afterwards: the build links each work to its post ("b") and gives it the post's rating ("r"),
-which the viewer shows and the gallery filters by.
+which the viewer shows and the gallery filters by. An artist links to their Danbooru artist tag when that tag's artist
+page names their X account; artist pages are read again about once a month.
 
 Usage:
     python3 tools/fetch_danbooru.py                # checksums for everything, tweets not searched in about a month
@@ -29,7 +30,6 @@ import hashlib
 import io
 import http.client
 import json
-import os
 import re
 import ssl
 import sys
@@ -54,7 +54,12 @@ MAIN_SRC = HARVEST / "Malfoid"
 LOST_DIR = "_LostTweets"
 SOURCES_CSV = MAIN_SRC / "Malfoid non-Twitter sources.csv"
 API = "https://danbooru.donmai.us/posts.json"
-FIELDS = "id,md5,rating,file_ext,is_deleted,is_banned,preview_file_url"
+FIELDS = "id,md5,rating,tag_string_artist,tag_string_general,file_ext,is_deleted,is_banned,preview_file_url"
+MATCH_KEYS = ("post", "rating", "artists", "tags", "via")  # what a match adds to a file's entry
+ARTIST_API = "https://danbooru.donmai.us/artists.json"
+ARTIST_BATCH = 50  # artist tags per request
+ARTIST_DAYS = 30  # an artist page is read again after this many days
+X_PROFILE = re.compile(r"https?://(?:www\.|mobile\.)?(?:twitter|x)\.com/([A-Za-z0-9_]+)/?$", re.I)
 BATCH = 100  # checksums or post IDs per request
 MIN_INTERVAL = 0.5  # seconds between requests
 RECHECK_DAYS = 30  # an unmatched tweet is searched again after this many days, plus a per-tweet spread of up to as many
@@ -105,6 +110,18 @@ def search(tags: str, limit: int) -> list[dict] | None:
     return [p for p in data if not p.get("is_deleted") and not p.get("is_banned") and p.get("rating") in RATINGS]
 
 
+def artist_pages(tags: list[str]) -> dict[str, list[str]] | None:
+    """Each artist tag's X handles and other names, lowercased, from its Danbooru artist page; None if unreachable.
+    A tag with no artist page is left out."""
+    url = f"{ARTIST_API}?{urllib.parse.urlencode({'search[name_comma]': ','.join(tags), 'search[is_deleted]': 'false', 'only': 'name,other_names,urls[url]', 'limit': len(tags)})}"
+    data = get(url)
+    if not isinstance(data, list):
+        return None
+    return {a["name"]: sorted({m.group(1).lower() for u in a.get("urls", []) if (m := X_PROFILE.match(u["url"]))}
+                              | {n.lower() for n in a.get("other_names", [])})
+            for a in data}
+
+
 def source_path(it: dict) -> Path:
     if it.get("j"):
         return H_SRC / it["f"]
@@ -152,6 +169,12 @@ def preview_hash(url: str | None) -> int | None:
         return None
 
 
+def post_fields(post: dict) -> dict:
+    """What a file's entry keeps of its post: the ID, rating, artist tags and general tags."""
+    return {"post": post["id"], "rating": post["rating"], "artists": post["tag_string_artist"],
+            "tags": post.get("tag_string_general", "")}
+
+
 def tweet_due(tweet: str, checked: int | None, now: float, recheck_all: bool) -> bool:
     if recheck_all or checked is None:
         return True
@@ -178,14 +201,15 @@ def main() -> int:
     ap.add_argument("--recheck-all", action="store_true", help="search every unmatched tweet again")
     args = ap.parse_args()
 
-    cache = read_cache(CACHE, groups=("files", "tweets"))
+    cache = read_cache(CACHE, groups=("files", "tweets", "artists"))
     files: dict[str, dict] = cache.get("files", {})
     tweets: dict[str, int] = cache.get("tweets", {})
+    artists: dict[str, dict] = cache.get("artists", {})  # artist tag -> its page's handles and when it was read
     now = time.time()
 
     def save() -> None:
         # Atomically, so a build reading the cache mid-run never sees half a file.
-        write_cache(CACHE, {"files": files, "tweets": tweets}, groups=("files", "tweets"),
+        write_cache(CACHE, {"files": files, "tweets": tweets, "artists": artists}, groups=("files", "tweets", "artists"),
                     separators=(",", ":"), sort_keys=True)
 
     # Every work, the H folder's included, with where its file lives.
@@ -238,9 +262,9 @@ def main() -> int:
         if f in found and found[f] is None:
             continue  # its batch failed
         if f in found:
-            e.update(post=found[f]["id"], rating=found[f]["rating"], via="md5")
+            e.update(post_fields(found[f]), via="md5")
         elif e.get("via") == "md5":
-            for k in ("post", "rating", "via"):
+            for k in MATCH_KEYS:
                 e.pop(k, None)
     print(f"Checksum matches: {sum(1 for e in files.values() if e.get('via') == 'md5')}"
           + ("" if complete else " (some batches failed)"), flush=True)
@@ -257,9 +281,9 @@ def main() -> int:
         for pid in chunk:
             e = files[others[pid]]
             if pid in live:
-                e["rating"] = live[pid]["rating"]
+                e.update(post_fields(live[pid]))
             else:
-                for k in ("post", "rating", "via"):
+                for k in MATCH_KEYS:
                     e.pop(k, None)
 
     # 2. By tweet, for tweets with files still unmatched.
@@ -293,12 +317,12 @@ def main() -> int:
                     )
                     if scored and scored[0][0] <= HASH_MAX_DISTANCE:
                         post = next(p for p in candidates if p["id"] == scored[0][1])
-                        files[f].update(post=post["id"], rating=post["rating"], via="source")
+                        files[f].update(post_fields(post), via="source")
                         taken.add(post["id"])
                         by_source += 1
             videos = [p for p in candidates if p["id"] not in taken and p.get("file_ext") in ("mp4", "webm", "zip")]
             if len(clips) == 1 and len(videos) == 1:
-                files[clips[0]].update(post=videos[0]["id"], rating=videos[0]["rating"], via="source")
+                files[clips[0]].update(post_fields(videos[0]), via="source")
                 taken.add(videos[0]["id"])
                 by_source += 1
         if n % 200 == 0:
@@ -319,7 +343,21 @@ def main() -> int:
     for f, (it, _) in works.items():
         post = live.get(listed.get(it.get("t"), -1))
         if post and not files.get(f, {}).get("post"):
-            files[f].update(post=post["id"], rating=post["rating"], via="csv")
+            files[f].update(post_fields(post), via="csv")
+
+    # 4. The artist pages of the matched posts' artist tags, so the build links an artist to a tag only when its page
+    # names their X account (a commissioner's or animator's account is credited to the artist they posted).
+    used = {t for e in files.values() if e.get("post") for t in e.get("artists", "").split()}
+    artists = {t: a for t, a in artists.items() if t in used}
+    due = sorted(t for t in used if now - artists.get(t, {}).get("at", 0) > ARTIST_DAYS * 86400)
+    print(f"{len(used)} artist tags; reading {len(due)} artist pages.", flush=True)
+    for i in range(0, len(due), ARTIST_BATCH):
+        chunk = due[i:i + ARTIST_BATCH]
+        pages = artist_pages(chunk)
+        if pages is None:
+            continue
+        for t in chunk:
+            artists[t] = {"handles": pages.get(t, []), "at": int(now)}
 
     save()
     matched = [e for e in files.values() if e.get("post")]

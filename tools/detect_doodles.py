@@ -7,7 +7,8 @@ A work is a doodle when, in order:
      piece), the words cover only those, and the owner's "art" marks hold for the rest;
   2. the owner marked it, in data/doodles.json ("doodle" and "art" lists of filenames);
   3. its artist never draws doodles (NOT_DOODLE_ARTISTS), or only doodles (DOODLE_ARTISTS);
-  4. it has no colors and the doodle classifier says its linework is rough.
+  4. it has no colors and the doodle classifier says its linework is rough, or the WD EVA02 tagger tags it
+     sketch or lineart (WD_DOODLE_TAGS).
 
 Only the top of Malfoid/ and its _LostTweets/ are scanned; the H folder never gets the tag.
 Two measurements are cached per file in data/doodle_features.json, so reruns only measure new works:
@@ -36,7 +37,7 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from site_paths import HARVEST_ROOT  # noqa: E402
+from site_paths import HARVEST_ROOT, wd_tagged  # noqa: E402
 from caches import read_cache, write_cache  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
@@ -114,7 +115,12 @@ def disputed(name: str, feats: dict | None, decisions: dict) -> bool:
     return name in decisions.get("art", []) and score > 1 - DISPUTE
 
 
-def is_doodle(name: str, handle: str, text: str | None, feats: dict | None, decisions: dict) -> bool:
+# WD EVA02 tags that make a work a doodle when the classifier doesn't.
+WD_DOODLE_TAGS = {"sketch", "lineart"}
+
+
+def is_doodle(name: str, handle: str, text: str | None, feats: dict | None, decisions: dict,
+              tags: dict | None = None) -> bool:
     """Whether a scanned work is a doodle. Works the detector never scanned (the H folder's) never are."""
     if not feats:
         return False
@@ -126,7 +132,7 @@ def is_doodle(name: str, handle: str, text: str | None, feats: dict | None, deci
         return False
     if (ruled := ruling(handle, text)) is not None:
         return ruled
-    return colorless(feats) and feats.get("score", 0) >= SCORE_MIN
+    return (colorless(feats) and feats.get("score", 0) >= SCORE_MIN) or wd_tagged(tags, WD_DOODLE_TAGS)
 
 
 # ---------- measurement ----------

@@ -7,7 +7,7 @@ Two signals are measured on every still image of both sites, from the originals 
   - style: the comic probability from deepghs' anime image classifier (dghs-imgutils, run locally).
 The raw measurements are cached per file in data/comic_features.json, so reruns only measure new works.
 Run it with the project environment, which has the classifier (see tools/requirements-comics.txt).
-The yes/no decision is made from them by `detected_comic()` here, and the owner's corrections in data/comics.json
+The yes/no decision is made from them by `detected_comic()` here, or from the WD EVA02 tags (WD_COMIC_TAGS), and the owner's corrections in data/comics.json
 ("comic" and "art" lists of filenames) always win over it.
 
 Usage:
@@ -26,7 +26,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from site_paths import H_SRC  # noqa: E402
+from site_paths import H_SRC, wd_tagged  # noqa: E402
 from caches import read_cache, write_cache  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
@@ -279,12 +279,17 @@ STYLE_WITH_PANELS = 0.1
 STYLE_ALONE = 0.95
 
 
-def is_comic(name: str, feats: dict | None, decisions: dict) -> bool:
+# WD EVA02 tags that make a work a comic when the detector misses it (2koma and the like are comics too).
+WD_COMIC_TAGS = {"comic", "2koma", "3koma", "4koma", "square_4koma", "5koma"}
+
+
+def is_comic(name: str, feats: dict | None, decisions: dict, tags: dict | None = None) -> bool:
+    """The owner's marks, then the detector or the WD tags."""
     if name in decisions.get("comic", []):
         return True
     if name in decisions.get("art", []):
         return False
-    return detected_comic(feats)
+    return detected_comic(feats) or wd_tagged(tags, WD_COMIC_TAGS)
 
 
 # ---------- run ----------

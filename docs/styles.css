@@ -1666,6 +1666,93 @@ main {
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
+/* Artist suggestions drop from the Gallery search box, styled like the day picker's menu. */
+.suggest {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+  transform-origin: top;
+  transition: opacity 0.15s cubic-bezier(0.2, 0, 0, 1), transform 0.18s cubic-bezier(0.2, 0, 0, 1);
+}
+
+@starting-style {
+  .suggest {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+
+.suggest[hidden] {
+  display: none;
+}
+
+.suggest li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.suggest li[aria-selected="true"] {
+  background: var(--accent-soft);
+}
+
+.suggest-pic {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--surface-2);
+}
+
+.suggest-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+/* A tag among the Gallery's suggestions: a tag icon in place of a picture, and its number of works. */
+.suggest-tag .suggest-pic {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+
+.suggest-tag .suggest-pic svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.suggest-n {
+  margin-left: auto;
+  padding-left: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.suggest-not .suggest-name {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
 .select {
   position: relative;
   display: inline-flex;
@@ -1779,8 +1866,406 @@ main {
 
 .chip-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+
+/* The Gallery's Tags menu: a button in the search row, beside the Danbooru dropdown, and the menu it drops. */
+.tags-field {
+  position: relative;
+  align-self: flex-end;
+}
+
+.tags-field[hidden] {
+  display: none;
+}
+
+.tags-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 46px;
+  padding: 0 18px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.tags-btn .label-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.tags-btn:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+}
+
+.tags-btn:focus-visible {
+  border-color: var(--accent);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.tags-btn[aria-expanded="true"],
+.tags-btn.has-tags {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.tags-btn[aria-expanded="true"] {
+  background: var(--accent-soft);
+}
+
+.tag-pop {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 6px);
+  left: 0;
+  width: min(520px, calc(100vw - 2 * var(--gutter)));
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+  transform-origin: top left;
+  transition: opacity 0.15s cubic-bezier(0.2, 0, 0, 1), transform 0.18s cubic-bezier(0.2, 0, 0, 1);
+}
+
+@starting-style {
+  .tag-pop {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+
+.tag-pop[hidden] {
+  display: none;
+}
+
+.tag-find-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tag-find-row .tag-find {
+  flex: 1;
+}
+
+.tag-find input {
+  width: 100%;
+  height: 40px;
+  padding: 0 14px 0 40px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+}
+
+.tag-find .field-icon {
+  left: 13px;
+  width: 16px;
+  height: 16px;
+}
+
+.tag-find input:focus {
+  border-color: var(--accent);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--accent-soft);
+  background: var(--surface);
+}
+
+.tag-find input::placeholder {
+  color: var(--muted);
+  opacity: 0.8;
+}
+
+/* The tags left out of the menu, named on hover. */
+.tag-help {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  outline: none;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: help;
+}
+
+.tag-help:hover,
+.tag-help:focus {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.tag-tip {
+  position: absolute;
+  z-index: 2;
+  top: calc(100% + 8px);
+  right: -4px;
+  width: min(300px, calc(100vw - 48px));
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 25%);
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 400;
+  line-height: 1.45;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-4px);
+  transition: opacity 0.15s, transform 0.15s, visibility 0.15s;
+  pointer-events: none;
+}
+
+.tag-help:hover .tag-tip,
+.tag-help:focus .tag-tip {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+}
+
+.tag-groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0 6px;
+}
+
+.tag-groups[hidden] {
+  display: none;
+}
+
+.tag-groups button {
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13.5px;
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+
+.tag-groups button:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  color: var(--text);
+}
+
+.tag-groups button[aria-selected="true"] {
+  border-color: var(--accent-soft);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.tag-list {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-auto-rows: 36px;
+  gap: 2px 8px;
+  max-height: calc(8 * 38px);
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+.tag-list li {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  border-radius: 8px;
+}
+
+.tag-list li:hover,
+.tag-list li:focus-within {
+  background: var(--surface-2);
+}
+
+.tag-add {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 36px;
+  padding: 0 4px 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tag-add:focus-visible,
+.tag-not:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.tag-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tag-n {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tag-tick {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0;
+}
+
+.tag-list li.on .tag-add {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.tag-list li.on .tag-tick {
+  opacity: 1;
+}
+
+.tag-list li.off .tag-name {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+/* Hides the works with the tag; shown on hover, and always on touch screens. */
+.tag-not {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-right: 4px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s, color 0.12s;
+}
+
+.tag-list li:hover .tag-not,
+.tag-not:focus-visible,
+.tag-list li.off .tag-not {
+  opacity: 1;
+}
+
+.tag-not:hover,
+.tag-list li.off .tag-not {
+  color: var(--tl-red);
+}
+
+@media (hover: none) {
+  .tag-not {
+    opacity: 1;
+  }
+}
+
+.tag-list li.tag-empty {
+  grid-column: 1 / -1;
+  padding: 0 10px;
+  background: none;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* Picked tags sit on their own line under the count; hidden ones are struck through. */
+#tag-chips {
+  flex-basis: 100%;
+}
+
+/* Ends the chips once two or more filters are set; quieter than a chip, so it never reads as one. */
+.clear-filters {
+  height: 32px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.clear-filters:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+.clear-filters:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.chip.chip-not {
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+.chip-not .chip-text {
+  text-decoration: line-through;
+}
+
+@media (max-width: 640px) {
+  /* On phones the menu spans the search row, under the button. */
+  #toolbar .search-row {
+    position: relative;
+  }
+
+  .tags-field {
+    position: static;
+  }
+
+  .tag-pop {
+    right: 0;
+    width: auto;
+  }
+
+  .tag-list {
+    grid-template-columns: 1fr;
+  }
 }
 
 .chip {
@@ -1821,6 +2306,7 @@ main {
   color: var(--accent);
   font-size: 14px;
   font-weight: 600;
+  white-space: nowrap;
   text-decoration: none;
 }
 
@@ -2823,6 +3309,107 @@ main {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+/* The work's tags under the buttons, folded by default; each one searches the Gallery for it. */
+.viewer-tag-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  margin-top: 22px;
+  padding: 16px 0 0;
+  border: 0;
+  border-top: 1px solid rgb(255 255 255 / 8%);
+  background: none;
+  color: #8e9893;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.viewer-tag-toggle[hidden],
+.viewer-tag-groups[hidden] {
+  display: none;
+}
+
+.viewer-tag-toggle:hover {
+  color: #e8ece9;
+}
+
+.viewer-tag-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.viewer-tag-toggle svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 0.15s;
+}
+
+.viewer-tag-toggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.viewer-tag-groups {
+  margin-top: 12px;
+}
+
+.viewer-tag-groups h3 {
+  margin: 14px 0 6px;
+  color: #8e9893;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.viewer-tag-groups h3:first-child {
+  margin-top: 0;
+}
+
+.viewer-tag-groups ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.viewer-tag-groups button {
+  min-height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: #262c29;
+  color: #e8ece9;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.viewer-tag-groups .tag-score {
+  margin-left: 6px;
+  color: #8e9893;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.viewer-tag-groups button:hover {
+  background: #323a36;
+}
+
+.viewer-tag-groups button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .btn {

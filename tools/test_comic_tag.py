@@ -6,6 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_malfoid_gallery as build  # noqa: E402
+import detect_comics  # noqa: E402
 
 
 def works(*spec, tweet="2100000000000000001"):
@@ -108,3 +109,14 @@ class ImageCountComicTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WdComicTest(unittest.TestCase):
+    def test_wd_comic_and_koma_tags_make_a_comic(self):
+        for tag in ("comic", "2koma", "4koma"):
+            self.assertTrue(detect_comics.is_comic("a.jpg", None, {}, {tag: 0.6}), tag)
+        self.assertFalse(detect_comics.is_comic("a.jpg", None, {}, {"comic": 0.3}))
+        self.assertFalse(detect_comics.is_comic("a.jpg", None, {}, {"speech_bubble": 0.9}))
+
+    def test_owner_art_mark_beats_wd_tags(self):
+        self.assertFalse(detect_comics.is_comic("a.jpg", None, {"art": ["a.jpg"]}, {"comic": 0.9}))

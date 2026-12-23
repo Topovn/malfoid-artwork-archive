@@ -50,6 +50,9 @@
   // The Posted filter's rolling ranges, as [newest, oldest] days ago with today as day 1.
   // Last 30 days starts where Last 7 days ends, so the two never share a work (nor do their home shelves).
   const ROLLING_RANGES = { "7d": [1, 7], "30d": [8, 30] };
+  // The Posted filter's admin-only range: every tweet before the day (on the site's clock) of REDTENERI's first post.
+  const PRE_REDTENERI = "preredteneri";
+  const REDTENERI_DAY = "2026-09-23";
   const SHUFFLE_SIZE = 50; // works shown in the Shuffle view, one per artist
   const LONG_VIDEO = 30; // videos this many seconds or longer count as Videos (see isVideo)
   const VIDEO_ARTISTS = new Set(["alessandro49472"]); // every work by these artists counts as Videos
@@ -75,6 +78,7 @@
   ]);
   const TIMEZONE = "Australia/Sydney"; // days on the timeline, as in the original dashboard
   const TIMELINE_START = "2026-09-01";
+  const ON_THIS_DAY_FROM = new Date("2026-09-23T00:00+10:00"); // On This Day leaves out works posted before this moment, midnight in Sydney
   const SHUFFLE_WEEKS_FROM = "2026-09-28"; // Shuffle's week picker starts here; earlier weeks hold too few works
   const TIMELINE_VIEW_END = "2026-10-01"; // the Timeline tab covers the early days, before the October wave
   const TIMELINE_BIG_BEFORE = "2026-09-27"; // days before this show their works at the early years' larger size
@@ -87,6 +91,7 @@
     heroMeta: $("#hero-meta"),
     lostNote: $("#lost-note"),
     q: $("#q"),
+    qSuggest: $("#q-suggest"),
     likes: $("#likes"),
     followers: $("#followers"),
     rating: $("#rating"),
@@ -106,9 +111,19 @@
     pager: $("#pager"),
     count: $("#count"),
     activeArtist: $("#active-artist"),
+    tagChips: $("#tag-chips"),
+    tagsField: $("#tags-field"),
+    tagsBtn: $("#tags-btn"),
+    tagsBtnLabel: $("#tags-btn-label"),
+    tagPop: $("#tag-pop"),
+    tagQ: $("#tag-q"),
+    tagHelpTip: $("#tag-help-tip"),
+    tagGroups: $("#tag-groups"),
+    tagList: $("#tag-list"),
     grid: $("#grid"),
     empty: $("#empty"),
     artistQ: $("#artist-q"),
+    artistSuggest: $("#artist-q-suggest"),
     artistSort: $("#artist-sort"),
     artistFollowers: $("#artist-followers"),
     artistComics: $("#artist-comics"),
@@ -134,6 +149,8 @@
     viewerDanbooru: $("#viewer-danbooru"),
     viewerExtra: $("#viewer-extra"),
     viewerMore: $("#viewer-more"),
+    viewerTagToggle: $("#viewer-tag-toggle"),
+    viewerTagGroups: $("#viewer-tag-groups"),
     viewerNote: $("#viewer-note"),
     viewerMetaToggle: $("#viewer-meta-toggle"),
     prev: $("#prev"),
@@ -154,7 +171,7 @@
     malfoidverse: "Other Malfoid fan-made websites",
     about: "About",
   };
-  const state = { q: "", artist: "", likes: "", date: "", followers: "", rating: "", kind: "", sort: "shuffle", daySort: "shuffle", day: 0, seed: 0, week: "", page: 1, emotePages: {}, view: DEFAULT_VIEW };
+  const state = { q: "", artist: "", likes: "", date: "", followers: "", rating: "", kind: "", tags: [], notTags: [], notArtists: [], sort: "shuffle", daySort: "shuffle", day: 0, seed: 0, week: "", page: 1, emotePages: {}, view: DEFAULT_VIEW };
   const PER_PAGE_OPTIONS = [50, 100, 150, 200, 250, 300];
   const DEFAULT_PER_PAGE = 100;
   // Gallery "Likes" filter: at least the first number and fewer than the second. Works without a count match none.
@@ -216,6 +233,8 @@
     if (adminView) {
       for (const [value, label] of Object.entries(GEM_FILTERS)) el.likes.add(new Option(label, value));
       el.likes.value = state.likes;
+      el.date.add(new Option("Pre-Redteneri", PRE_REDTENERI));
+      el.date.value = state.date;
     }
     btn.setAttribute("aria-pressed", String(!visitorView));
     btn.setAttribute("aria-label", "Admin view");
@@ -238,6 +257,8 @@
   let artistStats = new Map(); // lowercased handle -> {key, handle, count, latest, cover}
   const formerHandles = new Map(); // lowercased former handle -> lowercased current handle
   const resolveHandle = (h) => formerHandles.get(h) || h;
+  let avatarKeys = new Set(); // lowercased handles with an X profile picture in avatars/
+  const avatarUrl = (key) => "avatars/" + encodeURIComponent(key) + ".webp";
   let filtered = [];
   let shuffleList = [];
   let dayList = [];
@@ -315,6 +336,12 @@
   const canDownload = (it) => localMedia || Boolean(CONFIG.useReleases && releaseBase && it.u);
   const tweetUrl = (it) => (it.t ? `https://x.com/${encodeURIComponent(it.a)}/status/${it.t}` : "");
   const profileUrl = (it) => `https://x.com/${encodeURIComponent(it.a)}`;
+  // An artist's Danbooru tag; the viewer's @handle links there when their X account is gone.
+  const booruArtistUrl = (tag) => `https://danbooru.donmai.us/posts?tags=${encodeURIComponent(tag)}`;
+  const artistUrl = (it) => {
+    const s = artistStats.get(it._al);
+    return s?.gone && s.booru ? booruArtistUrl(s.booru) : profileUrl(it);
+  };
   const isSafeUrl = (u) => /^https?:\/\//i.test(u);
 
   // ---------- Paging and seeded randomness ----------
@@ -373,6 +400,13 @@
     state.followers = p.get("followers") || "";
     state.rating = p.get("rating") || "";
     state.kind = p.get("type") || "";
+    // Tag names as in the menu's list, Danbooru-style: "apple -coat" shows works with an apple and without a coat.
+    const tagWords = [...new Set((p.get("tags") || "").split(/\s+/).filter(Boolean))];
+    state.tags = tagWords.filter((t) => !t.startsWith("-"));
+    state.notTags = tagWords.filter((t) => t.startsWith("-")).map((t) => t.slice(1)).filter((t) => t && !state.tags.includes(t));
+    dropUnknownTags();
+    // Artists hidden with "-@handle", as lowercased handles, current or former.
+    state.notArtists = [...new Set((p.get("hide") || "").toLowerCase().split(/\s+/).filter(Boolean))];
     const legacyRandom = p.get("sort") === "random";
     state.sort = p.get("sort") || "shuffle";
     comicArtistBefore = p.has("sort") ? null : false; // a link that names its order keeps it
@@ -384,7 +418,7 @@
     // Old links named a month relative to the day they were opened.
     if (state.date === "month") state.date = thisMonth();
     if (state.date === "lastmonth") state.date = shiftMonth(thisMonth(), -1);
-    if (!Object.hasOwn(ROLLING_RANGES, state.date) && !postedMonths().includes(state.date)) state.date = "";
+    if (!Object.hasOwn(ROLLING_RANGES, state.date) && state.date !== PRE_REDTENERI && !postedMonths().includes(state.date)) state.date = "";
     if (!Object.hasOwn(FOLLOWER_RANGES, state.followers)) state.followers = "";
     if (state.rating !== "none" && !Object.hasOwn(RATING_NAMES, state.rating)) state.rating = "";
     const seed = Number(p.get("seed"));
@@ -393,7 +427,7 @@
     const page = Number(p.get("page"));
     state.page = Number.isInteger(page) && page >= 1 ? page : 1; // clamped to the last page once results are known
     const hash = location.hash.slice(1).replace(/^websites$/, "malfoidverse").replace(/^random$/, "shuffle"); // old addresses
-    const hasFilters = ["q", "artist", "likes", "date", "followers", "rating", "type", "sort", "page"].some((k) => p.has(k));
+    const hasFilters = ["q", "artist", "likes", "date", "followers", "rating", "type", "tags", "hide", "sort", "page"].some((k) => p.has(k));
     state.view = legacyRandom ? "shuffle" : VIEWS.includes(hash) ? hash : hasFilters ? "gallery" : DEFAULT_VIEW;
     if (state.view === "shuffle" && !state.seed) state.seed = newSeed();
     // On This Day's address names its own order; the Gallery's goes back to Random.
@@ -424,6 +458,8 @@
       if (state.followers) p.set("followers", state.followers);
       if (state.rating) p.set("rating", state.rating);
       if (state.kind) p.set("type", state.kind);
+      if (state.tags.length || state.notTags.length) p.set("tags", [...state.tags, ...state.notTags.map((t) => "-" + t)].join(" "));
+      if (state.notArtists.length) p.set("hide", state.notArtists.join(" "));
       if (state.sort !== "shuffle") p.set("sort", state.sort);
       if (state.page > 1) p.set("page", state.page);
     }
@@ -503,9 +539,14 @@
     const [minLikes, maxLikes] = LIKE_RANGES[state.likes] || [];
     const [minFollowers, maxFollowers] = FOLLOWER_RANGES[state.followers] || [];
     const [fromDay, toDay] = dateRange(state.date) || [];
+    // Until data/tags.json arrives no tag is known; loadTags filters again once it does.
+    const withTags = state.tags.map((t) => tagByName.get(t)?.id).filter((id) => id != null);
+    const withoutTags = state.notTags.map((t) => tagByName.get(t)?.id).filter((id) => id != null);
+    const hiddenArtists = new Set(state.notArtists.map(resolveHandle));
 
     const out = items.filter((it) => {
       if (artist && it._al !== artist) return false;
+      if (hiddenArtists.has(it._al)) return false;
       const likes = it.v ?? (it.e || undefined); // a lost tweet's hidden 0 means unknown, so it fits no range
       if (Object.hasOwn(GEM_FILTERS, state.likes)) {
         if (!gemTweets[state.likes].has(it.t)) return false;
@@ -520,6 +561,8 @@
       }
       if (state.rating && (state.rating === "none" ? !!it.r : it.r !== state.rating)) return false;
       if (!ofKind(it, state.kind)) return false;
+      if (withTags.length && !(it._g && withTags.every((id) => it._g.has(id)))) return false;
+      if (it._g && withoutTags.some((id) => it._g.has(id))) return false;
       if (q) {
         // An exact former handle finds the whole artist, including works saved under the new handle.
         if (exact) return exactHandle ? it._al === resolveHandle(q) : it._al.startsWith(q) || it._ao.startsWith(q);
@@ -553,7 +596,7 @@
     filtered = out;
 
     // Any change to what is shown, or its order, starts again from page 1.
-    const key = [state.q, state.artist, state.likes, state.date, state.followers, state.rating, state.kind, state.sort, state.sort === "shuffle" ? gallerySeed : 0].join("\u0000");
+    const key = [state.q, state.artist, state.likes, state.date, state.followers, state.rating, state.kind, state.tags.join(" "), state.notTags.join(" "), state.notArtists.join(" "), state.sort, state.sort === "shuffle" ? gallerySeed : 0].join("\u0000");
     if (lastFilterKey !== null && key !== lastFilterKey) state.page = 1;
     lastFilterKey = key;
 
@@ -561,13 +604,14 @@
     const artistsShown = new Set(out.map((it) => it._al)).size;
     el.count.textContent =
       out.length === items.length
-        ? `${total} works by ${numberFmt.format(totalArtists())} artists`
+        ? `${total} works · ${numberFmt.format(totalArtists())} artists`
         : state.artist
           ? `${numberFmt.format(out.length)} of ${total} works` // the artist chip already names the one artist
           : `${numberFmt.format(out.length)} of ${total} works · ${plural(artistsShown, "artist", "artists")}`;
     el.empty.hidden = out.length > 0;
 
     renderChips();
+    renderTagFilters();
     renderPage();
   }
 
@@ -647,6 +691,11 @@
     window.scrollTo({ top: countLine.getBoundingClientRect().top + window.scrollY - bar - 16 });
   }
 
+  // Danbooru's cardboard-box logo, drawn in one color.
+  const DANBOORU_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" stroke="currentColor" stroke-width="1.4"'
+    + ' stroke-linejoin="round"><path fill="none" d="M1.5 14.5V4.25L4.25 1.5H14.5v10.25l-2.75 2.75z"/>'
+    + '<path fill="none" d="M1.5 4.5h10v10M14.5 1.5l-3 3"/></svg>';
+
   // The site icon's speech bubble. These artists' gallery pages have their own line; everywhere else shows the usual one.
   const ARTIST_QUOTES = {
     topovn: "You are viewing the artworks from the creator of this site himself, Potter",
@@ -703,7 +752,7 @@
       el.activeArtist.append(chip);
     }
     if (state.artist) {
-      const stats = artistStats.get(state.artist.toLowerCase());
+      const stats = artistStats.get(resolveHandle(state.artist.toLowerCase()));
       const chip = document.createElement("span");
       chip.className = "chip";
       chip.textContent = "@" + (stats ? stats.handle : state.artist);
@@ -714,16 +763,19 @@
       x.addEventListener("click", () => setArtist(""));
       chip.append(x);
       el.activeArtist.append(chip);
-      if (!stats?.gone) {
+      // The X profile while the account exists, and the artist's Danbooru tag when they have one.
+      const link = (href, label, html) => {
         const a = document.createElement("a");
         a.className = "chip-profile";
-        a.href = profileUrl({ a: stats ? stats.handle : state.artist });
+        a.href = href;
         a.target = "_blank";
         a.rel = "noopener noreferrer";
-        a.setAttribute("aria-label", "Twitter profile");
-        a.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M23.953 4.57a10 10 0 01-2.825.775 4.958 4.958 0 002.163-2.723c-.951.555-2.005.959-3.127 1.184a4.92 4.92 0 00-8.384 4.482C7.69 8.095 4.067 6.13 1.64 3.162a4.822 4.822 0 00-.666 2.475c0 1.71.87 3.213 2.188 4.096a4.904 4.904 0 01-2.228-.616v.06a4.923 4.923 0 003.946 4.827 4.996 4.996 0 01-2.212.085 4.936 4.936 0 004.604 3.417 9.867 9.867 0 01-6.102 2.105c-.39 0-.779-.023-1.17-.067a13.995 13.995 0 007.557 2.209c9.053 0 13.998-7.496 13.998-13.985 0-.21 0-.42-.015-.63A9.935 9.935 0 0024 4.59z"/></svg>Profile ↗';
+        a.setAttribute("aria-label", label);
+        a.innerHTML = html;
         el.activeArtist.append(a);
-      }
+      };
+      if (!stats?.gone) link(profileUrl({ a: stats ? stats.handle : state.artist }), "Twitter profile", '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M23.953 4.57a10 10 0 01-2.825.775 4.958 4.958 0 002.163-2.723c-.951.555-2.005.959-3.127 1.184a4.92 4.92 0 00-8.384 4.482C7.69 8.095 4.067 6.13 1.64 3.162a4.822 4.822 0 00-.666 2.475c0 1.71.87 3.213 2.188 4.096a4.904 4.904 0 01-2.228-.616v.06a4.923 4.923 0 003.946 4.827 4.996 4.996 0 01-2.212.085 4.936 4.936 0 004.604 3.417 9.867 9.867 0 01-6.102 2.105c-.39 0-.779-.023-1.17-.067a13.995 13.995 0 007.557 2.209c9.053 0 13.998-7.496 13.998-13.985 0-.21 0-.42-.015-.63A9.935 9.935 0 0024 4.59z"/></svg>Profile ↗');
+      if (stats?.booru) link(booruArtistUrl(stats.booru), "Danbooru artist tag", DANBOORU_ICON + "Danbooru ↗");
     }
     el.activeArtist.hidden = !el.activeArtist.children.length;
     renderQuote();
@@ -731,10 +783,278 @@
 
   function setArtist(handle) {
     state.artist = handle;
+    if (handle) state.notArtists = state.notArtists.filter((h) => resolveHandle(h) !== resolveHandle(handle.toLowerCase()));
     if (handle) state.q = "";
     syncControls();
     applyFilters();
     writeUrl(undefined, true);
+  }
+
+  // ---------- Tags ----------
+
+  // The Gallery's Tags menu and each work's tags, from data/tags.json (tools/tag_index.py): the WD EVA02 tags plus the
+  // Danbooru post's tags. It is large, so it loads once the Gallery or the viewer first needs it, after the manifest.
+  let tagList = []; // { id, name, label, group, n }, most works first
+  let tagGroups = []; // [key, label] of the groups that have tags
+  const tagByName = new Map();
+  let tagGroup = "";
+  // The menu's order: sorted when a group, a search or the menu opens, then kept while tags are picked, so rows stay put.
+  const tagOrder = { view: "", ids: [] };
+  let viewerTagsOpen = false; // folded each time the viewer opens; kept while stepping through works
+  let tagsLoad = null;
+
+  function needTags() {
+    if (!tagsLoad && items.length) tagsLoad = loadTags();
+    return tagsLoad;
+  }
+
+  async function loadTags() {
+    let data;
+    try {
+      const res = await fetch(dataUrl("data/tags.json"));
+      if (!res.ok) throw new Error(res.status);
+      data = await res.json();
+    } catch {
+      el.tagsField.hidden = true;
+      return;
+    }
+    tagList = data.list.map(([name, group, n], id) => ({ id, name, label: name.replace(/_/g, " "), group, n }));
+    for (const t of tagList) tagByName.set(t.name, t);
+    tagGroups = data.groups.filter(([key]) => tagList.some((t) => t.group === key));
+    tagGroup = tagGroups[0]?.[0] || "";
+    for (const it of items) if (data.works[it.f]) it._g = new Set(data.works[it.f]);
+    // The owner's full copy also has each tag's WD confidence, in the order of the work's tag numbers.
+    if (data.scores) {
+      for (const it of items) {
+        const sc = data.scores[it.f];
+        if (sc) it._gs = new Map(data.works[it.f].map((id, i) => [id, sc[i]]));
+      }
+    }
+    el.tagHelpTip.textContent = `Not listed since nearly every work has these tags: ${data.omitted.join(", ")}`;
+    el.tagGroups.replaceChildren(
+      ...tagGroups.map(([key, label]) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.setAttribute("role", "tab");
+        b.dataset.group = key;
+        b.textContent = label;
+        b.addEventListener("click", () => {
+          tagGroup = key;
+          renderTagMenu();
+        });
+        return b;
+      }),
+    );
+    dropUnknownTags();
+    // A tag search linked or picked before the tags arrived; the first load waits for them instead (see boot).
+    if (lastFilterKey !== null && (state.tags.length || state.notTags.length)) applyFilters();
+    if (el.viewer.open && viewerList[viewerIndex]) renderViewerTags(viewerList[viewerIndex]);
+  }
+
+  // Old links may name a tag the menu no longer lists.
+  function dropUnknownTags() {
+    if (!tagList.length) return;
+    state.tags = state.tags.filter((t) => tagByName.has(t));
+    state.notTags = state.notTags.filter((t) => tagByName.has(t));
+  }
+
+  // Filters "Clear all" removes: all but the category tabs, the order and the page size. It shows once there are two.
+  function activeFilterCount() {
+    const set = [state.q.trim(), state.artist, state.likes, state.date, state.followers, state.rating].filter(Boolean);
+    return set.length + state.tags.length + state.notTags.length + state.notArtists.length;
+  }
+
+  function clearFilters() {
+    clearTimeout(searchTimer);
+    artistBeforeSearch = "";
+    Object.assign(state, { q: "", artist: "", likes: "", date: "", followers: "", rating: "", tags: [], notTags: [], notArtists: [] });
+    syncControls();
+    applyFilters();
+    writeUrl(undefined, true); // one history step, so Back brings them all back
+    el.q.focus();
+  }
+
+  function setTags(tags, notTags) {
+    state.tags = tags;
+    state.notTags = notTags;
+    applyFilters();
+    writeUrl(undefined, true);
+  }
+
+  // Picked tags as chips on their own line, the hidden ones struck through, and their number on the Tags button.
+  function renderTagFilters() {
+    const chip = (name, not) => {
+      const label = tagByName.get(name)?.label || name.replace(/_/g, " ");
+      const c = document.createElement("span");
+      c.className = not ? "chip chip-not" : "chip";
+      const text = document.createElement("span");
+      text.className = "chip-text";
+      text.textContent = label;
+      const x = document.createElement("button");
+      x.type = "button";
+      x.setAttribute("aria-label", "Remove " + label);
+      x.textContent = "✕";
+      x.addEventListener("click", () => setTags(state.tags.filter((t) => t !== name), state.notTags.filter((t) => t !== name)));
+      c.append(text, x);
+      return c;
+    };
+    // Hidden artists follow the hidden tags, struck through the same way.
+    const artistChip = (key) => {
+      const label = "@" + (artistStats.get(resolveHandle(key))?.handle || key);
+      const c = document.createElement("span");
+      c.className = "chip chip-not";
+      const text = document.createElement("span");
+      text.className = "chip-text";
+      text.textContent = label;
+      const x = document.createElement("button");
+      x.type = "button";
+      x.setAttribute("aria-label", "Show " + label);
+      x.textContent = "✕";
+      x.addEventListener("click", () => {
+        state.notArtists = state.notArtists.filter((h) => h !== key);
+        applyFilters();
+        writeUrl(undefined, true);
+      });
+      c.append(text, x);
+      return c;
+    };
+    el.tagChips.replaceChildren(
+      ...state.tags.map((t) => chip(t, false)),
+      ...state.notTags.map((t) => chip(t, true)),
+      ...state.notArtists.map(artistChip),
+    );
+    if (activeFilterCount() >= 2) {
+      const clear = document.createElement("button");
+      clear.type = "button";
+      clear.className = "clear-filters";
+      clear.textContent = "Clear all";
+      clear.addEventListener("click", clearFilters);
+      el.tagChips.append(clear);
+    }
+    el.tagChips.hidden = !el.tagChips.children.length;
+    const n = state.tags.length + state.notTags.length;
+    el.tagsBtnLabel.textContent = n ? `Tags (${n})` : "Tags";
+    el.tagsBtn.classList.toggle("has-tags", n > 0);
+    if (!el.tagPop.hidden) renderTagMenu();
+  }
+
+  // Counts are within the current results, so the menu only offers tags that narrow them.
+  function renderTagMenu() {
+    const counts = new Map();
+    for (const it of filtered) if (it._g) for (const id of it._g) counts.set(id, (counts.get(id) || 0) + 1);
+    const find = el.tagQ.value.trim().replace(/^-/, "").trim().toLowerCase().replace(/_/g, " "); // "-tag" finds tag too
+    const view = find ? "find:" + find : "group:" + tagGroup;
+    if (tagOrder.view !== view) {
+      tagOrder.view = view;
+      tagOrder.ids = tagList
+        .filter((t) => (find ? t.label.includes(find) : t.group === tagGroup))
+        .sort((a, b) => (counts.get(b.id) || 0) - (counts.get(a.id) || 0) || a.id - b.id)
+        .map((t) => t.id);
+    }
+    const picked = (t) => state.tags.includes(t.name) || state.notTags.includes(t.name);
+    const shown = tagOrder.ids.map((id) => tagList[id]).filter((t) => picked(t) || (counts.get(t.id) && counts.get(t.id) < filtered.length));
+
+    el.tagGroups.hidden = !!find;
+    for (const b of el.tagGroups.children) b.setAttribute("aria-selected", String(b.dataset.group === tagGroup));
+    const keep = el.tagList.dataset.view === view ? el.tagList.scrollTop : 0;
+    el.tagList.dataset.view = view;
+    el.tagList.replaceChildren(...shown.map((t) => tagRow(t, counts.get(t.id) || 0)));
+    if (!shown.length) {
+      const li = document.createElement("li");
+      li.className = "tag-empty";
+      li.textContent = find ? "No tags match" : "No more tags here";
+      el.tagList.append(li);
+    }
+    el.tagList.scrollTop = keep;
+  }
+
+  function tagRow(t, n) {
+    const on = state.tags.includes(t.name);
+    const off = state.notTags.includes(t.name);
+    const li = document.createElement("li");
+    li.dataset.name = t.name;
+    li.className = on ? "on" : off ? "off" : "";
+    const add = document.createElement("button");
+    add.type = "button";
+    add.className = "tag-add";
+    add.setAttribute("aria-pressed", String(on));
+    add.innerHTML = '<svg class="tag-tick" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg><span class="tag-name"></span><span class="tag-n"></span>';
+    add.querySelector(".tag-name").textContent = t.label;
+    add.querySelector(".tag-n").textContent = off ? "" : numberFmt.format(n);
+    add.addEventListener("click", () => toggleTag(t.name, false));
+    const not = document.createElement("button");
+    not.type = "button";
+    not.className = "tag-not";
+    not.textContent = "−";
+    not.title = "Hide works with this tag";
+    not.setAttribute("aria-label", "Hide works tagged " + t.label);
+    not.setAttribute("aria-pressed", String(off));
+    not.addEventListener("click", () => toggleTag(t.name, true));
+    li.append(add, not);
+    return li;
+  }
+
+  // A tag is shown, hidden or neither; picking one side drops the other.
+  function toggleTag(name, not) {
+    const mine = not ? state.notTags : state.tags;
+    const has = mine.includes(name);
+    const next = has ? mine.filter((t) => t !== name) : [...mine, name];
+    const other = (not ? state.tags : state.notTags).filter((t) => t !== name);
+    // Keeps the clicked row under the pointer while rows above it come and go.
+    const at = () => el.tagList.querySelector(`li[data-name="${CSS.escape(name)}"]`);
+    const offset = at() ? at().offsetTop - el.tagList.scrollTop : null;
+    if (not) setTags(other, next);
+    else setTags(next, other);
+    if (offset != null && at()) el.tagList.scrollTop = at().offsetTop - offset;
+  }
+
+  function openTagMenu(open) {
+    if (open === !el.tagPop.hidden) return;
+    el.tagPop.hidden = !open;
+    el.tagsBtn.setAttribute("aria-expanded", String(open));
+    el.tagQ.value = "";
+    if (!open) return;
+    tagOrder.view = "";
+    renderTagMenu();
+    el.tagQ.focus();
+  }
+
+  // The work's tags under the viewer's buttons, grouped as in the menu; each one searches the Gallery for it.
+  function renderViewerTags(it) {
+    const ids = it._g ? [...it._g] : [];
+    const parts = [];
+    for (const [key, label] of tagGroups) {
+      const tags = ids.map((id) => tagList[id]).filter((t) => t.group === key).sort((a, b) => b.n - a.n);
+      if (!tags.length) continue;
+      const ul = document.createElement("ul");
+      ul.append(
+        ...tags.map((t) => {
+          const li = document.createElement("li");
+          const b = document.createElement("button");
+          b.type = "button";
+          b.textContent = t.label;
+          // The tag's WD confidence, in the owner's view; a tag from Danbooru that WD scored under 0.2 has none.
+          if (it._gs) {
+            const score = document.createElement("span");
+            score.className = "tag-score";
+            const v = it._gs.get(t.id);
+            score.textContent = v == null ? "<0.2" : v.toFixed(2);
+            b.append(score);
+          }
+          b.addEventListener("click", () => galleryFromViewer(it, { tags: [t.name] }));
+          li.append(b);
+          return li;
+        }),
+      );
+      const h = document.createElement("h3");
+      h.textContent = label;
+      parts.push(h, ul);
+    }
+    el.viewerTagGroups.replaceChildren(...parts);
+    el.viewerTagToggle.hidden = !ids.length;
+    el.viewerTagToggle.setAttribute("aria-expanded", String(viewerTagsOpen));
+    el.viewerTagToggle.firstElementChild.textContent = `${viewerTagsOpen ? "Hide" : "Show"} ${plural(ids.length, "tag", "tags")}`;
+    el.viewerTagGroups.hidden = !ids.length || !viewerTagsOpen;
   }
 
   function showGallery(changes) {
@@ -1342,7 +1662,7 @@
   }
 
   // ---------- On This Day ----------
-  // Works posted on today's day of the month (or the day picked by the calendar button) since Malfoid began, by the
+  // Works posted on today's day of the month (or the day picked by the calendar button) since ON_THIS_DAY_FROM, by the
   // visitor's own clock, one shelf per month, newest first. One card per tweet, as in Shuffle; the Order applies inside every month, and the viewer steps through them all.
   el.daySort.append(...[...el.sort.options].map((o) => o.cloneNode(true)));
   const dayMonthName = new Intl.DateTimeFormat("en-GB", { month: "short", year: "numeric" }); // "Sept 2026"
@@ -1424,13 +1744,12 @@
       b.classList.toggle("today", Number(b.dataset.day) === now.getDate());
     }
     el.dayPickBtn.classList.toggle("picked", state.day > 0);
-    const from = TIMELINE_START.slice(0, 7);
     const byMonth = new Map();
     for (const it of items.slice().sort(workOrder(state.daySort, daySeed))) {
       if (!it.p || (it.t && tweetPages.get(it.t)[0] !== it)) continue;
       const posted = new Date(it.p);
+      if (posted.getDate() !== day || posted < ON_THIS_DAY_FROM) continue;
       const month = localMonth(posted);
-      if (posted.getDate() !== day || month < from) continue;
       if (!byMonth.has(month)) byMonth.set(month, []);
       byMonth.get(month).push(it);
     }
@@ -1535,6 +1854,8 @@
     const it = list[index];
     resetGestures();
     el.viewer.classList.toggle("bare", Boolean(it._bare));
+    if (!el.viewer.open) viewerTagsOpen = false;
+    needTags();
     renderViewer(it);
     if (!el.viewer.open) {
       el.viewer.showModal();
@@ -1843,6 +2164,7 @@
   }
 
   function renderViewer(it) {
+    renderViewerTags(it);
     if (it._early) return renderEarlyViewer(it);
     el.viewerArtist.hidden = false;
     el.viewerExtra.hidden = true;
@@ -1879,7 +2201,7 @@
     renderPages(it);
 
     el.viewerArtist.textContent = "@" + it.a;
-    el.viewerArtist.href = profileUrl(it);
+    el.viewerArtist.href = artistUrl(it);
     const link = linkFor(it);
     el.viewerLink.hidden = !link;
     if (link) {
@@ -1936,7 +2258,7 @@
     const stats = artistStats.get(it._al);
     const n = stats ? stats.count : 1;
     // Inside this artist's own view the shortcut would lead nowhere new, so it hides.
-    el.viewerMore.hidden = state.view === "gallery" && state.artist.toLowerCase() === it._al;
+    el.viewerMore.hidden = state.view === "gallery" && resolveHandle(state.artist.toLowerCase()) === it._al;
     setLabel(el.viewerMore, `All ${plural(n, "work", "works")} by @${it.a}`, `All ${plural(n, "work", "works")}`);
 
     el.prev.disabled = !stepTarget(-1);
@@ -2069,21 +2391,28 @@
   el.prev.addEventListener("click", () => slideStep(-1));
   el.next.addEventListener("click", () => slideStep(1));
   $("#close").addEventListener("click", closeViewer);
-  el.viewerMore.addEventListener("click", () => {
-    const it = viewerList[viewerIndex];
+  // Leaves the viewer for the Gallery with `changes` and no other filter, so nothing hides the work; the sort order stays.
+  function galleryFromViewer(it, changes) {
     viewerReturnFocus = null;
-    // "All N works" means all of them: drop every filter that would hide some, keeping only the sort order.
-    const all = { artist: it.a, q: "", likes: "", date: "", followers: "", rating: "", kind: "" };
+    const all = { artist: "", q: "", likes: "", date: "", followers: "", rating: "", kind: "", tags: [], notTags: [], notArtists: [], ...changes };
     if (state.view === "gallery") {
       Object.assign(state, all);
-      setArtist(it.a);
+      syncControls();
+      applyFilters();
+      writeUrl(undefined, true);
     } else {
       showGallery(all);
     }
     // The close handler scrolls back to this work in the new list.
     viewerList = viewerBase = filtered;
     viewerIndex = filtered.indexOf(it);
-    closeViewer(true); // setArtist/showGallery already recorded the new view
+    closeViewer(true); // the new view is already recorded
+  }
+  // "All N works" means all of them.
+  el.viewerMore.addEventListener("click", () => galleryFromViewer(viewerList[viewerIndex], { artist: viewerList[viewerIndex].a }));
+  el.viewerTagToggle.addEventListener("click", () => {
+    viewerTagsOpen = !viewerTagsOpen;
+    renderViewerTags(viewerList[viewerIndex]);
   });
   el.viewer.addEventListener("keydown", (e) => {
     if (e.target instanceof HTMLVideoElement && (e.key === "ArrowLeft" || e.key === "ArrowRight")) return;
@@ -2745,8 +3074,9 @@
     for (let m = TIMELINE_START.slice(0, 7); m <= thisMonth(); m = shiftMonth(m, 1)) out.push(m);
     return out;
   }
-  // A "Posted" range as [first day, day after]: a rolling range from ROLLING_RANGES, or "YYYY-MM" a calendar month.
+  // A "Posted" range as [first day, day after]: a rolling range from ROLLING_RANGES, PRE_REDTENERI, or "YYYY-MM" a calendar month.
   function dateRange(name) {
+    if (name === PRE_REDTENERI) return ["0000-01-01", REDTENERI_DAY];
     if (Object.hasOwn(ROLLING_RANGES, name)) {
       const [newest, oldest] = ROLLING_RANGES[name];
       const today = keyMs(dayKey(Date.now()));
@@ -3433,19 +3763,21 @@
     count.className = "artist-count";
     count.textContent = plural(a.count, "work", "works");
     btn.append(img, text, count);
-    // Keeps the Artists view's follower range, so its chip carries over; the likes and date ranges are cleared.
-    // With Cartoonists or Animators on, the artist opens on that kind; comics in file-name order, so their pages
-    // read in sequence.
-    btn.addEventListener("click", () => {
-      const role = artistRole();
-      showGallery({
-        artist: a.handle, q: "", likes: "", date: "", followers: el.artistFollowers.value,
-        ...(role && { kind: role, page: 1 }),
-        ...(role === "comic" && { sort: "name" }),
-      });
-    });
+    btn.addEventListener("click", () => openArtist(a));
     li.append(btn);
     return li;
+  }
+
+  // Opens the artist's works, keeping the Artists view's follower range, so its chip carries over; the likes and date
+  // ranges are cleared. With Cartoonists or Animators on, the artist opens on that kind; comics in file-name order, so
+  // their pages read in sequence.
+  function openArtist(a) {
+    const role = artistRole();
+    showGallery({
+      artist: a.handle, q: "", likes: "", date: "", followers: el.artistFollowers.value,
+      ...(role && { kind: role, page: 1 }),
+      ...(role === "comic" && { sort: "name" }),
+    });
   }
 
   // ---------- Views ----------
@@ -3502,7 +3834,8 @@
   const emotePreview = (set, it) => emoteAsset(set, it, "anim"); // what plays; the original is the download
   function emoteUrl(set, it) {
     const local = CONFIG.preferLocalMedia && localMedia;
-    if (CONFIG.useReleases && emoteReleaseBase && it.u && !local) {
+    // The zip comes from Releases even locally: its copy in the folder may be gone.
+    if (CONFIG.useReleases && emoteReleaseBase && it.u && (!local || it === set.zip)) {
       return emoteReleaseBase + it.u.split("/").map(encodeURIComponent).join("/");
     }
     return CONFIG.mediaBase + [emoteFolder, set.handle, ...it.f.split("/")].map(encodeURIComponent).join("/");
@@ -3872,6 +4205,7 @@
   }
 
   function showView() {
+    if (state.view === "gallery") needTags();
     renderQuote();
     $("#hero-title").textContent = viewTitle(state.view);
     el.dayPick.hidden = state.view !== "onthisday";
@@ -4027,19 +4361,233 @@
   // ---------- Controls ----------
 
   let searchTimer = 0;
+  // The artist a search replaced, back if the search ends in a tag (see addSearchTags).
+  let artistBeforeSearch = "";
   el.q.addEventListener("input", () => {
     clearTimeout(searchTimer);
+    if (!el.q.value.trim()) artistBeforeSearch = "";
     if (state.artist) {
+      artistBeforeSearch = state.artist;
       state.artist = ""; // typing a search replaces the artist filter, chip included
       applyFilters();
       writeUrl(undefined, true); // same history step as dismissing the chip with ✕
     }
     searchTimer = setTimeout(() => {
-      state.q = el.q.value;
+      state.q = el.q.value.trim().startsWith("-") ? "" : el.q.value; // "-tag" is only ever a tag to hide
       applyFilters();
       writeUrl();
     }, 120);
   });
+
+  // Artist suggestions under the Gallery and Artist Lookup searches: handles (current or former) that start with, then
+  // contain, the typed text, ignoring case, "_" and "."; artists with more works first.
+  const SUGGEST_MAX = 8;
+  const GALLERY_SUGGEST_MAX = 10; // the Gallery's, artists and tags together
+
+  function artistSuggestions(text, max = SUGGEST_MAX) {
+    const q = foldSearch(text.trim()).replace(/^@/, "").replace(/[_.\s]/g, "");
+    if (!q) return [];
+    const ranked = [];
+    for (const s of artistStats.values()) {
+      const names = [s.key, ...s.formers].map((h) => h.replace(/[_.]/g, ""));
+      const rank = names.some((n) => n.startsWith(q)) ? 0 : names.some((n) => n.includes(q)) ? 1 : -1;
+      if (rank >= 0) ranked.push([rank, s]);
+    }
+    return ranked
+      .sort((a, b) => a[0] - b[0] || b[1].count - a[1].count || a[1].key.localeCompare(b[1].key))
+      .slice(0, max)
+      .map(([, s]) => s);
+  }
+
+  // Tags whose name starts with, then has a word starting with, then holds the typed text; most works first.
+  // "-tag" offers to hide the tag, Danbooru-style. Tags already picked that way are left out.
+  function tagSuggestions(text, max) {
+    const raw = foldSearch(text.trim());
+    const not = raw.startsWith("-");
+    const q = raw.replace(/^-/, "").trim().replace(/_/g, " ");
+    if (!q || raw.startsWith("@")) return [];
+    const picked = not ? state.notTags : state.tags;
+    const ranked = [];
+    for (const t of tagList) {
+      if (picked.includes(t.name)) continue;
+      const rank = t.label.startsWith(q) ? 0 : t.label.includes(" " + q) ? 1 : t.label.includes(q) ? 2 : -1;
+      if (rank >= 0) ranked.push([rank, t]);
+    }
+    return ranked
+      .sort((a, b) => a[0] - b[0] || b[1].n - a[1].n)
+      .slice(0, max)
+      .map(([rank, tag]) => ({ tag, not, rank }));
+  }
+
+  // Artists and tags: half the rows each, and either takes the rows the other leaves. Handles and tag words that start
+  // with the text come first, artists before tags.
+  function gallerySuggestions(text) {
+    // "-@handle" offers artists to hide, leaving out those hidden already.
+    if (text.trim().startsWith("-@")) {
+      return artistSuggestions(text.trim().slice(1), GALLERY_SUGGEST_MAX + state.notArtists.length)
+        .filter((s) => !state.notArtists.some((h) => resolveHandle(h) === s.key))
+        .slice(0, GALLERY_SUGGEST_MAX)
+        .map((s) => ({ hideArtist: s }));
+    }
+    const artists = text.trim().startsWith("-") ? [] : artistSuggestions(text, GALLERY_SUGGEST_MAX);
+    const tags = tagSuggestions(text, GALLERY_SUGGEST_MAX);
+    const nArtists = Math.min(artists.length, Math.max(GALLERY_SUGGEST_MAX / 2, GALLERY_SUGGEST_MAX - tags.length));
+    const shown = [...artists.slice(0, nArtists), ...tags.slice(0, GALLERY_SUGGEST_MAX - nArtists)];
+    const q = foldSearch(text.trim()).replace(/^@/, "").replace(/[_.\s]/g, "");
+    const strong = (s) => (s.tag ? s.rank < 2 : [s.key, ...s.formers].some((h) => h.replace(/[_.]/g, "").startsWith(q)));
+    return [...shown.filter(strong), ...shown.filter((s) => !strong(s))];
+  }
+
+  // The typed text as filters, when every word names one: one tag ("black coat", "-black_coat") or several words,
+  // Danbooru-style, each a tag, "-tag" or "-@handle" ("apple -black_coat -@someone"). Tags are [name, hide] pairs,
+  // hidden artists lowercased handles.
+  function typedFilters(text) {
+    const raw = foldSearch(text.trim());
+    const one = raw.replace(/^-/, "").trim().replace(/\s+/g, "_");
+    if (tagByName.has(one)) return { tags: [[one, raw.startsWith("-")]], hides: [] };
+    const tags = [];
+    const hides = [];
+    for (const w of raw.split(/\s+/).filter(Boolean)) {
+      if (w.startsWith("-@") && artistStats.has(resolveHandle(w.slice(2)))) hides.push(w.slice(2));
+      else if (tagByName.has(w.replace(/^-/, ""))) tags.push([w.replace(/^-/, ""), w.startsWith("-")]);
+      else return null;
+    }
+    return tags.length || hides.length ? { tags, hides } : null;
+  }
+
+  // Moves tags and hidden artists from the search box into the filters, keeping any artist the typing replaced.
+  function addSearchTags(pairs, hides = []) {
+    clearTimeout(searchTimer);
+    let tags = state.tags;
+    let notTags = state.notTags;
+    for (const [name, hide] of pairs) {
+      tags = tags.filter((t) => t !== name);
+      notTags = notTags.filter((t) => t !== name);
+      if (hide) notTags = [...notTags, name];
+      else tags = [...tags, name];
+    }
+    state.q = "";
+    if (artistBeforeSearch) state.artist = artistBeforeSearch;
+    artistBeforeSearch = "";
+    state.notArtists = [...new Set([...state.notArtists, ...hides])];
+    // Hiding the picked artist would show nothing, so it drops the pick instead.
+    if (state.artist && hides.some((h) => resolveHandle(h) === resolveHandle(state.artist.toLowerCase()))) state.artist = "";
+    syncControls();
+    setTags(tags, notTags);
+  }
+
+  // Wires a suggestion list to a search box; `source` gives the suggestions for its text, artists or { tag, not },
+  // and `onPick` gets the chosen one after the list closes.
+  function attachSuggest(input, list, source, onPick) {
+    let suggestions = [];
+    let active = -1;
+
+    function setActive(i) {
+      active = i;
+      for (const [n, li] of [...list.children].entries()) li.setAttribute("aria-selected", String(n === i));
+      if (i >= 0) input.setAttribute("aria-activedescendant", `${list.id}-${i}`);
+      else input.removeAttribute("aria-activedescendant");
+    }
+
+    function close() {
+      suggestions = [];
+      list.hidden = true;
+      list.replaceChildren();
+      input.setAttribute("aria-expanded", "false");
+      setActive(-1);
+    }
+
+    function open() {
+      suggestions = source(input.value);
+      if (!suggestions.length) return close();
+      list.replaceChildren(...suggestions.map((s, i) => {
+        const li = document.createElement("li");
+        li.id = `${list.id}-${i}`;
+        li.setAttribute("role", "option");
+        const artist = s.hideArtist || (!s.tag && s);
+        if (s.tag) {
+          li.className = s.not ? "suggest-tag suggest-not" : "suggest-tag";
+          li.innerHTML = '<span class="suggest-pic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></span><span class="suggest-name"></span><span class="suggest-n"></span>';
+          li.querySelector(".suggest-name").textContent = s.tag.label;
+          li.querySelector(".suggest-n").textContent = numberFmt.format(s.tag.n);
+          if (s.not) li.setAttribute("aria-label", "Hide " + s.tag.label);
+        } else {
+          // Their X profile picture, or a blank circle when none could be fetched.
+          const pic = document.createElement(avatarKeys.has(artist.key) ? "img" : "span");
+          pic.className = "suggest-pic";
+          if (pic.tagName === "IMG") {
+            pic.alt = "";
+            pic.decoding = "async";
+            pic.src = avatarUrl(artist.key);
+          }
+          const name = document.createElement("span");
+          name.className = "suggest-name";
+          name.textContent = "@" + artist.handle;
+          li.append(pic, name);
+          if (s.hideArtist) {
+            li.className = "suggest-not";
+            li.setAttribute("aria-label", "Hide @" + artist.handle);
+          }
+        }
+        li.addEventListener("pointerdown", (e) => e.preventDefault()); // keeps focus in the box
+        li.addEventListener("pointermove", () => active !== i && setActive(i));
+        li.addEventListener("click", () => pick(i));
+        return li;
+      }));
+      list.hidden = false;
+      input.setAttribute("aria-expanded", "true");
+      setActive(-1);
+    }
+
+    function pick(i) {
+      const s = suggestions[i];
+      if (!s) return;
+      close();
+      onPick(s);
+    }
+
+    input.addEventListener("input", open);
+    input.addEventListener("focus", open);
+    input.addEventListener("blur", close);
+    input.addEventListener("keydown", (e) => {
+      if (e.isComposing) return;
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        if (list.hidden) open();
+        if (!suggestions.length) return;
+        e.preventDefault();
+        const n = suggestions.length;
+        setActive(e.key === "ArrowDown" ? (active + 1) % n : (active - 1 + n + (active < 0)) % n);
+      } else if (e.key === "Enter" && active >= 0) {
+        e.preventDefault();
+        pick(active);
+      } else if (e.key === "Escape" && !list.hidden) {
+        e.preventDefault(); // closes the list without clearing the box
+        close();
+      }
+    });
+  }
+
+  attachSuggest(el.q, el.qSuggest, gallerySuggestions, (s) => {
+    clearTimeout(searchTimer);
+    if (s.tag) addSearchTags([[s.tag.name, s.not]]);
+    else if (s.hideArtist) addSearchTags([], [s.hideArtist.key]);
+    else {
+      artistBeforeSearch = "";
+      setArtist(s.handle);
+    }
+  });
+  // Enter on tag names or "-@handle", with no suggestion chosen, moves them into the filters.
+  el.q.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || e.isComposing || e.defaultPrevented) return;
+    const typed = typedFilters(el.q.value);
+    if (!typed) return;
+    e.preventDefault();
+    addSearchTags(typed.tags, typed.hides);
+    el.q.blur(); // closes the suggestions, and the box stays ready for the next search
+    el.q.focus();
+  });
+  attachSuggest(el.artistQ, el.artistSuggest, artistSuggestions, openArtist);
+
   el.likes.addEventListener("change", () => {
     state.likes = el.likes.value;
     applyFilters();
@@ -4101,6 +4649,26 @@
     if (b) pickDay(Number(b.dataset.day));
   });
   $("#day-pick-today").addEventListener("click", () => pickDay(new Date().getDate()));
+  el.tagsBtn.addEventListener("click", () => openTagMenu(el.tagPop.hidden));
+  el.tagQ.addEventListener("input", renderTagMenu);
+  el.tagQ.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault(); // the toolbar is a form
+    // The best match; "-tag" hides it, as on Danbooru.
+    el.tagList.querySelector(el.tagQ.value.trim().startsWith("-") ? ".tag-not" : ".tag-add")?.click();
+    el.tagQ.value = "";
+    renderTagMenu();
+  });
+  document.addEventListener("pointerdown", (e) => e.target.closest("#tags-field") || openTagMenu(false));
+  el.tagsField.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || el.tagPop.hidden) return;
+    e.stopPropagation();
+    openTagMenu(false);
+    el.tagsBtn.focus();
+  });
+  el.tagsField.addEventListener("focusout", (e) => {
+    if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) openTagMenu(false);
+  });
   document.addEventListener("pointerdown", (e) => e.target.closest(".day-pick") || setDayPick(false));
   el.dayPick.addEventListener("keydown", (e) => {
     if (e.key !== "Escape" || el.dayPickMenu.hidden) return;
@@ -4250,6 +4818,7 @@
       const [res] = await Promise.all([fetch(dataUrl("data/manifest.json")), loadPicks(), loadEarly(), ...TAGS.map((t) => t.load()), /* H marks: loadHMarks(), */ loadSettings(), loadLocalMedia()]);
       setupAdminToggle(res);
       if (!adminView && Object.hasOwn(GEM_FILTERS, state.likes)) el.likes.value = state.likes = ""; // admin-only filters
+      if (!adminView && state.date === PRE_REDTENERI) el.date.value = state.date = "";
       if (!res.ok) throw new Error(res.status + " " + res.statusText);
       data = await res.json();
     } catch (err) {
@@ -4278,6 +4847,8 @@
     if (data.releaseBase && isSafeUrl(data.releaseBase)) releaseBase = data.releaseBase;
     const followers = data.followers || {};
     const gone = new Set(Array.isArray(data.gone) ? data.gone : []);
+    avatarKeys = new Set(Array.isArray(data.avatars) ? data.avatars : []);
+    const booruTags = data.danbooru && typeof data.danbooru === "object" ? data.danbooru : {};
     for (const it of items) {
       it._al = it.a.toLowerCase();
       it._an = it._al.replace(/[_.]/g, ""); // lets "kuyou" find "__k_u_y_o_u__"
@@ -4289,7 +4860,7 @@
       const s = artistStats.get(it._al);
       if (!s) {
         const fo = followers[it._al] ?? null;
-        artistStats.set(it._al, { key: it._al, handle: it.a, count: 1, latest: it.d, cover: null, followers: fo, gone: gone.has(it._al), formers: [], likes: 0, likedTweets: new Set() });
+        artistStats.set(it._al, { key: it._al, handle: it.a, count: 1, latest: it.d, cover: null, followers: fo, gone: gone.has(it._al), booru: booruTags[it._al] || "", formers: [], likes: 0, likedTweets: new Set() });
       }
       else {
         s.count++;
@@ -4307,6 +4878,10 @@
 
     renderHero(data);
     loadTexts();
+    if (state.view === "gallery") {
+      const tagsReady = needTags();
+      if (state.tags.length || state.notTags.length) await tagsReady; // a linked tag search, rather than every work first
+    }
 
     const tweets = homeTweets();
     buildGems(tweets); // before the gallery filters: a link may open the Lost Gems or Overlooked Gems filter

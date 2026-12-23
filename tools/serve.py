@@ -40,7 +40,7 @@ shows every work and loads full-size files from the online copy.
 Responses for data/picks.json, /api/comics and /api/doodles carry an X-Malfoid-Edit header, which tells the page
 to show the heart buttons and the Comic and Doodle tag toggles.
 
-It also shows the full copy of the site (see tools/site_paths.py): the manifest and post texts come from
+It also shows the full copy of the site (see tools/site_paths.py): the manifest, post texts and tags come from
 data/private/site/, and thumbnails missing from docs/ are looked up there, so the hidden artists' works appear
 here, marked Hidden, and so do the private H folder's works when the chosen folder holds them, while the published
 site never has either. Those responses carry an X-Malfoid-Admin header,
@@ -80,7 +80,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from site_paths import FULL_SITE, HARVEST_ROOT, settings  # noqa: E402
+from site_paths import FULL_SITE, settings  # noqa: E402
 from caches import folder_keys, read_cache, write_cache  # noqa: E402
 # caches.folder_keys imports the build on its first call; loading it now, with the rest, keeps a server that runs for
 # days from pairing these modules with a newer build that no longer fits them (the save then fails with no answer).
@@ -93,8 +93,8 @@ from media_folder import MediaIndex, can_ask, choose_folder, pick_folder, save_f
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "docs"  # serve only the published site, never tools/ or the working caches
 FULL = FULL_SITE  # the full copy, laid out like docs/
-FULL_FILES = {"/data/manifest.json", "/data/texts.json"}
-FULL_FALLBACK = ("/thumbs/",)
+FULL_FILES = {"/data/manifest.json", "/data/texts.json", "/data/tags.json"}
+FULL_FALLBACK = ("/thumbs/", "/avatars/")
 PICKS = SITE / "data" / "picks.json"
 COMICS = ROOT / "data" / "comics.json"  # the owner's Comic corrections; private, applied by the next build
 DOODLES = detect_doodles.DECISIONS  # the owner's Doodle corrections, likewise

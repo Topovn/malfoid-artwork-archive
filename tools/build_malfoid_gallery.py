@@ -30,6 +30,7 @@ import json
 import math
 import os
 import re
+import shutil
 import subprocess
 import sys
 from collections import Counter
@@ -45,10 +46,12 @@ from PIL import Image, ImageOps
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import detect_comics  # noqa: E402
 import detect_doodles  # noqa: E402
+import tag_index  # noqa: E402
 from caches import read_cache  # noqa: E402
+from fetch_avatars import AVATARS  # noqa: E402
 from fetch_likes import SETTLE_DAYS  # noqa: E402
 from site_paths import (  # noqa: E402
-    FULL_SITE, H_SRC, HARVEST_ROOT, skipped_handles, hidden_handles, read_hidden_works,
+    FULL_SITE, H_SRC, HARVEST_ROOT, skipped_handles, hidden_handles, read_hidden_works, wd_tags,
 )
 
 REPO = Path(__file__).resolve().parent.parent
@@ -88,13 +91,20 @@ def parse_name(stem: str) -> tuple[str, str, int]:
 
 
 @cache
+def aliases() -> dict:
+    """The owner's manual fixes in data/aliases.json: "handles" (renames) and "danbooru" (artist tags)."""
+    path = DATA / "aliases.json"
+    return json.loads(path.read_text()) if path.exists() else {}
+
+
+@cache
 def renames() -> dict[str, str]:
     """Saved handle (lowercase) -> current handle, for every renamed artist.
 
     From tools/trace_handles.py (data/handles.json), with the manual renames in data/aliases.json on top.
     """
     traced = read_cache(DATA / "handles.json")
-    manual = json.loads((DATA / "aliases.json").read_text()).get("handles", {}) if (DATA / "aliases.json").exists() else {}
+    manual = aliases().get("handles", {})
     out = {k: v["current"] for k, v in traced.items() if v.get("current")}
     out.update({k.lower(): v for k, v in manual.items()})
     return out
@@ -286,9 +296,52 @@ def activity_totals(items: list[dict]) -> dict:
     }
 
 
-def write_site_data(site_data: Path, items: list[dict], followers: dict, rel: dict, text_cache: dict,
-                    totals: dict) -> None:
-    """Write one copy's manifest and post texts, covering only the given works and their artists."""
+# Danbooru's placeholder artist tags, which name no one.
+NO_ARTIST_TAGS = {"banned_artist", "unknown_artist", "anonymous_artist", "artist_request"}
+
+
+def booru_artists(items: list[dict], danbooru: dict, pages: dict) -> dict[str, str]:
+    """Each artist's Danbooru artist tag (lowercased handle -> tag): of the tags on their matched posts whose artist
+    page names their X handle (current or saved), the one most posts carry. A tag whose page doesn't name them is
+    someone else's, as when a commissioner or an animator posts the artist's work."""
+    seen: dict[str, Counter] = {}
+    for it in items:
+        handles = {it["a"].lower(), it.get("o", "").lower()} - {""}
+        for tag in danbooru.get(it["f"], {}).get("artists", "").split():
+            if tag not in NO_ARTIST_TAGS and handles & set(pages.get(tag, {}).get("handles", [])):
+                seen.setdefault(it["a"].lower(), Counter())[tag] += 1
+    out = {k: c.most_common(1)[0][0] for k, c in seen.items()}
+    # The owner's links for artists none of whose posts here are matched on Danbooru.
+    out.update({k.lower(): v for k, v in aliases().get("danbooru", {}).items()})
+    return out
+
+
+def publish_avatars(site: Path, full_site: Path, public: list[dict], items: list[dict]) -> set[str]:
+    """Copy the artists' X profile pictures from tools/fetch_avatars.py into the copy of the site that shows each
+    artist, as thumbnails are: public artists' into the site's avatars/, hidden and H-only artists' into the full
+    copy's only. Drops pictures no longer wanted in either. Returns the lowercased handles that have one."""
+    have = {p.stem for p in AVATARS.glob("*.webp")} if AVATARS.is_dir() else set()
+    public_keys = {it["a"].lower() for it in public} & have
+    full_keys = {it["a"].lower() for it in items} & have - public_keys
+    for folder, keys in ((site / "avatars", public_keys), (full_site / "avatars", full_keys)):
+        folder.mkdir(parents=True, exist_ok=True)
+        for key in keys:
+            src, dst = AVATARS / f"{key}.webp", folder / f"{key}.webp"
+            if not dst.exists() or src.stat().st_mtime > dst.stat().st_mtime:
+                shutil.copy2(src, dst)
+        for old in folder.glob("*.webp"):
+            if old.stem not in keys:
+                old.unlink()
+    return public_keys | full_keys
+
+
+def write_site_data(site_data: Path, items: list[dict], followers: dict, booru_tags: dict, rel: dict,
+                    text_cache: dict, totals: dict, avatars: set[str], wd: dict, danbooru: dict,
+                    tag_scores: bool = False) -> None:
+    """Write one copy's manifest, post texts and tags, covering only the given works and their artists.
+
+    `tag_scores` adds each tag's WD confidence, which only the owner's full copy shows in the viewer.
+    """
     manifest = {"generated": max((it["d"] for it in items), default=0), "count": len(items), "totals": totals, "items": items}
     artist_keys = {it["a"].lower() for it in items}
     manifest["followers"] = {
@@ -298,6 +351,10 @@ def write_site_data(site_data: Path, items: list[dict], followers: dict, rel: di
     }
     # Accounts the follower fetch found missing, suspended or protected, so the viewer offers no profile link for them.
     manifest["gone"] = sorted(k for k, v in followers.items() if k in artist_keys and v.get("status") == "gone")
+    # Each artist's Danbooru artist tag, where their works are on Danbooru, for a link beside their X profile.
+    manifest["danbooru"] = {k: v for k, v in sorted(booru_tags.items()) if k in artist_keys}
+    # Artists with an X profile picture in avatars/ (tools/fetch_avatars.py), for the search's artist suggestions.
+    manifest["avatars"] = sorted(artist_keys & avatars)
     if rel.get("repo"):
         manifest["releaseBase"] = f"https://github.com/{rel['repo']}/releases/download/"
     site_data.mkdir(parents=True, exist_ok=True)
@@ -310,6 +367,13 @@ def write_site_data(site_data: Path, items: list[dict], followers: dict, rel: di
         if (text := text_cache.get(tid, {}).get("text"))
     }
     (site_data / "texts.json").write_text(json.dumps(texts, separators=(",", ":"), ensure_ascii=False))
+    # The Gallery's Tags menu (tools/tag_index.py), counted over this copy's works, and each work's tags by file name.
+    # Also its own file, loaded when the Gallery or the viewer first needs it.
+    menu, work_tags = tag_index.build(items, wd, danbooru)
+    out = {**menu, "works": work_tags}
+    if tag_scores:
+        out["scores"] = tag_index.scores(menu, work_tags, wd)
+    (site_data / "tags.json").write_text(json.dumps(out, separators=(",", ":"), ensure_ascii=False))
 
 
 # Artists whose tweets are comics exactly when they hold at least this many images, whatever the measurements say:
@@ -428,7 +492,9 @@ def main() -> int:
     released = rel.get("assets", {})
     # Each file's Danbooru post and rating from tools/fetch_danbooru.py.
     danbooru_path = DATA / "danbooru.json"
-    danbooru = read_cache(danbooru_path, groups=("files", "tweets")).get("files", {})
+    danbooru_cache = read_cache(danbooru_path, groups=("files", "tweets", "artists"))
+    danbooru = danbooru_cache.get("files", {})
+    booru_pages = danbooru_cache.get("artists", {})
     # Approximate like counts from tools/fetch_likes.py.
     likes_path = DATA / "likes.json"
     likes = read_cache(likes_path)
@@ -438,6 +504,8 @@ def main() -> int:
     # Doodles: tools/detect_doodles.py scans the Malfoid folder; the owner's corrections in data/doodles.json win.
     doodle_feats = read_cache(detect_doodles.FEATURES)
     doodle_fixes = read_cache(detect_doodles.DECISIONS, groups=detect_doodles.GROUPS)
+    # WD EVA02 tags fill in the comics and doodles both detectors miss, and make the Gallery's Tags menu.
+    tags = wd_tags()
     # Works the owner keeps off the Timeline wall, such as a long comic series that would flood its year.
     timeline_hidden = set(read_cache(DATA / "timeline_hidden.json", groups=("files",)).get("files", []))
     texts_path = DATA / "texts.json"
@@ -495,10 +563,11 @@ def main() -> int:
         if booru.get("post"):
             item["b"] = booru["post"]
             item["r"] = booru["rating"]
-        if item["k"] == "art" and detect_comics.is_comic(p.name, comic_feats.get(p.name), comic_fixes):
+        if item["k"] == "art" and detect_comics.is_comic(p.name, comic_feats.get(p.name), comic_fixes, tags.get(p.name)):
             item["c"] = 1
         if item["k"] == "art" and detect_doodles.is_doodle(
-                p.name, handle, text_cache.get(tweet, {}).get("text"), doodle_feats.get(p.name), doodle_fixes):
+                p.name, handle, text_cache.get(tweet, {}).get("text"), doodle_feats.get(p.name), doodle_fixes,
+                tags.get(p.name)):
             item["m"] = 1
         if p.name in timeline_hidden:
             item["nt"] = 1  # kept off the Timeline wall
@@ -530,8 +599,11 @@ def main() -> int:
 
     # Each copy counts only its own works: visitors' numbers leave out hidden artists, the owner's full copy has them.
     # Neither counts the H folder's works.
-    write_site_data(site_data, public, followers, rel, text_cache, copy_totals(public))
-    write_site_data(full_site / "data", items, followers, rel, text_cache, copy_totals([it for it in items if "j" not in it]))
+    booru_tags = booru_artists(items, danbooru, booru_pages)
+    avatars = publish_avatars(site, full_site, public, items)
+    write_site_data(site_data, public, followers, booru_tags, rel, text_cache, copy_totals(public), avatars, tags, danbooru)
+    write_site_data(full_site / "data", items, followers, booru_tags, rel, text_cache,
+                    copy_totals([it for it in items if "j" not in it]), avatars, tags, danbooru, tag_scores=True)
 
     n_h = sum(1 for it in items if "j" in it)
     print(f"Wrote {len(public)} works ({sum(1 for i in public if 'l' in i)} lost tweets) to {site}, "

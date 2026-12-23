@@ -1,5 +1,7 @@
 # Devlog
 
+- **24/12/2026**: Added Tags to the Gallery, filling non-Danbooru images with WD EVA02 model
+- **22/12/2026**: Added artist suggestions to the Gallery search
 - **20/12/2026**: Added On This Day & My Daily Vocaloid Challenge page
 - **16/12/2026**: Added more early FemDraco artworks to the Timeline wall 
 - **10/12/2026**: Added more Emotes

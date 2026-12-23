@@ -34,6 +34,8 @@ PRIVATE = DATA / "private"
 BIO_FLAGS = PRIVATE / "bio_flags.json"
 SKIP_ARTISTS = PRIVATE / "skip_artists.txt"
 HIDDEN_WORKS = PRIVATE / "hidden_works.json"
+WD_TAGS = PRIVATE / "wd_tags.json"  # WD EVA02 tags per file, from tools/private/wd_tags.py
+WD_TAG_MIN = 0.5  # a tag's score at which a work counts as tagged
 
 PUBLIC_SITE = ROOT / "docs"
 FULL_SITE = PRIVATE / "site"
@@ -64,6 +66,18 @@ def manifest_path(full: bool = False) -> Path:
 def full_manifest() -> Path:
     """The full manifest, or the public one before the first build that wrote a full copy."""
     return manifest_path(full=True) if manifest_path(full=True).exists() else manifest_path()
+
+
+def wd_tags() -> dict[str, dict[str, float]]:
+    """Filename -> WD EVA02 tag scores, or {} on a machine without the tags."""
+    if not WD_TAGS.exists():
+        return {}
+    return {name: entry.get("tags", {}) for name, entry in json.loads(WD_TAGS.read_text()).items()}
+
+
+def wd_tagged(tags: dict[str, float] | None, names: set[str]) -> bool:
+    """Whether the tagger gave the work any of these tags."""
+    return bool(tags) and any(tags.get(name, 0) >= WD_TAG_MIN for name in names)
 
 
 def hidden_files() -> set[str]:

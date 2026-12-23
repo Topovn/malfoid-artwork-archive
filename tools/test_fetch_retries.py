@@ -11,6 +11,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import confirm_gone  # noqa: E402
 import fetch_followers  # noqa: E402
 import fetch_likes  # noqa: E402
 import fetch_texts  # noqa: E402
@@ -137,7 +138,7 @@ class ConfirmGoneTest(unittest.TestCase):
 
     def test_tweet_gone_in_every_round_is_recorded_gone(self):
         item = {"t": self.TWEET, "d": 0, "a": "Artist"}
-        answers = [(self.TWEET, None, "gone", "This post was deleted by the post author.")] * (1 + fetch_likes.CONFIRM_ROUNDS)
+        answers = [(self.TWEET, None, "gone", "This post was deleted by the post author.")] * (1 + confirm_gone.CONFIRM_ROUNDS)
         saved = self.run_main(fetch_likes, item, answers, {})
         self.assertEqual(saved[self.TWEET]["status"], "gone")
         self.assertEqual(saved[self.TWEET]["reason"], "This post was deleted by the post author.")
