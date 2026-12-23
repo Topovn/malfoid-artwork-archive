@@ -23,10 +23,10 @@
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=93">
+  <link rel="stylesheet" href="styles.css?v=92">
   <script src="theme.js?v=2"></script>
   <script src="config.js"></script>
-  <script src="app.js?v=108" defer></script>
+  <script src="app.js?v=107" defer></script>
 </head>
 
 <body>
@@ -543,7 +543,6 @@
               <button type="button" data-mode="saved" aria-pressed="false">Date saved</button>
             </div>
           </div>
-          <p class="chart-note">Based on AEST/AEDT (UTC+10/UTC+11)<span id="chart-hint">, try clicking any column</span></p>
           <div class="legend">
             <span><i class="sw-bar"></i>Works that day</span>
             <span><i class="sw-line"></i>7-day average</span>
@@ -615,7 +614,6 @@
           </label>
         </div>
       </div>
-      <nav class="jump-tabs" id="day-jump" aria-label="Months" hidden></nav>
       <!-- One shelf per month, newest first (see renderOnThisDay in app.js). -->
       <div id="day-months"></div>
       <p id="day-empty" class="empty" hidden>No works were posted on this day.</p>
@@ -845,7 +843,7 @@
     <section id="view-emotes" class="view" hidden>
       <!-- One block per artist, in the order of data/emotes.json, with the smallest set first so the next one starts
            on the first screen; the page adds the download button, emotes and pages -->
-      <nav class="jump-tabs" id="emote-jump" aria-label="Artists" hidden></nav>
+      <nav class="emote-jump" id="emote-jump" aria-label="Artists" hidden></nav>
       <div class="emote-set" data-handle="AsuzuReincarnat">
         <p class="hero-coverage emote-credit"><a href="https://x.com/AsuzuReincarnat" target="_blank"
             rel="noopener noreferrer">@AsuzuReincarnat</a> made these lovely Malfoid emotes, available for free on his
@@ -986,7 +984,7 @@
         <li>Friends who helped me adding artworks and making sure we don't miss anyone, especially from artists with low
           follower counts: Psen, Aserbtt, BenjaGenie and folks over on Malfoid Discord</li>
         <li>ELysiaLover for their shared folder, Rhedak for helping me setting up the page and Malfoid Archive for the huge archive database</li>
-        <li>All 4000+ artists who joined in and drew Malfoid, no matter how big or small, how early or late</li>
+        <li>All 3000+ artists who joined in and drew Malfoid, no matter how big or small, how early or late</li>
       </ul>
 
       <details class="about-dev">
