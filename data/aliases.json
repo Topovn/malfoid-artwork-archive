@@ -1,10 +1,20 @@
 {
- "_note": "Manual handle renames the tracer can't resolve (all the old handle's tweets are gone). Saved handle (lowercase) -> current handle; overrides data/handles.json.",
+ "_note": "handles: manual renames the tracer can't resolve (all the old handle's tweets are gone or it went back to an old handle). Saved handle (lowercase) -> current handle; overrides data/handles.json. danbooru: handle (lowercase) -> Danbooru artist tag, for artists none of whose works here are matched on Danbooru.",
  "handles": {
-  "forgetmenot_hd": "forget_me_not_HD",
   "pikapoka00": "koigasitai4",
   "pokapoka1009": "koigasitai4",
   "stray_mayoigo": "koigasitai4",
-  "vnfansama": "deokdam207"
+  "deokdam207": "VNFANSAMA",
+  "vnfansama": "VNFANSAMA",
+  "weissurii": "Weissuri_v2",
+  "topu2782": "tp_2782",
+  "ameart_sub": "ameart22",
+  "k9813775087617": "k9813775087618",
+  "clumsybun0": "Gamza_Art",
+  "hohoroko": "hohorokoart",
+  "xin_kai930306": "kai_xin930306"
+ },
+ "danbooru": {
+  "rumigawa31": "rumi_(rumigawa31)"
  }
 }

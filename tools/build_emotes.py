@@ -12,8 +12,8 @@ name order.
 
 An artist listed in LINKS shares their emotes from a page of their own, which the page's download buttons open.
 Every other artist's emotes go to GitHub Releases with `tools/upload_originals.py --audience emotes`, which reruns
-this build so the page links to them. The same goes for an artist's emotes.zip, the every-emote archive behind the
-page's Download all button.
+this build so the page links to them. The same goes for ZIP_ARTIST's emotes.zip, the every-emote archive behind the
+page's Download all button; once it is on Releases the local copy can be deleted.
 
 Usage:
     python3 tools/build_emotes.py
@@ -36,6 +36,7 @@ EMOTES_DIR = "_Emotes"
 EMOTES_SRC = MAIN_SRC / EMOTES_DIR
 EMOTE_EXTS = {".gif", ".png"}
 ZIP_NAME = "emotes.zip"
+ZIP_ARTIST = "CuteAssTigerENVtuber"  # releases.json records the zip by file name alone, so only one artist can have one
 LINKS = {
     "AsuzuReincarnat": "https://vgen.co/AsuzuHikari/product/-free-malfoid-emotes-more-emotes-soon-/"
                        "f1764fd2-5510-404b-91c1-5bc7f09b133e",
@@ -156,7 +157,7 @@ def main() -> int:
         s = {"handle": handle, "items": [{"f": f} for f in fs]}
         if link:
             s["link"] = link
-        elif (EMOTES_SRC / handle / ZIP_NAME).exists():
+        elif handle == ZIP_ARTIST and (ZIP_NAME in assets or (EMOTES_SRC / handle / ZIP_NAME).exists()):
             s["zip"] = {"f": ZIP_NAME}
         for it in s["items"] + ([s["zip"]] if "zip" in s else []):
             if not link and (entry := assets.get(it["f"])):
