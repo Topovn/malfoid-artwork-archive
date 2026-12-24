@@ -1,5 +1,6 @@
 # Devlog
 
+- **25/12/2026**: Kept images from the same tweet together in every Gallery order
 - **24/12/2026**: Added Tags to the Gallery, filling non-Danbooru images with WD EVA02 model
 - **22/12/2026**: Added artist suggestions to the Gallery search
 - **20/12/2026**: Added On This Day & My Daily Vocaloid Challenge page

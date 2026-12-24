@@ -517,14 +517,21 @@
   const WORK_ORDERS = {
     added: byAdded,
     newest: byNewest,
-    // Images from one tweet share its count, so they stay together.
-    liked: (a, b) => (sortLikes(b) ?? -1) - (sortLikes(a) ?? -1) || (a.t < b.t ? -1 : a.t > b.t ? 1 : 0) || a.i - b.i || byFile(a, b),
+    liked: (a, b) => (sortLikes(b) ?? -1) - (sortLikes(a) ?? -1) || byFile(a, b),
     oldest: (a, b) => (postedMs(a) || Infinity) - (postedMs(b) || Infinity) || byFile(a, b),
     artist: (a, b) => (a._al < b._al ? -1 : a._al > b._al ? 1 : postedMs(b) - postedMs(a) || byFile(a, b)),
     name: (a, b) => nameCollator.compare(a._fn, b._fn) || byFile(a, b),
   };
-  const workOrder = (sort, seed) =>
-    sort === "shuffle" ? (a, b) => randomRank(a, seed) - randomRank(b, seed) || byFile(a, b) : WORK_ORDERS[sort] || byAdded;
+  // A tweet's images stay together in tweet order under every order: tweets are placed by their first image.
+  const tweetLead = (it) => (it.t && tweetPages.get(it.t)?.[0]) || it;
+  function workOrder(sort, seed) {
+    const order = sort === "shuffle" ? (a, b) => randomRank(a, seed) - randomRank(b, seed) || byFile(a, b) : WORK_ORDERS[sort] || byAdded;
+    return (a, b) => {
+      const la = tweetLead(a);
+      const lb = tweetLead(b);
+      return la === lb ? a.i - b.i || byFile(a, b) : order(la, lb);
+    };
+  }
 
   function applyFilters() {
     const raw = foldSearch(state.q.trim());
