@@ -4506,6 +4506,12 @@ main {
   box-shadow: 0 1px 2px rgb(0 0 0 / 12%);
 }
 
+.chart-note {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
 .legend {
   display: flex;
   gap: 18px;
@@ -4566,6 +4572,10 @@ main {
   font-size: 12px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+
+.chart svg.opens-day {
+  cursor: pointer;
 }
 
 .chart .bar.dim {
@@ -4936,25 +4946,29 @@ main {
   }
 }
 
-/* The Emotes page: a button per artist that scrolls to their block, then one block per artist with its credit line
-   and download button on one row, its emotes and its pages */
-.emote-jump {
+/* A button per block further down the page that scrolls to it: the artists on Emotes, the months on On This Day */
+.jump-tabs {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 28px;
 }
 
-.emote-jump[hidden] {
+.jump-tabs[hidden] {
   display: none;
 }
 
-.emote-jump .toggle-btn {
+.jump-tabs .toggle-btn {
   height: 36px;
   padding: 0 14px;
   font-size: 14px;
 }
 
+#day-months > .shelf {
+  scroll-margin-top: 88px;
+}
+
+/* The Emotes page: one block per artist with its credit line and download button on one row, its emotes and its pages */
 .emote-set {
   scroll-margin-top: 88px;
 }

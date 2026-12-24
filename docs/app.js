@@ -102,6 +102,7 @@
     shuffleGrid: $("#shuffle-grid"),
     shuffleWeek: $("#shuffle-week"),
     daySort: $("#day-sort"),
+    dayJump: $("#day-jump"),
     dayMonths: $("#day-months"),
     dayPick: $("#day-pick"),
     dayPickBtn: $("#day-pick-btn"),
@@ -1661,13 +1662,28 @@
     writeUrl(undefined, true);
   }
 
+  // A row of buttons that scroll to blocks further down the page, given as [name, block]; hidden when there is only one.
+  function fillJumpTabs(nav, targets) {
+    nav.hidden = targets.length < 2;
+    nav.replaceChildren(
+      ...targets.map(([name, target]) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "toggle-btn";
+        b.textContent = name;
+        b.addEventListener("click", () => target.scrollIntoView({ behavior: reduceMotion.matches ? "auto" : "smooth" }));
+        return b;
+      }),
+    );
+  }
+
   // ---------- On This Day ----------
   // Works posted on today's day of the month (or the day picked by the calendar button) since ON_THIS_DAY_FROM, by the
   // visitor's own clock, one shelf per month, newest first. One card per tweet, as in Shuffle; the Order applies inside every month, and the viewer steps through them all.
   el.daySort.append(...[...el.sort.options].map((o) => o.cloneNode(true)));
   const dayMonthName = new Intl.DateTimeFormat("en-GB", { month: "short", year: "numeric" }); // "Sept 2026"
   const localMonth = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-  const dayMonths = new Map(); // "YYYY-MM" -> {section, grid, start, size}, kept so each month's grid is made once
+  const dayMonths = new Map(); // "YYYY-MM" -> {section, name, grid, start, size}, kept so each month's grid is made once
   let dayShown = []; // the months on the page, top to bottom
   let dayDate = new Date(); // the latest date, up to today, with the day of the month the page shows; named in its title
   const dayTitleFmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" }); // "20 Dec"
@@ -1681,12 +1697,13 @@
     const head = document.createElement("div");
     head.className = "shelf-head";
     const title = document.createElement("h2");
-    title.textContent = dayMonthName.format(new Date(+key.slice(0, 4), +key.slice(5) - 1, 1));
+    const name = dayMonthName.format(new Date(+key.slice(0, 4), +key.slice(5) - 1, 1));
+    title.textContent = name;
     head.append(title);
     const box = document.createElement("div");
     box.className = "grid";
     section.append(head, box);
-    const m = { section, start: 0, size: 0 };
+    const m = { section, name, start: 0, size: 0 };
     m.grid = makeVirtualGrid({
       container: box,
       isActive: () => state.view === "onthisday" && section.isConnected,
@@ -1724,8 +1741,21 @@
     el.dayPickMenu.style.left = over > 0 ? `${-Math.min(over, left - margin)}px` : "";
   }
 
+  // Today's day is kept as 0, so the page moves on with the calendar.
+  const setDay = (day) => (state.day = day === new Date().getDate() ? 0 : day);
+
+  // The page at one date ("YYYY-MM-DD"): its day of the month, scrolled to its month.
+  function openDate(key) {
+    setDay(Number(key.slice(8)));
+    enterView("onthisday");
+    writeUrl(undefined, true);
+    const month = dayMonths.get(key.slice(0, 7));
+    if (dayShown.includes(month)) month.section.scrollIntoView();
+    else window.scrollTo({ top: 0 });
+  }
+
   function pickDay(day) {
-    state.day = day === new Date().getDate() ? 0 : day;
+    setDay(day);
     setDayPick(false);
     el.dayPickBtn.focus();
     renderOnThisDay();
@@ -1756,6 +1786,7 @@
     const months = [...byMonth.keys()].sort().reverse();
     dayShown = months.map(dayMonth);
     el.dayMonths.replaceChildren(...dayShown.map((m) => m.section));
+    fillJumpTabs(el.dayJump, dayShown.map((m) => [m.name, m.section]));
     dayList = [];
     months.forEach((month, i) => {
       const list = byMonth.get(month);
@@ -3392,10 +3423,16 @@
       dot.setAttribute("visibility", "hidden");
       for (const b of bars.children) b.classList.remove("dim");
     };
-    const show = (clientX) => {
+    const columnAt = (clientX) => {
       const rect = svg.getBoundingClientRect();
-      const i = Math.max(0, Math.min(data.length - 1, Math.floor((clientX - rect.left - m.left) / step)));
+      return Math.max(0, Math.min(data.length - 1, Math.floor((clientX - rect.left - m.left) / step)));
+    };
+    // By date posted, a column opens its date on On This Day, which starts later than the chart does.
+    const opensDay = (d) => mode === "posted" && d.posted > 0 && d.date >= dayKey(ON_THIS_DAY_FROM);
+    const show = (clientX) => {
+      const i = columnAt(clientX);
       const d = data[i];
+      svg.classList.toggle("opens-day", opensDay(d));
       cross.setAttribute("x1", cx(i));
       cross.setAttribute("x2", cx(i));
       cross.setAttribute("visibility", "visible");
@@ -3438,12 +3475,17 @@
     svg.addEventListener("pointermove", (e) => show(e.clientX));
     svg.addEventListener("pointerdown", (e) => show(e.clientX));
     svg.addEventListener("pointerleave", hide);
+    svg.addEventListener("click", (e) => {
+      const d = data[columnAt(e.clientX)];
+      if (opensDay(d)) openDate(d.date);
+    });
   }
 
   for (const b of document.querySelectorAll(".seg-small button")) {
     b.addEventListener("click", () => {
       timeline.mode = b.dataset.mode;
       for (const o of document.querySelectorAll(".seg-small button")) o.setAttribute("aria-pressed", String(o === b));
+      $("#chart-hint").hidden = timeline.mode !== "posted"; // only those columns open a day
       $("#chart-title").textContent =
         timeline.mode === "posted" ? "Works per day, by date posted" : "Works per day, by date saved to the folder";
       drawChart(true);
@@ -3942,18 +3984,7 @@
       set.pager = pager;
       view.append(box);
     }
-    const jump = $("#emote-jump");
-    jump.hidden = emoteSets.length < 2;
-    jump.replaceChildren(
-      ...emoteSets.map((set) => {
-        const b = document.createElement("button");
-        b.type = "button";
-        b.className = "toggle-btn";
-        b.textContent = set.handle;
-        b.addEventListener("click", () => set.box.scrollIntoView({ behavior: reduceMotion.matches ? "auto" : "smooth" }));
-        return b;
-      })
-    );
+    fillJumpTabs($("#emote-jump"), emoteSets.map((set) => [set.handle, set.box]));
     // Blocks written for artists with no emotes yet stay out of sight.
     for (const box of view.querySelectorAll(".emote-set")) box.hidden = !emoteSets.some((s) => s.box === box);
   }
