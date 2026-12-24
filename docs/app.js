@@ -728,6 +728,14 @@
     }
   }
 
+  // A click or tap on the icon opens the bubble the same way; it leads nowhere.
+  $(".brand").addEventListener("click", () => {
+    clearTimeout(quoteTimer);
+    const tip = $(".brand-tip");
+    tip.classList.add("is-open");
+    quoteTimer = setTimeout(() => tip.classList.remove("is-open"), QUOTE_MS);
+  });
+
   // An artist's line opens by itself the first time their page shows in the browser tab's visit; after that, on hover.
   const quotesShown = new Set();
   function firstQuote(artist) {
@@ -4347,7 +4355,7 @@
   window.addEventListener("popstate", restoreFromUrl);
   window.addEventListener("hashchange", restoreFromUrl);
 
-  for (const a of document.querySelectorAll(".nav a[data-view], .footer a[data-view], .ideas-note a[data-view], .brand")) {
+  for (const a of document.querySelectorAll(".nav a[data-view], .footer a[data-view], .ideas-note a[data-view]")) {
     a.addEventListener("click", (e) => {
       e.preventDefault();
       enterView(a.dataset.view || DEFAULT_VIEW);

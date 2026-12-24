@@ -145,12 +145,12 @@ select {
 
 .brand {
   display: inline-flex;
-  align-items: center;
-  gap: 10px;
   flex: none;
-  text-decoration: none;
-  font-size: 17px;
-  white-space: nowrap;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  cursor: pointer;
 }
 
 .brand-group {
@@ -3907,10 +3907,6 @@ main {
 
 /* The four tabs share the bar with the icon and, for the owner, the admin toggle. */
 @media (max-width: 440px) {
-  .brand-text {
-    display: none;
-  }
-
   .folder-chip {
     display: none;
   }
