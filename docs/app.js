@@ -1682,8 +1682,9 @@
   // visitor's own clock, one shelf per month, newest first. One card per tweet, as in Shuffle; the Order applies inside every month, and the viewer steps through them all.
   el.daySort.append(...[...el.sort.options].map((o) => o.cloneNode(true)));
   const dayMonthName = new Intl.DateTimeFormat("en-GB", { month: "short", year: "numeric" }); // "Sept 2026"
+  const dayHeadName = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" }); // "24 Sept 2026"
   const localMonth = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-  const dayMonths = new Map(); // "YYYY-MM" -> {section, name, grid, start, size}, kept so each month's grid is made once
+  const dayMonths = new Map(); // "YYYY-MM" -> {section, name, title, grid, start, size}, kept so each month's grid is made once
   let dayShown = []; // the months on the page, top to bottom
   let dayDate = new Date(); // the latest date, up to today, with the day of the month the page shows; named in its title
   const dayTitleFmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" }); // "20 Dec"
@@ -1698,12 +1699,11 @@
     head.className = "shelf-head";
     const title = document.createElement("h2");
     const name = dayMonthName.format(new Date(+key.slice(0, 4), +key.slice(5) - 1, 1));
-    title.textContent = name;
     head.append(title);
     const box = document.createElement("div");
     box.className = "grid";
     section.append(head, box);
-    const m = { section, name, start: 0, size: 0 };
+    const m = { section, name, title, start: 0, size: 0 }; // title names the shown day, set on each render
     m.grid = makeVirtualGrid({
       container: box,
       isActive: () => state.view === "onthisday" && section.isConnected,
@@ -1791,6 +1791,7 @@
     months.forEach((month, i) => {
       const list = byMonth.get(month);
       Object.assign(dayShown[i], { start: dayList.length, size: list.length });
+      dayShown[i].title.textContent = dayHeadName.format(new Date(+month.slice(0, 4), +month.slice(5) - 1, day));
       dayList.push(...list);
       dayShown[i].grid.setData(list);
     });
