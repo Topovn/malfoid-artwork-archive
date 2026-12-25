@@ -110,16 +110,18 @@ def search(tags: str, limit: int) -> list[dict] | None:
     return [p for p in data if not p.get("is_deleted") and not p.get("is_banned") and p.get("rating") in RATINGS]
 
 
-def artist_pages(tags: list[str]) -> dict[str, list[str]] | None:
-    """Each artist tag's X handles and other names, lowercased, from its Danbooru artist page; None if unreachable.
-    A tag with no artist page is left out."""
+def artist_pages(tags: list[str]) -> dict[str, dict[str, list[str]]] | None:
+    """What each artist tag's Danbooru page lists, lowercased: "x", the X accounts it links to, and "handles", those
+    plus its other names. None if unreachable. A tag with no artist page is left out."""
     url = f"{ARTIST_API}?{urllib.parse.urlencode({'search[name_comma]': ','.join(tags), 'search[is_deleted]': 'false', 'only': 'name,other_names,urls[url]', 'limit': len(tags)})}"
     data = get(url)
     if not isinstance(data, list):
         return None
-    return {a["name"]: sorted({m.group(1).lower() for u in a.get("urls", []) if (m := X_PROFILE.match(u["url"]))}
-                              | {n.lower() for n in a.get("other_names", [])})
-            for a in data}
+    out = {}
+    for a in data:
+        x = {m.group(1).lower() for u in a.get("urls", []) if (m := X_PROFILE.match(u["url"]))}
+        out[a["name"]] = {"handles": sorted(x | {n.lower() for n in a.get("other_names", [])}), "x": sorted(x)}
+    return out
 
 
 def source_path(it: dict) -> Path:
@@ -346,10 +348,11 @@ def main() -> int:
             files[f].update(post_fields(post), via="csv")
 
     # 4. The artist pages of the matched posts' artist tags, so the build links an artist to a tag only when its page
-    # names their X account (a commissioner's or animator's account is credited to the artist they posted).
+    # names their X account (a commissioner's or animator's account is credited to the artist they posted), and links
+    # the artist's other X accounts too. Pages saved before "x" was kept are read again.
     used = {t for e in files.values() if e.get("post") for t in e.get("artists", "").split()}
     artists = {t: a for t, a in artists.items() if t in used}
-    due = sorted(t for t in used if now - artists.get(t, {}).get("at", 0) > ARTIST_DAYS * 86400)
+    due = sorted(t for t in used if "x" not in artists.get(t, {}) or now - artists[t]["at"] > ARTIST_DAYS * 86400)
     print(f"{len(used)} artist tags; reading {len(due)} artist pages.", flush=True)
     for i in range(0, len(due), ARTIST_BATCH):
         chunk = due[i:i + ARTIST_BATCH]
@@ -357,7 +360,7 @@ def main() -> int:
         if pages is None:
             continue
         for t in chunk:
-            artists[t] = {"handles": pages.get(t, []), "at": int(now)}
+            artists[t] = {**pages.get(t, {"handles": [], "x": []}), "at": int(now)}
 
     save()
     matched = [e for e in files.values() if e.get("post")]

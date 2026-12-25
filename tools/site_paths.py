@@ -12,9 +12,10 @@ The full copy holds everything the public one does plus the works of hidden arti
 reposting or using their art (see tools/fetch_bios.py). Their works are marked "z" in the full manifest, and their
 thumbnails live only in the full copy, so visitors never see them. The site's numbers still count them (the manifests'
 "totals"). The public copy keeps the shared files (code, styles, icons, My Pick, early works); the full copy holds just
-the manifest, post texts and hidden thumbnails, and tools/serve.py fills in the rest from docs/.
+the manifest, post texts, the early works' list and hidden images, and tools/serve.py fills in the rest from docs/.
 Single works can be hidden the same way: those listed in data/private/hidden_works.json, such as works whose image
-forbids using or reposting it (see tools/detect_image_notices.py).
+forbids using or reposting it (see tools/detect_image_notices.py). Hidden early works of the Timeline are listed in
+data/private/early_hidden.json (see tools/build_early.py).
 
 The artists' X profile pictures (tools/fetch_avatars.py) are kept once each: in docs/avatars/ for every artist with
 works in the main folder, hidden ones included, and in docs/private/havatar/ (gitignored, served only by

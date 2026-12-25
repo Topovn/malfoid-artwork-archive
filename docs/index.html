@@ -23,10 +23,10 @@
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=20261224-02">
+  <link rel="stylesheet" href="styles.css?v=20261226-01">
   <script src="theme.js?v=20261224-01"></script>
   <script src="config.js"></script>
-  <script src="app.js?v=20261225-01" defer></script>
+  <script src="app.js?v=20261226-02" defer></script>
 </head>
 
 <body>
@@ -631,7 +631,7 @@
                 <circle cx="11" cy="11" r="7" />
                 <path d="m20 20-3.5-3.5" />
               </svg>
-              <input id="q" type="search" placeholder="Artist, tag, tweet ID or post text" autocomplete="off"
+              <input id="q" type="search" placeholder="Artist @, tags, tweet ID or post text" autocomplete="off"
                 spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false"
                 aria-controls="q-suggest">
               <ul class="suggest" id="q-suggest" role="listbox" aria-label="Artists and tags" hidden></ul>
@@ -834,6 +834,11 @@
     </section>
 
     <section id="view-timeline" class="view" hidden>
+      <nav class="tl-jump" aria-label="Years">
+        <div class="tl-jump-scroll">
+          <div class="tl-jump-track" id="tl-jump"></div>
+        </div>
+      </nav>
       <div class="tl" id="tl">
         <div class="tl-rail" aria-hidden="true">
           <div class="tl-progress" id="tl-progress"></div>

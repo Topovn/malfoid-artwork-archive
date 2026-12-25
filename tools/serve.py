@@ -40,8 +40,8 @@ shows every work and loads full-size files from the online copy.
 Responses for data/picks.json, /api/comics and /api/doodles carry an X-Malfoid-Edit header, which tells the page
 to show the heart buttons and the Comic and Doodle tag toggles.
 
-It also shows the full copy of the site (see tools/site_paths.py): the manifest, post texts and tags come from
-data/private/site/, and thumbnails missing from docs/ are looked up there, so the hidden artists' works appear
+It also shows the full copy of the site (see tools/site_paths.py): the manifest, post texts, tags and early works come from
+data/private/site/, and thumbnails and early images missing from docs/ are looked up there, so the hidden artists' works appear
 here, marked Hidden, and so do the private H folder's works when the chosen folder holds them, while the published
 site never has either. Those responses carry an X-Malfoid-Admin header,
 which shows the page's admin toggle; with ?view=visitor they come from docs/ instead, so the owner can see the
@@ -93,8 +93,8 @@ from media_folder import MediaIndex, can_ask, choose_folder, pick_folder, save_f
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "docs"  # serve only the published site, never tools/ or the working caches
 FULL = FULL_SITE  # the full copy, laid out like docs/
-FULL_FILES = {"/data/manifest.json", "/data/texts.json", "/data/tags.json"}
-FULL_FALLBACK = ("/thumbs/",)
+FULL_FILES = {"/data/manifest.json", "/data/texts.json", "/data/tags.json", "/data/early.json"}
+FULL_FALLBACK = ("/thumbs/", "/early/")
 AVATAR_PREFIX = "/avatars/"  # pictures docs/avatars/ lacks come from the private H_AVATARS
 PICKS = SITE / "data" / "picks.json"
 COMICS = ROOT / "data" / "comics.json"  # the owner's Comic corrections; private, applied by the next build

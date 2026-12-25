@@ -10,6 +10,8 @@ files get neutral names like 2013-1, are converted to sRGB and re-encoded with n
 and docs/data/early.json carries only years and labels.
 Entries the owner marks with a 'credit' (artist name and link), a public 'source' link, a 'title', the source post's 'text' and extra 'links' are published with them.
 An entry with a 'posted' time sits on its exact day of the Timeline; the rest sit under their year label.
+Works in data/private/early_hidden.json (same format, gitignored) are for the owner only, such as those by artists who
+forbid reposting: marked "z", they and their images go only into the full copy that tools/serve.py shows (see tools/site_paths.py).
 These works never enter the main manifest, the gallery, the shelves or the artist list.
 
 Usage:
@@ -27,10 +29,16 @@ from pathlib import Path
 
 from PIL import Image, ImageCms, ImageOps
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from site_paths import FULL_SITE, PRIVATE  # noqa: E402
+
 REPO = Path(__file__).resolve().parent.parent
 MAPPING = REPO / "data" / "early_years.json"  # private: source filenames and reposter wording
+HIDDEN_MAPPING = PRIVATE / "early_hidden.json"
 OUT_DIR = REPO / "docs" / "early"
 OUT_JSON = REPO / "docs" / "data" / "early.json"
+FULL_DIR = FULL_SITE / "early"  # the hidden works' images only
+FULL_JSON = FULL_SITE / "data" / "early.json"  # every work
 THUMB_WIDTH = 400
 FULL_MAX_WIDTH = 1600
 QUALITY = {"thumb": 72, "full": 85}
@@ -74,10 +82,10 @@ def pages(path: Path, only: list[str] | None = None) -> list[Path]:
     return [p for p in found if p.name in only]
 
 
-def build_entry(src: Path, wid: str, meta: dict, group: str | None, wanted: set[str]) -> dict:
+def build_entry(src: Path, wid: str, meta: dict, group: str | None, wanted: set[str], out: Path) -> dict:
     """Write one image's thumbnail and full size, and return its published entry."""
     im = clean_rgb(src)
-    thumb, full = OUT_DIR / f"{wid}.webp", OUT_DIR / f"{wid}-full.webp"
+    thumb, full = out / f"{wid}.webp", out / f"{wid}-full.webp"
     w, h = save_webp(im, THUMB_WIDTH, thumb, QUALITY["thumb"])
     fw, fh = save_webp(im, FULL_MAX_WIDTH, full, QUALITY["full"])
     wanted |= {thumb.name, full.name}
@@ -115,7 +123,9 @@ def main() -> int:
     ap.add_argument("--root", default=str(Path.home() / "Downloads/twitter_media_harvest/Malfoid"))
     args = ap.parse_args()
     root = Path(args.root).expanduser()
-    works = {f: m for f, m in json.loads(MAPPING.read_text())["works"].items() if not m.get("hidden")}
+    hidden = json.loads(HIDDEN_MAPPING.read_text())["works"] if HIDDEN_MAPPING.exists() else {}
+    # A work listed in both files is hidden.
+    works = {f: m for f, m in (json.loads(MAPPING.read_text())["works"] | hidden).items() if not m.get("hidden")}
     path_of = {f: root / works[f].get("dir", "_Early Arts") / f for f in works}
 
     missing = [str(p) for p in path_of.values() if not p.exists()]
@@ -126,23 +136,32 @@ def main() -> int:
     if empty:
         sys.exit(f"No images in: {empty}")
 
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
-    entries, counters, wanted = [], {}, set()
+    for folder in (OUT_DIR, FULL_DIR, FULL_JSON.parent):
+        folder.mkdir(parents=True, exist_ok=True)
+    entries, counters, wanted = [], {}, {OUT_DIR: set(), FULL_DIR: set()}
     for f in sorted(works, key=lambda f: (works[f]["year"], f)):
         meta = works[f]
         group = None
+        out = FULL_DIR if f in hidden else OUT_DIR
+        # Hidden works count apart ("2020-x1"), so the published names show no gaps.
+        prefix = f"{meta['year']}-x" if f in hidden else f"{meta['year']}-"
         for page in pages_of[f]:
-            counters[meta["year"]] = counters.get(meta["year"], 0) + 1
-            wid = f"{meta['year']}-{counters[meta['year']]}"
+            counters[prefix] = counters.get(prefix, 0) + 1
+            wid = f"{prefix}{counters[prefix]}"
             if len(pages_of[f]) > 1:
                 group = group or wid
-            entries.append(build_entry(page, wid, meta, group, wanted))
+            entry = build_entry(page, wid, meta, group, wanted[out], out)
+            entries.append(entry | {"z": 1} if f in hidden else entry)
 
-    for stale in OUT_DIR.iterdir():
-        if stale.name not in wanted:
-            stale.unlink()
-    OUT_JSON.write_text(json.dumps({"early": entries}, indent=1, ensure_ascii=False))
-    print(f"Wrote {len(entries)} early works to {OUT_DIR.relative_to(REPO)} and {OUT_JSON.relative_to(REPO)}.")
+    for folder, names in wanted.items():
+        for stale in folder.iterdir():
+            if stale.name not in names:
+                stale.unlink()
+    public = [e for e in entries if "z" not in e]
+    OUT_JSON.write_text(json.dumps({"early": public}, indent=1, ensure_ascii=False))
+    FULL_JSON.write_text(json.dumps({"early": entries}, indent=1, ensure_ascii=False))
+    print(f"Wrote {len(public)} early works to {OUT_DIR.relative_to(REPO)} and {OUT_JSON.relative_to(REPO)}, "
+          f"and {len(entries) - len(public)} hidden ones to {FULL_DIR.relative_to(REPO)}.")
     return 0
 
 

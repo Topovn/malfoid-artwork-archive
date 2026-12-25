@@ -65,6 +65,7 @@ ACTIVITY_START = "2026-09-01"
 
 THUMB_WIDTH = 400
 THUMB_QUALITY = 72
+BLACK_FRAME_MAX = 40  # a video frame whose brightest gray (0-255) is below this is a black opening or a fade-in
 LOST_DIR = "_LostTweets"
 IMAGE_EXTS = {"jpg", "jpeg", "png", "webp", "gif"}
 VIDEO_EXTS = {"mp4", "mov", "webm"}
@@ -202,6 +203,43 @@ def video_seconds(src: str) -> float | None:
         return None
 
 
+def is_black(im: Image.Image) -> bool:
+    small = im.convert("L")
+    small.thumbnail((THUMB_WIDTH, THUMB_WIDTH))  # averages away stray compression noise
+    return small.getextrema()[1] < BLACK_FRAME_MAX
+
+
+def video_frame(src: str, frame: Path, seconds: float | None) -> Image.Image:
+    """The frame that stands for a video: an early one, or a later one when the video opens on black.
+
+    ffmpeg builds often lack libwebp, so each frame goes through a PNG at `frame` and Pillow encodes the thumbnail.
+    """
+    seeks = [0.5, 0.0]  # very short clips have no frame at 0.5s
+    if seconds:
+        seeks += [seconds * part for part in (0.25, 0.5, 0.75)]
+    first, error = None, "no frame found"
+    try:
+        for seek in seeks:
+            frame.unlink(missing_ok=True)
+            r = subprocess.run(
+                ["ffmpeg", "-v", "error", "-y", "-ss", f"{seek:.3f}", "-i", src, "-frames:v", "1", str(frame)],
+                capture_output=True, text=True,
+            )
+            if r.returncode != 0 or not frame.exists():
+                error = r.stderr.strip() or error
+                continue
+            with Image.open(frame) as opened:
+                im = opened.copy()
+            if not is_black(im):
+                return im
+            first = first or im
+    finally:
+        frame.unlink(missing_ok=True)
+    if first is None:
+        raise RuntimeError(error)
+    return first
+
+
 def make_thumb(job: tuple[str, str, str]) -> tuple[str, int, int, float | None, str]:
     """Return (thumb name, width, height, video seconds or None, error) for one source file."""
     src, dst, kind = job
@@ -211,28 +249,15 @@ def make_thumb(job: tuple[str, str, str]) -> tuple[str, int, int, float | None, 
         if not (dst_p.exists() and dst_p.stat().st_mtime >= src_p.stat().st_mtime):
             tmp = dst_p.with_name(dst_p.name + ".tmp")
             if kind == "video":
-                # ffmpeg builds often lack libwebp, so grab a PNG frame and let Pillow encode it.
-                frame = dst_p.with_name(dst_p.name + ".frame.png")
-                for seek in ("0.5", "0"):  # very short clips have no frame at 0.5s
-                    r = subprocess.run(
-                        ["ffmpeg", "-v", "error", "-y", "-ss", seek, "-i", src, "-frames:v", "1", str(frame)],
-                        capture_output=True, text=True,
-                    )
-                    if r.returncode == 0 and frame.exists():
-                        break
-                else:
-                    return dst_p.name, 0, 0, seconds, r.stderr.strip()[:200]
-                src = str(frame)
-            try:
-                with Image.open(src) as im:
-                    im = ImageOps.exif_transpose(im)
-                    im = im.convert("RGBA" if im.mode in ("RGBA", "LA", "P") else "RGB")
-                    if im.width > THUMB_WIDTH:
-                        im = im.resize((THUMB_WIDTH, round(im.height * THUMB_WIDTH / im.width)), Image.LANCZOS)
-                    im.save(tmp, "WEBP", quality=THUMB_QUALITY, method=5)
-            finally:
-                if kind == "video":
-                    Path(src).unlink(missing_ok=True)
+                source = video_frame(src, dst_p.with_name(dst_p.name + ".frame.png"), seconds)
+            else:
+                source = Image.open(src)
+            with source as im:
+                im = ImageOps.exif_transpose(im)
+                im = im.convert("RGBA" if im.mode in ("RGBA", "LA", "P") else "RGB")
+                if im.width > THUMB_WIDTH:
+                    im = im.resize((THUMB_WIDTH, round(im.height * THUMB_WIDTH / im.width)), Image.LANCZOS)
+                im.save(tmp, "WEBP", quality=THUMB_QUALITY, method=5)
             os.replace(tmp, dst_p)
         with Image.open(dst_p) as im:
             return dst_p.name, im.width, im.height, seconds, ""
@@ -302,15 +327,26 @@ NO_ARTIST_TAGS = {"banned_artist", "unknown_artist", "anonymous_artist", "artist
 def booru_artists(items: list[dict], danbooru: dict, pages: dict) -> dict[str, str]:
     """Each artist's Danbooru artist tag (lowercased handle -> tag): of the tags on their matched posts whose artist
     page names their X handle (current or saved), the one most posts carry. A tag whose page doesn't name them is
-    someone else's, as when a commissioner or an animator posts the artist's work."""
+    someone else's, as when a commissioner or an animator posts the artist's work.
+
+    An account with no such post, as an artist's second account often is, gets the tag whose page links to its X
+    profile. The page's other names don't count there: with no post to back them, a nickname may be a stranger's."""
     seen: dict[str, Counter] = {}
+    posts = Counter(tag for e in danbooru.values() for tag in e.get("artists", "").split())
+    linked: dict[str, str] = {}  # X handle -> the tag whose page links to it, the one with most posts here if several
+    for tag in sorted(pages, key=lambda t: (posts[t], t)):
+        if tag not in NO_ARTIST_TAGS:
+            linked.update(dict.fromkeys(pages[tag].get("x", []), tag))
+    out: dict[str, str] = {}
     for it in items:
         handles = {it["a"].lower(), it.get("o", "").lower()} - {""}
+        for h in sorted(handles & linked.keys()):
+            out.setdefault(it["a"].lower(), linked[h])
         for tag in danbooru.get(it["f"], {}).get("artists", "").split():
             if tag not in NO_ARTIST_TAGS and handles & set(pages.get(tag, {}).get("handles", [])):
                 seen.setdefault(it["a"].lower(), Counter())[tag] += 1
-    out = {k: c.most_common(1)[0][0] for k, c in seen.items()}
-    # The owner's links for artists none of whose posts here are matched on Danbooru.
+    out.update({k: c.most_common(1)[0][0] for k, c in seen.items()})
+    # The owner's links, for artists neither rule finds.
     out.update({k.lower(): v for k, v in aliases().get("danbooru", {}).items()})
     return out
 

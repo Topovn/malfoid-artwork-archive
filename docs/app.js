@@ -534,16 +534,21 @@
   }
 
   function applyFilters() {
-    const raw = foldSearch(state.q.trim());
-    const exact = raw.startsWith("@");
-    const q = raw.replace(/^@/, "");
+    // "@handle" words name the artist, and the rest is searched within their works: "daily @someone".
+    const typedWords = foldSearch(state.q).split(/\s+/).filter(Boolean);
+    const handles = typedWords.filter((w) => w.startsWith("@")).map((w) => w.slice(1)).filter(Boolean);
+    const q = typedWords.filter((w) => !w.startsWith("@")).join(" ");
     const qLoose = q.replace(/[_.\s]/g, "");
     // Post text matches when it holds every word of the search, in any order.
     const words = q.split(/\s+/).filter(Boolean);
-    // "@handle" matches that artist exactly when it exists, otherwise any handle starting with it.
-    const exactHandle = exact && (artistStats.has(q) || formerHandles.has(q));
+    // "@handle" matches that artist exactly when it exists, otherwise any handle starting with it. An exact former
+    // handle finds the whole artist, including works saved under the new handle.
+    const knownHandle = (h) => artistStats.has(h) || formerHandles.has(h);
+    const byHandle = (it) =>
+      handles.some((h) => (knownHandle(h) ? it._al === resolveHandle(h) : it._al.startsWith(h) || it._ao.startsWith(h)));
     // Old links may name an artist by a handle they have since changed.
     const artist = resolveHandle(state.artist.toLowerCase());
+    const artistNamed = !!artist || handles.length > 0; // the other words then skip handles, which would match every work
     const [minLikes, maxLikes] = LIKE_RANGES[state.likes] || [];
     const [minFollowers, maxFollowers] = FOLLOWER_RANGES[state.followers] || [];
     const [fromDay, toDay] = dateRange(state.date) || [];
@@ -571,13 +576,13 @@
       if (!ofKind(it, state.kind)) return false;
       if (withTags.length && !(it._g && withTags.every((id) => it._g.has(id)))) return false;
       if (it._g && withoutTags.some((id) => it._g.has(id))) return false;
+      if (handles.length && !byHandle(it)) return false;
       if (q) {
-        // An exact former handle finds the whole artist, including works saved under the new handle.
-        if (exact) return exactHandle ? it._al === resolveHandle(q) : it._al.startsWith(q) || it._ao.startsWith(q);
         return (
-          it._al.includes(q) ||
-          it._ao.includes(q) ||
-          (qLoose && (it._an.includes(qLoose) || it._aon.includes(qLoose))) ||
+          (!artistNamed &&
+            (it._al.includes(q) ||
+              it._ao.includes(q) ||
+              (qLoose && (it._an.includes(qLoose) || it._aon.includes(qLoose))))) ||
           (it.t && it.t.includes(q)) ||
           (it.n && it.n.toLowerCase().includes(q)) ||
           textHasWords(searchTexts.get(it.t), words)
@@ -588,7 +593,7 @@
 
     // One artist's comics switch to file-name order when they come up, so the pages read in sequence,
     // and the previous order comes back when they go. An order the visitor picks in between stays.
-    const comicArtist = state.kind === "comic" && (!!artist || exactHandle);
+    const comicArtist = state.kind === "comic" && (!!artist || (handles.length === 1 && knownHandle(handles[0])));
     if (comicArtist && comicArtistBefore === false && state.sort !== "name") {
       sortBeforeComicArtist = state.sort;
       state.sort = el.sort.value = "name";
@@ -797,10 +802,11 @@
     renderQuote();
   }
 
-  function setArtist(handle) {
+  // Picking an artist clears the search box, except for the words in `q`.
+  function setArtist(handle, q = "") {
     state.artist = handle;
     if (handle) state.notArtists = state.notArtists.filter((h) => resolveHandle(h) !== resolveHandle(handle.toLowerCase()));
-    if (handle) state.q = "";
+    if (handle) state.q = q;
     syncControls();
     applyFilters();
     writeUrl(undefined, true);
@@ -882,7 +888,6 @@
 
   function clearFilters() {
     clearTimeout(searchTimer);
-    artistBeforeSearch = "";
     Object.assign(state, { q: "", artist: "", likes: "", date: "", followers: "", rating: "", tags: [], notTags: [], notArtists: [] });
     syncControls();
     applyFilters();
@@ -2094,6 +2099,8 @@
     [/(^|\.)animexx\.de$/, "Animexx"],
     [/(^|\.)zerochan\.net$/, "Zerochan"],
     [/(^|\.)fanart-central\.net$/, "Fanart Central"],
+    [/(^|\.)archiveofourown\.org$/, "AO3"],
+    [/(^|\.)instagram\.com$/, "Instagram"],
   ];
   // The source link's label, in full and in the short form the phone layout's single row of buttons uses.
   // A site missing from SOURCE_SITES is named by its domain, so the label always says where the link goes.
@@ -2188,6 +2195,7 @@
     }
     el.viewerLink.hidden = true;
     el.viewerTags.replaceChildren(badge("Early art", false));
+    if (it.z) el.viewerTags.append(badge("X", false, "badge-hidden"));
     el.viewerLost.hidden = true;
     renderPostText(it);
     renderMeta([it.p ? ["Posted", fmtDate(it.p)] : it.d ? ["Posted", fmtDate(Date.parse(`${it.d}T12:00:00Z`))] : ["Year", it.label]]);
@@ -3512,14 +3520,15 @@
   // ---------- Timeline view: early art by year, then every work by date posted, oldest first ----------
   // One list down a rail; a red line follows the scroll and each date's dot turns red once the line reaches it.
 
-  const tlView = { list: [], entries: [] };
+  const tlView = { list: [], entries: [], jumps: [] };
   let earlyItems = []; // from data/early.json: anonymized, Timeline only, never in the gallery or shelves
   const tlDayFmt = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
+  const tlMonthShort = new Intl.DateTimeFormat("en-US", { month: "short", timeZone: "UTC" });
   const tlMonthFmt = new Intl.DateTimeFormat("en-US", { month: "long", timeZone: "UTC" });
 
   async function loadEarly() {
     try {
-      const res = await fetch("data/early.json");
+      const res = await fetch(dataUrl("data/early.json"));
       if (!res.ok) return;
       const data = await res.json();
       earlyItems = (Array.isArray(data.early) ? data.early : [])
@@ -3537,7 +3546,7 @@
           );
           // "p" (posted, ms) puts the work on its day; without it the work sits under its year label.
           const p = Number.isFinite(e.p) && e.p > 0 ? e.p : 0;
-          return { _early: true, e, p, label: String(e.label || e.year), credit, source, title, n, d, links, pages: null };
+          return { _early: true, e, p, z: e.z, label: String(e.label || e.year), credit, source, title, n, d, links, pages: null };
         });
       // A comic's pages share "g" and arrive in reading order; each page knows them all for the viewer's page dots.
       const comics = new Map();
@@ -3583,6 +3592,12 @@
         name.textContent = caption;
         meta.append(name);
         btn.append(meta);
+      }
+      if (it.z) { // owner's local view only (tools/serve.py)
+        const badges = document.createElement("span");
+        badges.className = "badges";
+        badges.append(badge("X", false, "badge-hidden"));
+        btn.append(badges);
       }
       return card;
     }
@@ -3693,7 +3708,77 @@
       entry.el = li;
       list.append(li);
     }
+    buildTimelineJump();
     updateRail();
+  }
+
+  // The strip under the top bar: the rail laid on its side, with a stop per year. The year being read also opens
+  // its months, when its entries go by month or day.
+  function buildTimelineJump() {
+    const jumps = [];
+    let year = "";
+    for (const entry of tlView.entries) {
+      const month = entry.key.startsWith("year:") ? "" : entry.key.slice(0, 7);
+      if (entry.year !== year) jumps.push({ year: (year = entry.year), month: "", name: year, el: entry.el });
+      if (month && jumps[jumps.length - 1].month !== month) {
+        jumps.push({ year, month, name: tlMonthShort.format(new Date(month + "-01")), el: entry.el });
+      }
+    }
+    const fill = document.createElement("span");
+    fill.className = "tl-jump-fill";
+    for (const j of jumps) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "tl-stop" + (j.month ? " tl-stop-month" : "");
+      b.textContent = j.name;
+      b.addEventListener("click", () => j.el.scrollIntoView({ behavior: reduceMotion.matches ? "auto" : "smooth" }));
+      j.btn = b;
+    }
+    $("#tl-jump").replaceChildren(fill, ...jumps.map((j) => j.btn));
+    tlView.jumps = jumps;
+    tlView.fill = fill;
+    tlView.year = "";
+  }
+
+  let stopsMoving = 0; // until when the stops are still sliding to make room for a year's months
+  function updateTimelineJump() {
+    const track = $("#tl-jump");
+    const scroller = track.parentElement;
+    const strip = scroller.parentElement.getBoundingClientRect();
+    scroller.parentElement.classList.toggle("stuck", strip.top <= parseFloat(getComputedStyle(scroller.parentElement).top) + 1);
+    // A stop counts as reached once its heading meets the strip; the page's end always reads as the last one.
+    const line = strip.bottom + 24;
+    const atEnd = window.scrollY > 0 && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+    const tops = tlView.jumps.map((j) => j.el.getBoundingClientRect().top);
+    let at = atEnd ? tops.length - 1 : Math.max(tops.findLastIndex((top) => top <= line), 0);
+    // A year and its first month can share a heading; the year is the stop then.
+    if (tops[at - 1] === tops[at]) at--;
+    const now = tlView.jumps[at];
+    if (tlView.year !== now.year) {
+      tlView.year = now.year;
+      for (const j of tlView.jumps) if (j.month) j.btn.classList.toggle("open", j.year === now.year);
+      stopsMoving = performance.now() + 300;
+    }
+    tlView.jumps.forEach((j, i) => {
+      j.btn.classList.toggle("reached", i <= at);
+      j.btn.classList.toggle("now", j === now);
+      if (j === now) j.btn.setAttribute("aria-current", "true");
+      else j.btn.removeAttribute("aria-current");
+      j.btn.classList.toggle("reading", !j.month && j.year === now.year);
+    });
+    // The red line runs on from this stop towards the next one shown, as far as its works are scrolled.
+    const mid = (j) => j.btn.offsetLeft + j.btn.offsetWidth / 2;
+    const shown = tlView.jumps.findIndex((j, i) => i > at && (!j.month || j.year === now.year));
+    const from = tops[at];
+    const to = shown < 0 ? $("#tl").getBoundingClientRect().bottom : tops[shown];
+    const part = atEnd ? 1 : Math.min(Math.max((line - from) / (to - from || 1), 0), 1);
+    const x = mid(now) + part * ((shown < 0 ? track.offsetWidth : mid(tlView.jumps[shown])) - mid(now));
+    tlView.fill.style.width = x + "px";
+    scroller.scrollLeft = x - scroller.clientWidth / 2;
+    for (const j of tlView.jumps) {
+      j.btn.classList.toggle("pinned", !j.month && j !== now && j.year === now.year && j.btn.offsetLeft - scroller.scrollLeft < 1);
+    }
+    if (performance.now() < stopsMoving) scheduleRail();
   }
 
   // The red line ends where the middle of the screen crosses the rail.
@@ -3706,6 +3791,7 @@
       const dot = entry.el.firstChild.getBoundingClientRect();
       entry.el.classList.toggle("reached", dot.top + dot.height / 2 - rail.top <= reach);
     }
+    updateTimelineJump();
   }
   let railFrame = 0;
   const scheduleRail = () => {
@@ -3719,7 +3805,7 @@
     const card = $(`#tl-list .tl-card[data-index="${index}"]`);
     if (!card) return;
     const r = card.getBoundingClientRect();
-    if (r.top < 70 || r.bottom > window.innerHeight) card.scrollIntoView({ block: "center" });
+    if (r.top < 120 || r.bottom > window.innerHeight) card.scrollIntoView({ block: "center" });
     card.firstChild.focus({ preventScroll: true });
   }
 
@@ -4187,13 +4273,14 @@
 
   function renderVocaloid(days, extras) {
     // The viewer shows each drawing bare: the picture and the arrows, with none of a work's details. It steps
-    // through the days, then the extras.
-    const pictures = [...days, ...extras].filter((d) => d.thumb).map((d) => ({
+    // through the days; each extra opens on its own.
+    const picturesOf = (entries) => entries.filter((d) => d.thumb).map((d) => ({
       _early: true, _bare: true, entry: d, label: d.name, links: [],
       e: { thumb: d.thumb, full: d.full, w: d.fw, h: d.fh, tw: d.w, th: d.h },
     }));
-    $("#vocaloid-grid").replaceChildren(...days.map((d) => vocaloidCell(d, pictures)));
-    $("#vocaloid-extras").replaceChildren(...extras.map((d) => vocaloidCell(d, pictures)));
+    const dayPictures = picturesOf(days);
+    $("#vocaloid-grid").replaceChildren(...days.map((d) => vocaloidCell(d, dayPictures)));
+    $("#vocaloid-extras").replaceChildren(...extras.map((d) => vocaloidCell(d, picturesOf([d]))));
     $("#vocaloid-extra").hidden = !extras.length;
   }
 
@@ -4408,14 +4495,11 @@
   // ---------- Controls ----------
 
   let searchTimer = 0;
-  // The artist a search replaced, back if the search ends in a tag (see addSearchTags).
-  let artistBeforeSearch = "";
   el.q.addEventListener("input", () => {
     clearTimeout(searchTimer);
-    if (!el.q.value.trim()) artistBeforeSearch = "";
-    if (state.artist) {
-      artistBeforeSearch = state.artist;
-      state.artist = ""; // typing a search replaces the artist filter, chip included
+    // The picked artist stays while other words are typed; typing an "@handle" replaces them, chip included.
+    if (state.artist && /(^|\s)@\S/.test(foldSearch(el.q.value))) {
+      state.artist = "";
       applyFilters();
       writeUrl(undefined, true); // same history step as dismissing the chip with ✕
     }
@@ -4476,6 +4560,9 @@
         .slice(0, GALLERY_SUGGEST_MAX)
         .map((s) => ({ hideArtist: s }));
     }
+    // "daily @some" completes the handle being typed and keeps the words before it.
+    const [, rest, mention] = text.match(/^(.*\S)\s+([@＠]\S+)$/) || [];
+    if (mention) return artistSuggestions(mention, GALLERY_SUGGEST_MAX).map((s) => ({ ...s, rest }));
     const artists = text.trim().startsWith("-") ? [] : artistSuggestions(text, GALLERY_SUGGEST_MAX);
     const tags = tagSuggestions(text, GALLERY_SUGGEST_MAX);
     const nArtists = Math.min(artists.length, Math.max(GALLERY_SUGGEST_MAX / 2, GALLERY_SUGGEST_MAX - tags.length));
@@ -4486,24 +4573,26 @@
   }
 
   // The typed text as filters, when every word names one: one tag ("black coat", "-black_coat") or several words,
-  // Danbooru-style, each a tag, "-tag" or "-@handle" ("apple -black_coat -@someone"). Tags are [name, hide] pairs,
-  // hidden artists lowercased handles.
+  // Danbooru-style, each a tag, "-tag", "@handle" or "-@handle" ("apple -black_coat -@someone"). Tags are [name, hide]
+  // pairs, artists lowercased handles; there is one `artist` at most.
   function typedFilters(text) {
     const raw = foldSearch(text.trim());
     const one = raw.replace(/^-/, "").trim().replace(/\s+/g, "_");
-    if (tagByName.has(one)) return { tags: [[one, raw.startsWith("-")]], hides: [] };
+    if (tagByName.has(one)) return { tags: [[one, raw.startsWith("-")]], hides: [], artist: "" };
     const tags = [];
     const hides = [];
+    let artist = "";
     for (const w of raw.split(/\s+/).filter(Boolean)) {
       if (w.startsWith("-@") && artistStats.has(resolveHandle(w.slice(2)))) hides.push(w.slice(2));
+      else if (!artist && w.startsWith("@") && artistStats.has(resolveHandle(w.slice(1)))) artist = resolveHandle(w.slice(1));
       else if (tagByName.has(w.replace(/^-/, ""))) tags.push([w.replace(/^-/, ""), w.startsWith("-")]);
       else return null;
     }
-    return tags.length || hides.length ? { tags, hides } : null;
+    return tags.length || hides.length || artist ? { tags, hides, artist } : null;
   }
 
-  // Moves tags and hidden artists from the search box into the filters, keeping any artist the typing replaced.
-  function addSearchTags(pairs, hides = []) {
+  // Moves tags, hidden artists and an artist from the search box into the filters; without one the picked artist stays.
+  function addSearchTags(pairs, hides = [], artist = "") {
     clearTimeout(searchTimer);
     let tags = state.tags;
     let notTags = state.notTags;
@@ -4514,8 +4603,10 @@
       else tags = [...tags, name];
     }
     state.q = "";
-    if (artistBeforeSearch) state.artist = artistBeforeSearch;
-    artistBeforeSearch = "";
+    if (artist) {
+      state.artist = artistStats.get(artist).handle;
+      state.notArtists = state.notArtists.filter((h) => resolveHandle(h) !== artist);
+    }
     state.notArtists = [...new Set([...state.notArtists, ...hides])];
     // Hiding the picked artist would show nothing, so it drops the pick instead.
     if (state.artist && hides.some((h) => resolveHandle(h) === resolveHandle(state.artist.toLowerCase()))) state.artist = "";
@@ -4618,18 +4709,15 @@
     clearTimeout(searchTimer);
     if (s.tag) addSearchTags([[s.tag.name, s.not]]);
     else if (s.hideArtist) addSearchTags([], [s.hideArtist.key]);
-    else {
-      artistBeforeSearch = "";
-      setArtist(s.handle);
-    }
+    else setArtist(s.handle, s.rest);
   });
-  // Enter on tag names or "-@handle", with no suggestion chosen, moves them into the filters.
+  // Enter on tag names, "@handle" or "-@handle", with no suggestion chosen, moves them into the filters.
   el.q.addEventListener("keydown", (e) => {
     if (e.key !== "Enter" || e.isComposing || e.defaultPrevented) return;
     const typed = typedFilters(el.q.value);
     if (!typed) return;
     e.preventDefault();
-    addSearchTags(typed.tags, typed.hides);
+    addSearchTags(typed.tags, typed.hides, typed.artist);
     el.q.blur(); // closes the suggestions, and the box stays ready for the next search
     el.q.focus();
   });

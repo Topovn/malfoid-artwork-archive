@@ -2992,6 +2992,12 @@ main {
   cursor: default;
 }
 
+/* A picture with nothing before or after it shows no arrows. */
+.viewer-nav.prev:disabled:has(+ .viewer-nav.next:disabled),
+.viewer-nav.prev:disabled + .viewer-nav.next:disabled {
+  visibility: hidden;
+}
+
 .viewer-nav.prev {
   left: 12px;
 }
@@ -4958,6 +4964,190 @@ main {
   height: 36px;
   padding: 0 14px;
   font-size: 14px;
+}
+
+/* The Timeline's strip of years: the rail laid on its side. It stays under the top bar, where it reads as part of it. */
+.tl-jump {
+  --stop-line: 15px; /* from the strip's top to the middle of its line */
+  position: sticky;
+  top: 60px;
+  z-index: 10;
+  margin-top: 16px;
+}
+
+/* Stuck, its backing and hairline reach the window's edges; border-image paints there without widening the page. */
+.tl-jump.stuck {
+  border-image: linear-gradient(var(--bg) calc(100% - 1px), var(--border) 0) fill 0 / / 0 100vw;
+}
+
+.tl-jump-scroll {
+  margin: 0 -16px;
+  padding: 0 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 16px calc(100% - 16px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 16px calc(100% - 16px), transparent);
+}
+
+.tl-jump-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.tl-jump-track {
+  position: relative;
+  display: flex;
+  width: max-content;
+  min-width: 100%;
+  height: 52px;
+}
+
+.tl-jump-track::before,
+.tl-jump-fill {
+  content: "";
+  position: absolute;
+  top: calc(var(--stop-line) - 1px);
+  left: 0;
+  width: 100%;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--border);
+}
+
+.tl-jump-fill {
+  width: 0;
+  background: var(--tl-red);
+}
+
+.tl-stop {
+  position: relative;
+  flex: 1 0 46px;
+  padding: 20px 0 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 24px;
+  text-align: center;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.15s;
+}
+
+.tl-stop::before {
+  content: "";
+  position: absolute;
+  box-sizing: border-box;
+  top: calc(var(--stop-line) - 6px);
+  left: calc(50% - 6px);
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--border);
+  border-radius: 50%;
+  background: var(--bg);
+  transition: background 0.15s, border-color 0.15s, box-shadow 0.15s, transform 0.15s;
+}
+
+.tl-stop.reached::before {
+  border-color: var(--tl-red);
+  background: var(--tl-red);
+}
+
+.tl-stop:hover,
+.tl-stop.reading,
+.tl-stop.now {
+  color: var(--text);
+}
+
+.tl-stop:not(.reached):hover::before {
+  border-color: var(--tl-red);
+}
+
+.tl-stop.reading {
+  font-weight: 700;
+}
+
+/* Among its months, the year holds at the row's left edge; there it covers the stops sliding under it, line and all */
+.tl-stop.reading:not(.now) {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+}
+
+.tl-stop.pinned,
+.tl-stop.pinned::after {
+  margin-bottom: 1px; /* the strip's hairline stays whole */
+  background: linear-gradient(var(--tl-red) 0 0) 0 calc(var(--stop-line) - 1px) / 100% 2px no-repeat var(--bg);
+}
+
+.tl-stop.pinned::after {
+  content: "";
+  position: absolute;
+  inset: 0 100% -1px -16px;
+}
+
+.tl-stop.now::before {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--tl-red) 28%, transparent);
+  transform: scale(1.2);
+}
+
+.tl-stop:focus-visible {
+  outline-offset: -4px;
+  border-radius: 8px;
+}
+
+/* A year's months: closed up until that year is being read */
+.tl-stop-month {
+  flex: 0 0 0;
+  overflow: hidden;
+  visibility: hidden;
+  opacity: 0;
+  font-size: 12px;
+  transition: flex-basis 0.25s ease, opacity 0.25s ease, visibility 0.25s, color 0.15s;
+}
+
+.tl-stop-month.open {
+  flex-basis: 38px;
+  visibility: visible;
+  opacity: 1;
+}
+
+.tl-stop-month::before {
+  top: calc(var(--stop-line) - 3px);
+  left: calc(50% - 3px);
+  width: 6px;
+  height: 6px;
+  border: 0;
+  background: var(--border);
+}
+
+.tl-stop-month.now {
+  font-weight: 700;
+}
+
+.tl-jump+.tl {
+  margin-top: 16px;
+}
+
+.tl-entry {
+  scroll-margin-top: 128px;
+}
+
+@media (max-width: 640px) {
+  .tl-jump {
+    top: 56px;
+  }
+
+  .tl-entry {
+    scroll-margin-top: 124px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tl-stop,
+  .tl-stop::before {
+    transition: none;
+  }
 }
 
 #day-months > .shelf {
