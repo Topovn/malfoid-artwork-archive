@@ -47,7 +47,7 @@ ROOT = Path(__file__).resolve().parent.parent
 MANIFESTS = (full_manifest(),)
 FOLLOWERS = ROOT / "data" / "followers.json"
 ENDPOINT = "https://api.fxtwitter.com/2/profile/{handle}"
-WORKERS = 2
+WORKERS = 4
 MIN_INTERVAL = 0.3  # seconds between requests across all workers
 HANDLE_RE = re.compile(r"^[A-Za-z0-9_]{1,15}$")
 # FxTwitter sometimes answers "not found" for a live account, so an account only counts as gone

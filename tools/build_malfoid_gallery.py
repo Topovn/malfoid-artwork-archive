@@ -49,7 +49,7 @@ import detect_doodles  # noqa: E402
 import tag_index  # noqa: E402
 from caches import read_cache  # noqa: E402
 from fetch_avatars import AVATARS  # noqa: E402
-from fetch_likes import SETTLE_DAYS  # noqa: E402
+from fetch_tweets import SETTLE_DAYS  # noqa: E402
 from site_paths import (  # noqa: E402
     FULL_SITE, H_SRC, HARVEST_ROOT, skipped_handles, hidden_handles, read_hidden_works, wd_tags,
 )
@@ -359,7 +359,7 @@ def write_site_data(site_data: Path, items: list[dict], followers: dict, booru_t
         manifest["releaseBase"] = f"https://github.com/{rel['repo']}/releases/download/"
     site_data.mkdir(parents=True, exist_ok=True)
     (site_data / "manifest.json").write_text(json.dumps(manifest, separators=(",", ":"), ensure_ascii=False))
-    # Post texts from tools/fetch_texts.py, keyed by tweet ID, for live tweets only.
+    # Post texts from tools/fetch_tweets.py, keyed by tweet ID, for live tweets only.
     # They sit in their own file, which the viewer loads after the page is up, so the manifest stays small.
     texts = {
         tid: text
@@ -495,7 +495,7 @@ def main() -> int:
     danbooru_cache = read_cache(danbooru_path, groups=("files", "tweets", "artists"))
     danbooru = danbooru_cache.get("files", {})
     booru_pages = danbooru_cache.get("artists", {})
-    # Approximate like counts from tools/fetch_likes.py.
+    # Approximate like counts from tools/fetch_tweets.py.
     likes_path = DATA / "likes.json"
     likes = read_cache(likes_path)
     # Comics: tools/detect_comics.py measures each still image; the owner's corrections in data/comics.json win.

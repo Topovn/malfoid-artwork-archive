@@ -36,7 +36,7 @@ from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from fetch_followers import HANDLE_RE, fetch_profile  # noqa: E402
 from confirm_gone import ask_again  # noqa: E402
-from fetch_likes import ENDPOINT as TWEET_API, FALLBACK as TWEET_EMBED, get_json  # noqa: E402
+from fetch_tweets import ENDPOINT as TWEET_API, FALLBACK as TWEET_EMBED, get_json  # noqa: E402
 from site_paths import PRIVATE, full_manifest  # noqa: E402
 from tls import SSL_CONTEXT  # noqa: E402
 
