@@ -80,7 +80,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from site_paths import FULL_SITE, settings  # noqa: E402
+from site_paths import FULL_SITE, H_AVATARS, settings  # noqa: E402
 from caches import folder_keys, read_cache, write_cache  # noqa: E402
 # caches.folder_keys imports the build on its first call; loading it now, with the rest, keeps a server that runs for
 # days from pairing these modules with a newer build that no longer fits them (the save then fails with no answer).
@@ -94,7 +94,8 @@ ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "docs"  # serve only the published site, never tools/ or the working caches
 FULL = FULL_SITE  # the full copy, laid out like docs/
 FULL_FILES = {"/data/manifest.json", "/data/texts.json", "/data/tags.json"}
-FULL_FALLBACK = ("/thumbs/", "/avatars/")
+FULL_FALLBACK = ("/thumbs/",)
+AVATAR_PREFIX = "/avatars/"  # pictures docs/avatars/ lacks come from the private H_AVATARS
 PICKS = SITE / "data" / "picks.json"
 COMICS = ROOT / "data" / "comics.json"  # the owner's Comic corrections; private, applied by the next build
 DOODLES = detect_doodles.DECISIONS  # the owner's Doodle corrections, likewise
@@ -263,7 +264,8 @@ class Handler(SimpleHTTPRequestHandler):
         return self.path.split("?", 1)[0].split("#", 1)[0]
 
     def translate_path(self, path: str) -> str:
-        """Map the manifests and texts to the full copy, and fall back to it for thumbnails docs/ lacks."""
+        """Map the manifests and texts to the full copy, and fall back to it for thumbnails docs/ lacks (and to the private
+        folder for profile pictures)."""
         local = super().translate_path(path)
         rel = urllib.parse.unquote(path.split("?", 1)[0].split("#", 1)[0])
         query = urllib.parse.parse_qs(urllib.parse.urlsplit(path).query)
@@ -284,6 +286,9 @@ class Handler(SimpleHTTPRequestHandler):
             found = next((d / name for d in text_twins.SOURCES if "/" not in name and not name.startswith(".")
                           and (d / name).is_file()), None)
             return str(found) if found else str(Path(self.directory) / ".missing")
+        if rel.startswith(AVATAR_PREFIX) and not os.path.exists(local):
+            found = (H_AVATARS / rel[len(AVATAR_PREFIX):]).resolve()
+            return str(found) if found.is_relative_to(H_AVATARS.resolve()) and found.is_file() else local
         if rel in FULL_FILES and query.get("view") == ["visitor"]:
             return local  # the admin toggle is off: the published copy
         if rel in FULL_FILES or (rel.startswith(FULL_FALLBACK) and not os.path.exists(local)):

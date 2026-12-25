@@ -2,6 +2,8 @@
 __pycache__/
 # Local link to the full-size originals for previewing; not published.
 docs/media
+# Profile pictures of artists only in the private folder; served by tools/serve.py, never published.
+docs/private/
 # Build leftovers if a run is interrupted.
 docs/thumbs/*.tmp
 docs/thumbs/*.frame.png

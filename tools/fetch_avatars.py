@@ -2,7 +2,8 @@
 """Fetch every artist's X profile picture for the artist suggestions under the Gallery search.
 
 The picture's address comes from the public FxTwitter API, through the same paced request tools/fetch_followers.py
-makes. Each picture is saved as a 64 px square WebP in data/private/avatars/ (gitignored), with its address and date in
+makes. Each picture is saved once, as a 64 px square WebP in the folder tools/site_paths.py names for the artist
+(docs/avatars/, or the private docs/private/havatar/ for artists only in the H folder), with its address and date in
 data/private/avatars.json, so reruns ask again only about artists not asked in 30 days and download only pictures
 whose address changed. Gone accounts are asked about again on every run, since FxTwitter sometimes answers "not
 found" for live ones (see tools/confirm_gone.py). A gone account (deleted, suspended or protected) keeps its last
@@ -10,7 +11,7 @@ picture; one never fetched is
 looked up through its newest tweets in this archive, whose cached copies on FxTwitter, or else X's embed endpoint,
 still name the author's picture, and X keeps serving it after the account is gone. Danbooru keeps no profile pictures.
 Artists left without one get none; the site shows a blank circle.
-tools/build_malfoid_gallery.py then copies each picture into the copy of the site that shows the artist.
+tools/build_malfoid_gallery.py moves a picture to the other folder when the artist's works move.
 
 Usage:
     python3 tools/fetch_avatars.py                   # artists never asked or asked over 30 days ago
@@ -37,10 +38,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from fetch_followers import HANDLE_RE, fetch_profile  # noqa: E402
 from confirm_gone import ask_again  # noqa: E402
 from fetch_tweets import ENDPOINT as TWEET_API, FALLBACK as TWEET_EMBED, get_json  # noqa: E402
-from site_paths import PRIVATE, full_manifest  # noqa: E402
+from site_paths import PRIVATE, avatar_path, find_avatar, full_manifest, h_only_artists  # noqa: E402
 from tls import SSL_CONTEXT  # noqa: E402
 
-AVATARS = PRIVATE / "avatars"
 RECORD = PRIVATE / "avatars.json"
 SIZE = 64  # px: the suggestions show 32 px circles, sharp on 2x screens
 QUALITY = 80
@@ -96,6 +96,19 @@ def save(record: dict) -> None:
     os.replace(tmp, RECORD)
 
 
+def save_picture(url: str, key: str, h_only: bool) -> None:
+    """Download an artist's picture into the folder it belongs in, leaving no copy in the other."""
+    dest = avatar_path(key, h_only)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    download(url, dest)
+    avatar_path(key, not h_only).unlink(missing_ok=True)
+
+
+def drop_picture(key: str) -> None:
+    for h_only in (False, True):
+        avatar_path(key, h_only).unlink(missing_ok=True)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--max-age-days", type=float, default=30)
@@ -108,20 +121,19 @@ def main() -> int:
             handles.setdefault(it["a"].lower(), it["a"])
             if it["t"]:
                 tweets.setdefault(it["a"].lower(), set()).add(it["t"])
+    h_only = h_only_artists(items)
     record: dict[str, dict] = json.loads(RECORD.read_text()) if RECORD.exists() else {}
-    AVATARS.mkdir(parents=True, exist_ok=True)
     cutoff = time.time() - args.max_age_days * 86400
     todo = [
         h for k, h in sorted(handles.items())
         if k not in record or record[k]["at"] < cutoff or record[k].get("gone")
-        or (record[k].get("url") and not (AVATARS / f"{k}.webp").exists())
+        or (record[k].get("url") and not find_avatar(k))
     ]
     print(f"{len(handles)} artists, {len(handles) - len(todo)} up to date, {len(todo)} to ask about.", flush=True)
 
     counts: dict[str, int] = {}
 
     def take(key: str, user: dict | None, status: str) -> None:
-        dest = AVATARS / f"{key}.webp"
         if status == "failed" or status.startswith("http"):
             outcome = "failed"  # asked again next run
         elif status == "gone":
@@ -129,13 +141,13 @@ def main() -> int:
             record[key] = {**record.get(key, {}), "at": int(time.time()), "gone": True}
         elif not (url := picture_url(user)):
             outcome = "none"
-            dest.unlink(missing_ok=True)
+            drop_picture(key)
             record[key] = {"url": None, "at": int(time.time())}
         else:
             outcome = "same"
-            if url != record.get(key, {}).get("url") or not dest.exists():
+            if url != record.get(key, {}).get("url") or not find_avatar(key):
                 try:
-                    download(url, dest)
+                    save_picture(url, key, key in h_only)
                     outcome = "downloaded"
                 except Exception as e:  # noqa: BLE001 - one bad picture must not stop the run
                     print(f"  {key}: {e}", flush=True)
@@ -167,7 +179,7 @@ def main() -> int:
         record[key]["tweets_at"] = int(time.time())
         if url:
             try:
-                download(url, AVATARS / f"{key}.webp")
+                save_picture(url, key, key in h_only)
             except Exception as e:  # noqa: BLE001
                 print(f"  {key}: {e}", flush=True)
                 continue

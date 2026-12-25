@@ -16,6 +16,10 @@ the manifest, post texts and hidden thumbnails, and tools/serve.py fills in the 
 Single works can be hidden the same way: those listed in data/private/hidden_works.json, such as works whose image
 forbids using or reposting it (see tools/detect_image_notices.py).
 
+The artists' X profile pictures (tools/fetch_avatars.py) are kept once each: in docs/avatars/ for every artist with
+works in the main folder, hidden ones included, and in docs/private/havatar/ (gitignored, served only by
+tools/serve.py) for artists whose works are all in the H folder. The manifests list only the pictures their copy shows.
+
 Skipped artists (data/private/skip_artists.txt, one X handle per line) go further: the build leaves their works out
 of both copies and out of the totals, as if the files weren't in the folders at all. The list is also how every scan and
 fetch knows which accounts to pass by; its "# AI:" section holds the artists who post AI works.
@@ -24,6 +28,7 @@ fetch knows which accounts to pass by; its "# AI:" section holds the artists who
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -39,11 +44,39 @@ WD_TAG_MIN = 0.5  # a tag's score at which a work counts as tagged
 
 PUBLIC_SITE = ROOT / "docs"
 FULL_SITE = PRIVATE / "site"
+AVATARS = PUBLIC_SITE / "avatars"  # profile pictures of artists with works in the main folder; published
+H_AVATARS = PUBLIC_SITE / "private" / "havatar"  # those of artists only in the H folder; gitignored
 HARVEST_ROOT = Path.home() / "Downloads/twitter_media_harvest"
 # The owner's private settings: the H folder under HARVEST_ROOT ("h_src"), extra rating names the local server adds
 # ("ratings") and extra Danbooru sorting folders ("sorting").
 SETTINGS = PRIVATE / "settings.json"
 
+
+def h_only_artists(items: list[dict]) -> set[str]:
+    """Lowercased handles of the artists whose works (full manifest items) all come from the H folder."""
+    return {it["a"].lower() for it in items if it.get("j")} - {it["a"].lower() for it in items if not it.get("j")}
+
+
+def avatar_path(key: str, h_only: bool) -> Path:
+    """Where an artist's profile picture belongs, by lowercased handle."""
+    return (H_AVATARS if h_only else AVATARS) / f"{key}.webp"
+
+
+def find_avatar(key: str) -> Path | None:
+    """An artist's profile picture in either folder, or None without one."""
+    return next((p for p in (AVATARS / f"{key}.webp", H_AVATARS / f"{key}.webp") if p.is_file()), None)
+
+
+def place_avatar(key: str, h_only: bool) -> Path | None:
+    """Move an artist's profile picture into the folder it belongs in, and return it (None without one)."""
+    found = find_avatar(key)
+    if found is None:
+        return None
+    dest = avatar_path(key, h_only)
+    if found != dest:
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        os.replace(found, dest)
+    return dest
 
 def settings() -> dict:
     """The private settings, or {} on a machine without them."""

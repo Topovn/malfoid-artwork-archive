@@ -30,7 +30,6 @@ import json
 import math
 import os
 import re
-import shutil
 import subprocess
 import sys
 from collections import Counter
@@ -48,10 +47,10 @@ import detect_comics  # noqa: E402
 import detect_doodles  # noqa: E402
 import tag_index  # noqa: E402
 from caches import read_cache  # noqa: E402
-from fetch_avatars import AVATARS  # noqa: E402
 from fetch_tweets import SETTLE_DAYS  # noqa: E402
 from site_paths import (  # noqa: E402
-    FULL_SITE, H_SRC, HARVEST_ROOT, skipped_handles, hidden_handles, read_hidden_works, wd_tags,
+    AVATARS, FULL_SITE, H_SRC, HARVEST_ROOT, find_avatar, h_only_artists, place_avatar, skipped_handles,
+    hidden_handles, read_hidden_works, wd_tags,
 )
 
 REPO = Path(__file__).resolve().parent.parent
@@ -316,23 +315,20 @@ def booru_artists(items: list[dict], danbooru: dict, pages: dict) -> dict[str, s
     return out
 
 
-def publish_avatars(site: Path, full_site: Path, public: list[dict], items: list[dict]) -> set[str]:
-    """Copy the artists' X profile pictures from tools/fetch_avatars.py into the copy of the site that shows each
-    artist, as thumbnails are: public artists' into the site's avatars/, hidden and H-only artists' into the full
-    copy's only. Drops pictures no longer wanted in either. Returns the lowercased handles that have one."""
-    have = {p.stem for p in AVATARS.glob("*.webp")} if AVATARS.is_dir() else set()
-    public_keys = {it["a"].lower() for it in public} & have
-    full_keys = {it["a"].lower() for it in items} & have - public_keys
-    for folder, keys in ((site / "avatars", public_keys), (full_site / "avatars", full_keys)):
-        folder.mkdir(parents=True, exist_ok=True)
-        for key in keys:
-            src, dst = AVATARS / f"{key}.webp", folder / f"{key}.webp"
-            if not dst.exists() or src.stat().st_mtime > dst.stat().st_mtime:
-                shutil.copy2(src, dst)
-        for old in folder.glob("*.webp"):
+def publish_avatars(items: list[dict], arrange: bool = True) -> set[str]:
+    """Return the lowercased handles of the artists (full manifest items) with an X profile picture from
+    tools/fetch_avatars.py. With arrange, first move each picture into the one folder it belongs in (site_paths
+    AVATARS or H_AVATARS) when the artist's works moved, and pictures of artists left without works into the private
+    H_AVATARS, so they are never published and come back with the artist. Test builds to another folder only look."""
+    keys = {it["a"].lower() for it in items}
+    if not arrange:
+        return {k for k in keys if find_avatar(k)}
+    h_only = h_only_artists(items)
+    if AVATARS.is_dir():
+        for old in AVATARS.glob("*.webp"):
             if old.stem not in keys:
-                old.unlink()
-    return public_keys | full_keys
+                place_avatar(old.stem, True)
+    return {k for k in keys if place_avatar(k, k in h_only)}
 
 
 def write_site_data(site_data: Path, items: list[dict], followers: dict, booru_tags: dict, rel: dict,
@@ -600,7 +596,7 @@ def main() -> int:
     # Each copy counts only its own works: visitors' numbers leave out hidden artists, the owner's full copy has them.
     # Neither counts the H folder's works.
     booru_tags = booru_artists(items, danbooru, booru_pages)
-    avatars = publish_avatars(site, full_site, public, items)
+    avatars = publish_avatars(items, arrange=site == DEFAULT_SITE)
     write_site_data(site_data, public, followers, booru_tags, rel, text_cache, copy_totals(public), avatars, tags, danbooru)
     write_site_data(full_site / "data", items, followers, booru_tags, rel, text_cache,
                     copy_totals([it for it in items if "j" not in it]), avatars, tags, danbooru, tag_scores=True)

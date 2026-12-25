@@ -12,6 +12,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_malfoid_gallery as build  # noqa: E402
 import fetch_avatars  # noqa: E402
+import site_paths  # noqa: E402
 
 
 class PictureUrlTest(unittest.TestCase):
@@ -50,7 +51,8 @@ class AskAgainTest(unittest.TestCase):
             manifest.write_text(json.dumps({"items": [{"a": "Artist", "t": ""}]}))
             (tmp / "avatars.json").write_text(json.dumps(record))
             with mock.patch.object(fetch_avatars, "full_manifest", lambda: manifest), \
-                    mock.patch.object(fetch_avatars, "AVATARS", tmp / "avatars"), \
+                    mock.patch.object(site_paths, "AVATARS", tmp / "avatars"), \
+                    mock.patch.object(site_paths, "H_AVATARS", tmp / "havatar"), \
                     mock.patch.object(fetch_avatars, "RECORD", tmp / "avatars.json"), \
                     mock.patch.object(fetch_avatars, "fetch_profile", side_effect=answers), \
                     mock.patch.object(fetch_avatars, "download", lambda url, dest: dest.write_bytes(b"")), \
@@ -70,27 +72,50 @@ class AskAgainTest(unittest.TestCase):
 
 
 class PublishAvatarsTest(unittest.TestCase):
+    """Each picture is kept once: docs/avatars/ for artists in the main folder, the private folder for H-only ones."""
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         root = Path(tmp.name)
-        self.store, self.site, self.full = root / "store", root / "site", root / "full"
-        self.store.mkdir()
-        for key in ("pub", "hid", "honly", "nowork"):
-            (self.store / f"{key}.webp").write_bytes(key.encode())
-        (self.site / "avatars").mkdir(parents=True)
-        (self.site / "avatars" / "hid.webp").write_bytes(b"left over")  # an artist hidden since the last build
-        patch = mock.patch.object(build, "AVATARS", self.store)
-        patch.start()
-        self.addCleanup(patch.stop)
+        self.site = root / "site"
+        self.pub, self.priv = root / "avatars", root / "private" / "havatar"
+        self.pub.mkdir()
+        self.priv.mkdir(parents=True)
+        for key in ("pub", "hid", "moved", "nowork"):
+            (self.pub / f"{key}.webp").write_bytes(key.encode())
+        (self.priv / "honly.webp").write_bytes(b"honly")
+        (self.priv / "back.webp").write_bytes(b"back")  # an artist moved out of the H folder since the last build
+        for name, value in (("AVATARS", self.pub), ("H_AVATARS", self.priv)):
+            for module in (site_paths, build):
+                if hasattr(module, name):
+                    patch = mock.patch.object(module, name, value)
+                    patch.start()
+                    self.addCleanup(patch.stop)
 
-    def test_each_artist_in_the_copy_that_shows_them(self):
-        public = [{"a": "Pub"}]
-        items = public + [{"a": "hid", "z": 1}, {"a": "HOnly", "j": 1}, {"a": "nopic"}]
-        have = build.publish_avatars(self.site, self.full, public, items)
-        self.assertEqual(have, {"pub", "hid", "honly"})
-        self.assertEqual(sorted(p.name for p in (self.site / "avatars").iterdir()), ["pub.webp"])
-        self.assertEqual(sorted(p.name for p in (self.full / "avatars").iterdir()), ["hid.webp", "honly.webp"])
+    def names(self, folder):
+        return sorted(p.name for p in folder.iterdir())
+
+    def test_each_picture_in_one_folder(self):
+        items = [{"a": "Pub"}, {"a": "hid", "z": 1}, {"a": "Moved", "j": 1}, {"a": "HOnly", "j": 1},
+                 {"a": "back"}, {"a": "back", "j": 1}, {"a": "nopic"}]
+        have = build.publish_avatars(items)
+        self.assertEqual(have, {"pub", "hid", "moved", "honly", "back"})
+        self.assertEqual(self.names(self.pub), ["back.webp", "hid.webp", "pub.webp"])
+        # An artist left without works keeps their picture, but only in the private folder.
+        self.assertEqual(self.names(self.priv), ["honly.webp", "moved.webp", "nowork.webp"])
+        self.assertEqual((self.priv / "moved.webp").read_bytes(), b"moved")
+
+    def test_test_build_only_looks(self):
+        have = build.publish_avatars([{"a": "Moved", "j": 1}, {"a": "back"}], arrange=False)
+        self.assertEqual(have, {"moved", "back"})
+        self.assertEqual(self.names(self.pub), ["hid.webp", "moved.webp", "nowork.webp", "pub.webp"])
+
+    def test_fetch_saves_once(self):
+        with mock.patch.object(fetch_avatars, "download", lambda url, dest: dest.write_bytes(b"new")):
+            fetch_avatars.save_picture("u", "pub", True)
+        self.assertFalse((self.pub / "pub.webp").exists())
+        self.assertEqual((self.priv / "pub.webp").read_bytes(), b"new")
 
     def test_manifest_lists_only_its_own_artists(self):
         data = self.site / "data"
