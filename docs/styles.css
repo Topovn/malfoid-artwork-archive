@@ -1258,6 +1258,106 @@ main {
   padding-bottom: 4px;
 }
 
+/* Behind the page: Home's drifting wall. Its height includes the 85px above the pictures. */
+:root {
+  --wall-h: min(49.5vh + 21px, 486px);
+}
+
+.home-wall {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--wall-h);
+  padding-top: 85px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  opacity: 0;
+  transition: opacity 0.8s;
+  mask-image: linear-gradient(#000 60%, transparent 97%);
+}
+
+.home-wall.ready {
+  opacity: 1;
+}
+
+.home-wall-row {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  width: max-content;
+  animation: wall-drift 190s linear infinite;
+}
+
+.home-wall-row:nth-child(2) {
+  animation-duration: 220s;
+  animation-direction: reverse;
+}
+
+.home-wall.still .home-wall-row {
+  animation-play-state: paused;
+}
+
+.home-wall-row :is(img, video) {
+  flex: none;
+  display: block;
+  width: auto;
+  height: 100%;
+  margin-right: 12px;
+  border-radius: var(--radius);
+  object-fit: cover;
+}
+
+@keyframes wall-drift {
+  to {
+    transform: translateX(calc(-100% / 3));
+  }
+}
+
+main,
+.footer {
+  position: relative; /* above the wall */
+}
+
+/* Hero */
+main {
+  max-width: 1600px;
+  margin: 0 auto;
+  padding: 0 var(--gutter);
+}
+
+/* A page fades in and rises a touch each time its tab opens. */
+.view {
+  animation: view-in 0.2s ease-out;
+}
+
+@keyframes view-in {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+
+/* The theme switch spreads the new theme out from the switch in a circle (app.js animates it). */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+.hero {
+  padding: 40px 0 24px;
+}
+
+.hero:has(~ #view-home:not([hidden])) {
+  padding-bottom: 4px;
+}
+
+/* The title stands at the foot of the wall, which starts at the top of the page, 73px above main. */
+.home-wall:not([hidden], .empty) ~ main .hero {
+  padding-top: calc(var(--wall-h) - 73px - 108px);
+}
+
 /* Home's first shelf brings its own space */
 .eyebrow {
   margin: 0 0 6px;
@@ -4007,6 +4107,10 @@ main {
     transition: none !important;
     animation-duration: 0.01ms !important;
   }
+
+  .home-wall-row {
+    animation: none;
+  }
 }
 
 /* Home: shelves */
@@ -4270,7 +4374,8 @@ main {
 }
 
 .shelf-btn,
-.shelf-shuffle {
+.shelf-shuffle,
+.shelf-visit {
   height: 40px;
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -4285,7 +4390,8 @@ main {
   line-height: 1;
 }
 
-.shelf-shuffle {
+.shelf-shuffle,
+.shelf-visit {
   padding: 0 14px;
   color: var(--accent);
   font-weight: 600;
@@ -4293,7 +4399,15 @@ main {
 }
 
 .shelf-btn:hover,
-.shelf-shuffle:hover {
+.shelf-visit {
+  display: flex;
+  align-items: center;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.shelf-shuffle:hover,
+.shelf-visit:hover {
   border-color: var(--accent);
 }
 

@@ -3091,6 +3091,92 @@
     new ResizeObserver(() => updateShelfButtons(track)).observe(track);
   }
 
+  // ---------- Home: the drifting wall ----------
+  // Two rows of the owner's favorites behind the title, one per artist, drawn afresh on every load: only works posted
+  // from WALL_FROM on, and never one kept from visitors, so the owner's own view hangs nothing they can't see.
+  const WALL_FROM = "2026-09-22";
+  const WALL_SIZE = 36;
+  const WALL_ROW_MIN = 12; // a short row repeats its works to stay wider than the screen
+  const WALL_LOOP_UNDER = 10; // seconds: shorter clips play in the wall; longer ones show as pictures
+  const homeWall = $("#home-wall");
+
+  // A clip starts as its picture. The playing video takes that place once it runs, so nothing blinks, and it stops
+  // while out of sight. Where the browser won't play it, the picture stays.
+  const wallClips = new IntersectionObserver((entries) => {
+    for (const { target, isIntersecting } of entries) {
+      if (target.tagName === "VIDEO") {
+        if (isIntersecting) target.play().catch(() => { });
+        else target.pause();
+      } else if (isIntersecting && !reduceMotion.matches) {
+        wallClips.unobserve(target);
+        startWallClip(target);
+      }
+    }
+  });
+
+  function startWallClip(img) {
+    const video = document.createElement("video");
+    video.muted = video.loop = video.playsInline = true;
+    video.poster = img.dataset.src;
+    video.style.aspectRatio = `${img.getAttribute("width")} / ${img.getAttribute("height")}`; // the picture's, so the row keeps its length
+    video.addEventListener("playing", () => {
+      img.replaceWith(video);
+      wallClips.observe(video);
+    }, { once: true });
+    video.src = img.dataset.clip;
+    video.play().catch(() => { });
+  }
+
+  function buildHomeWall() {
+    const byArtist = new Map();
+    for (const it of seededShuffle(picks.map((f) => itemByFile.get(f)).filter(Boolean), newSeed())) {
+      if (it.z || it.j || postedDay(it) < WALL_FROM || byArtist.has(it._al)) continue;
+      byArtist.set(it._al, it);
+    }
+    const works = [...byArtist.values()].slice(0, WALL_SIZE);
+    homeWall.classList.toggle("empty", works.length < 2);
+    if (works.length < 2) return;
+    homeWall.replaceChildren(...[0, 1].map((r) => {
+      const own = works.filter((_, i) => i % 2 === r);
+      const row = document.createElement("div");
+      row.className = "home-wall-row";
+      const set = Array.from({ length: Math.ceil(WALL_ROW_MIN / own.length) }, () => own).flat();
+      // Three copies: the row drifts by one of them and starts over unseen.
+      row.append(...[...set, ...set, ...set].map((it) => {
+        const img = document.createElement("img");
+        img.alt = "";
+        img.width = it.w;
+        img.height = it.h;
+        img.decoding = "async";
+        img.style.aspectRatio = `${it.w} / ${it.h}`; // holds its place in the row before it loads
+        img.dataset.src = thumbUrl(it);
+        if (it.k === "anim" && it.s < WALL_LOOP_UNDER) img.dataset.clip = mediaUrl(it);
+        return img;
+      }));
+      return row;
+    }));
+    // A picture loads shortly before it drifts into view. The wall fades in as one, once those on screen are ready to
+    // paint; a picture that fails holds nothing up.
+    const near = new IntersectionObserver((entries) => {
+      const onScreen = [];
+      for (const { target: img, isIntersecting, boundingClientRect: box } of entries) {
+        if (!isIntersecting) continue;
+        near.unobserve(img);
+        const shown = box.right > 0 && box.left < innerWidth;
+        if (shown) onScreen.push(img);
+        img.fetchPriority = shown ? "high" : "low";
+        img.src = img.dataset.src;
+      }
+      if (!onScreen.length || homeWall.classList.contains("ready")) return;
+      Promise.allSettled(onScreen.map((img) => img.decode())).then(() => {
+        homeWall.classList.add("ready");
+        for (const img of homeWall.querySelectorAll("img[data-clip]")) wallClips.observe(img);
+      });
+    }, { root: homeWall, rootMargin: "0px 300px" });
+    for (const img of homeWall.querySelectorAll("img")) near.observe(img);
+  }
+  new IntersectionObserver(([e]) => homeWall.classList.toggle("still", !e.isIntersecting)).observe(homeWall);
+
   // ---------- Home: Archive Activity ----------
 
   const timeline = { daily: [], weekly: [], mode: "posted", summary: null };
@@ -4345,6 +4431,7 @@
     el.dayPick.hidden = state.view !== "onthisday";
     setDayPick(false);
     el.heroMeta.hidden = state.view !== "home";
+    homeWall.hidden = state.view !== "home";
     $("#hero-notes").hidden = !hasNote(state.view);
     setNotes(hasNote(state.view) && !(state.view === "home" && homeNoteClosed));
     for (const v of VIEWS) $(`#view-${v}`).hidden = state.view !== v;
@@ -4397,12 +4484,25 @@
   }
 
   // Back/forward and hand-edited links rebuild the whole state from the address bar.
+  // Visitors can't enter the Hall of Fame before it opens; its links, and its address, tell them when.
+  const hallSoon = $("#hall-soon");
+  $("#hall-soon-close").addEventListener("click", () => hallSoon.close());
+  hallSoon.addEventListener("click", (e) => e.target === hallSoon && hallSoon.close());
+  function holdHall() {
+    if (adminView || location.hash !== "#hall-of-fame") return false;
+    state.view = DEFAULT_VIEW;
+    writeUrl();
+    hallSoon.showModal();
+    return true;
+  }
+
   function restoreFromUrl() {
     const url = location.pathname + location.search + location.hash;
     if (url === lastUrl) return; // popstate and hashchange can both fire for one traversal
     lastUrl = url;
 
     const work = readUrl();
+    holdHall();
     comicArtistBefore = null; // a history entry keeps its order
     const page = state.page;
     syncControls();
@@ -4449,9 +4549,10 @@
   window.addEventListener("popstate", restoreFromUrl);
   window.addEventListener("hashchange", restoreFromUrl);
 
-  for (const a of document.querySelectorAll(".nav a[data-view], .footer a[data-view], .ideas-note a[data-view]")) {
+  for (const a of document.querySelectorAll(".nav a[data-view], .footer a[data-view], .ideas-note a[data-view], .shelf-visit")) {
     a.addEventListener("click", (e) => {
       e.preventDefault();
+      if (a.dataset.view === "hall-of-fame" && !adminView) return hallSoon.showModal();
       enterView(a.dataset.view || DEFAULT_VIEW);
       writeUrl(undefined, true);
       window.scrollTo({ top: 0 });
@@ -4952,6 +5053,7 @@
     try {
       const [res] = await Promise.all([fetch(dataUrl("data/manifest.json")), loadPicks(), loadEarly(), ...TAGS.map((t) => t.load()), /* H marks: loadHMarks(), */ loadSettings(), loadLocalMedia()]);
       setupAdminToggle(res);
+      if (holdHall()) showView();
       if (!adminView && Object.hasOwn(GEM_FILTERS, state.likes)) el.likes.value = state.likes = ""; // admin-only filters
       if (!adminView && state.date === PRE_REDTENERI) el.date.value = state.date = "";
       if (!res.ok) throw new Error(res.status + " " + res.statusText);
@@ -5020,6 +5122,7 @@
 
     const tweets = homeTweets();
     buildGems(tweets); // before the gallery filters: a link may open the Lost Gems or Overlooked Gems filter
+    buildHomeWall();
     applyFilters();
     buildShuffleWeeks();
     renderShuffle();

@@ -23,10 +23,10 @@
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=20261226-01">
+  <link rel="stylesheet" href="styles.css?v=20261227-01">
   <script src="theme.js?v=20261224-01"></script>
   <script src="config.js"></script>
-  <script src="app.js?v=20261226-02" defer></script>
+  <script src="app.js?v=20261227-01" defer></script>
 </head>
 
 <body>
@@ -79,6 +79,7 @@
             <a href="#timeline" data-view="timeline" class="nav-narrow">Timeline</a>
             <a href="#onthisday" data-view="onthisday" class="nav-roomy">On This Day</a>
             <a href="#shuffle" data-view="shuffle" class="nav-narrow">Shuffle</a>
+            <a href="#hall-of-fame" data-view="hall-of-fame">Hall of Fame</a>
             <a href="#emotes" data-view="emotes">Emotes</a>
             <a href="#vocaloid" data-view="vocaloid">Vocaloid</a>
             <a href="#malfoidverse" data-view="malfoidverse">Malfoidverse</a>
@@ -104,6 +105,9 @@
       </nav>
     </div>
   </header>
+
+  <!-- Behind the page (app.js): Home's drifting wall of favorites -->
+  <div class="home-wall" id="home-wall" aria-hidden="true"></div>
 
   <main id="main">
     <section class="hero">
@@ -135,9 +139,9 @@
               tag across platforms</span></p>
           <p class="hero-coverage" id="x-coverage"><span>Covers wholesome hand-drawn artwork only, posted on Twitter
               (X). NO AI and NSFW. Art on Pixiv, Instagram and other sites isn't tracked (maybe one day)<br>This is not
-              every art out there on Twitter nor I have every pieces of every artists on this site, DM me <a
+              every art out there on Twitter nor I have every pieces of every artists on this site, Please do DM me <a
                 href="https://x.com/Topovn" target="_blank" rel="noopener noreferrer">@Topovn</a> if I missed your art
-              or you found any AI/NSFW arts that doesn't belong here<br>Or if you want your artwork to be removed please
+              or you found any AI/NSFW artworks that doesn't belong here<br>Or if you want yours to be removed please
               DM me too</span></p>
           <p class="hero-coverage" id="vocaloid-coverage" hidden><span>I challenged myself to draw Malfoid cover
               Vocaloid songs for 31 days straight (14/11/26 - 13/12/26), can you recognize them?</span><button
@@ -156,6 +160,7 @@
             <p class="shelf-sub">Malfoid Hall of Fame, most liked post on Twitter</p>
           </div>
           <div class="shelf-controls">
+            <a class="shelf-visit" href="#hall-of-fame" data-view="hall-of-fame">Visit the Hall</a>
             <button type="button" class="shelf-btn" data-scroll="-1" aria-label="Scroll Hall of Fame left">‹</button>
             <button type="button" class="shelf-btn" data-scroll="1" aria-label="Scroll Hall of Fame right">›</button>
           </div>
@@ -1139,6 +1144,13 @@
     <div class="zip-confirm-actions">
       <button type="button" class="toggle-btn" id="zip-cancel">Cancel</button>
       <a class="zip-confirm-go" id="zip-go">Download</a>
+    </div>
+  </dialog>
+
+  <dialog id="hall-soon" class="zip-confirm" aria-labelledby="hall-soon-title">
+    <h2 id="hall-soon-title">Open on Jan 1 2027. Stay tuned &lt;3</h2>
+    <div class="zip-confirm-actions">
+      <button type="button" class="toggle-btn" id="hall-soon-close">Close</button>
     </div>
   </dialog>
 
