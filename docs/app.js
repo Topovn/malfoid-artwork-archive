@@ -4110,8 +4110,9 @@
     const tops = jumps.map((j) => j.el.getBoundingClientRect().top);
     let at = atEnd ? tops.length - 1 : Math.max(tops.findLastIndex((top) => top <= line), 0);
     // A year and its first month can share a heading; the year is the stop then.
-    if (tops[at - 1] === tops[at]) at--;
+    if (tops[at - 1] === tops[at] && jumps[at - 1].group === jumps[at].group) at--;
     const now = jumps[at];
+    const beside = (i) => i <= at && tops[i] === tops[at]; // Vocaloid's days in one row are read together
     if (view.group !== now.group) {
       view.group = now.group;
       for (const j of jumps) if (j.month) j.btn.classList.toggle("open", j.group === now.group);
@@ -4119,10 +4120,10 @@
     }
     jumps.forEach((j, i) => {
       j.btn.classList.toggle("reached", i <= at);
-      j.btn.classList.toggle("now", j === now);
-      if (j === now) j.btn.setAttribute("aria-current", "true");
+      j.btn.classList.toggle("now", beside(i));
+      if (beside(i)) j.btn.setAttribute("aria-current", "true");
       else j.btn.removeAttribute("aria-current");
-      j.btn.classList.toggle("reading", !j.month && j.group === now.group);
+      j.btn.classList.toggle("reading", beside(i) || (!j.month && j.group === now.group));
     });
     // The red line runs on from this stop towards the next one shown, as far as its works are scrolled.
     const mid = (j) => j.btn.offsetLeft + j.btn.offsetWidth / 2;
@@ -4582,19 +4583,30 @@
   let vocaloidRequest = null;
   let vocaloidStrip = null;
 
-  // Phones only, where the days stack in one column; styles.css hides the strip on wider screens.
   function updateVocaloidStrip() {
     if (state.view === "vocaloid" && vocaloidStrip?.track.offsetHeight) updateJumpStrip(vocaloidStrip);
   }
 
   // The songs under each drawing stay blurred, so visitors can guess them first; hovering one shows it, and
-  // Show Spoiler shows them all until Hide Spoiler.
+  // Show Spoiler shows them all until Hide Spoiler. By touch, the first tap on a day only shows its songs.
   $("#vocaloid-spoilers").addEventListener("click", (e) => {
     const shown = e.currentTarget.getAttribute("aria-pressed") !== "true";
     e.currentTarget.setAttribute("aria-pressed", String(shown));
     e.currentTarget.textContent = shown ? "Hide Spoiler" : "Show Spoiler";
     $("#view-vocaloid").classList.toggle("spoilers-shown", shown);
+    for (const spoiler of document.querySelectorAll(".voc-spoiler.shown")) spoiler.classList.remove("shown");
   });
+
+  function showOnFirstTap(spoiler) {
+    let touch = false;
+    spoiler.addEventListener("pointerdown", (e) => (touch = e.pointerType === "touch"));
+    spoiler.addEventListener("click", (e) => {
+      if (!touch || spoiler.matches(".shown, .spoilers-shown *")) return;
+      e.preventDefault();
+      spoiler.classList.add("shown");
+    });
+    spoiler.addEventListener("keydown", () => (touch = false));
+  }
 
   function leaveVocaloid() {
     if (state.view !== "vocaloid") return;
@@ -4613,7 +4625,8 @@
     return a;
   }
 
-  // A song (or Day 19's pixiv work, as wide as the card): its thumbnail, its label ("Original", "Ado Cover") and its title below.
+  // A song on one row: its thumbnail, then its label ("Original", "Ado Cover") over its title. Day 19's pixiv work
+  // has its picture as wide as the card instead, with the text below.
   function vocaloidSong(link) {
     const li = document.createElement("li");
     if (/^https:\/\/www\.pixiv\.net\//.test(link.url)) li.className = "voc-wide";
@@ -4631,13 +4644,16 @@
     const label = document.createElement("span");
     label.className = "voc-song-label";
     label.textContent = link.label;
-    a.append(thumb, label);
+    const text = document.createElement("span");
+    text.className = "voc-song-text";
+    text.append(label);
     if (link.title) {
       const title = document.createElement("span");
       title.className = "voc-song-title";
       title.textContent = link.title;
-      a.append(title);
+      text.append(title);
     }
+    a.append(thumb, text);
     li.append(a);
     return li;
   }
@@ -4660,6 +4676,7 @@
       img.alt = entry.name;
       img.width = picture.e.tw;
       img.height = picture.e.th;
+      if (picture.e.tw / picture.e.th < 4 / 3) img.className = "voc-tall"; // fills the 4:3 frame's height
       img.decoding = "async";
       img.loading = "lazy";
       img.src = picture.e.thumb;
@@ -4686,6 +4703,7 @@
     const spoiler = document.createElement("div"); // the part that stays blurred until hovered
     spoiler.className = "voc-spoiler";
     spoiler.append(title, songs);
+    showOnFirstTap(spoiler);
     li.append(art, head, spoiler);
     return li;
   }

@@ -547,16 +547,18 @@ select {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 10px 10px 14px;
+  padding: 10px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
 }
 
-/* The drawing shows whole, at its own shape; a day without one keeps a 4:3 box with its number */
+/* Every drawing shows whole in the same 4:3 frame of white paper; a day without one shows its number there */
 .voc-art {
+  position: relative;
   display: grid;
   place-items: center;
+  aspect-ratio: 4 / 3;
   border-radius: calc(var(--radius) - 4px);
   overflow: hidden;
   background: #fff;
@@ -565,18 +567,21 @@ select {
   font-weight: 600;
 }
 
-div.voc-art {
-  aspect-ratio: 4 / 3;
-}
-
 a.voc-art {
   cursor: zoom-in;
 }
 
 .voc-art img {
-  display: block;
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: auto;
+  margin: auto;
+}
+
+.voc-art .voc-tall {
+  width: auto;
+  height: 100%;
 }
 
 .voc-head {
@@ -611,22 +616,17 @@ a.voc-art {
 
 .voc-songs {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px 10px;
-  margin: 4px 0 0;
+  gap: 8px;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
-/* A pixiv work (Day 19) takes the card's full width */
-.voc-songs .voc-wide {
-  grid-column: 1 / -1;
-}
-
 .voc-song {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
   color: var(--text);
   text-decoration: none;
 }
@@ -646,12 +646,24 @@ a.voc-art {
   transition: transform 0.2s;
 }
 
+/* Day 19's pixiv work: its whole picture over its text, no taller together than a title and three songs */
+.voc-wide .voc-song {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.voc-wide .voc-song-thumb {
+  justify-self: center;
+  width: 100%;
+  max-width: 290px;
+}
+
 .voc-song:hover .voc-song-thumb img {
   transform: scale(1.04);
 }
 
 .voc-song-label {
-  margin-top: 2px;
+  display: block;
   color: var(--muted);
   font-size: 12px;
   font-weight: 600;
@@ -698,12 +710,10 @@ a.voc-art {
   background: var(--accent-soft);
 }
 
-/* Spoilers: each day's title and songs stay blurred until that area (never the drawing) is hovered or focused,
-   or until Show Spoiler shows them all */
+/* Spoilers: each day's title and songs stay blurred until that area (never the drawing) is hovered, focused
+   or tapped, or until Show Spoiler shows them all */
 .voc-spoiler {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
+  display: grid;
   gap: 8px;
 }
 
@@ -713,11 +723,14 @@ a.voc-art {
   transition: filter 0.2s;
 }
 
-.voc-spoiler:hover :is(.voc-title, .voc-song),
-.voc-spoiler:focus-within :is(.voc-title, .voc-song),
-.spoilers-shown .voc-title,
-.spoilers-shown .voc-song {
+.voc-spoiler:is(.shown, :focus-within, .spoilers-shown *) :is(.voc-title, .voc-song) {
   filter: none;
+}
+
+@media (hover: hover) {
+  .voc-spoiler:hover :is(.voc-title, .voc-song) {
+    filter: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -741,8 +754,17 @@ a.voc-art {
 }
 
 @media (max-width: 480px) {
-  .voc-grid {
-    grid-template-columns: 1fr;
+  .voc-day {
+    padding: 8px;
+  }
+
+  .voc-song {
+    grid-template-columns: 56px minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .voc-wide .voc-song {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -1295,6 +1317,12 @@ main {
 /* A page fades in and rises a touch each time its tab opens. */
 .view {
   animation: view-in 0.2s ease-out;
+}
+
+/* Vocaloid and Emotes load when their tab first opens; the fade holds at its start until then. */
+#view-vocaloid:has(#vocaloid-grid:empty),
+#view-emotes:not(:has(.emotes)) {
+  animation-play-state: paused;
 }
 
 @keyframes view-in {
@@ -5304,20 +5332,13 @@ img[style*="hidden"] + .card-clip {
   }
 }
 
-/* Vocaloid's strip of days: only where its cards stack in one column */
+/* Vocaloid's strip of days */
 .voc-jump {
-  display: none;
+  margin-bottom: 16px;
 }
 
-@media (max-width: 480px) {
-  .voc-jump {
-    display: block;
-    margin-bottom: 16px;
-  }
-
-  .voc-day {
-    scroll-margin-top: 124px;
-  }
+.voc-day {
+  scroll-margin-top: 124px;
 }
 
 #day-months > .shelf {

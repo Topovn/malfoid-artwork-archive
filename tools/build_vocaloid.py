@@ -61,6 +61,7 @@ IMAGE_RE = re.compile(r"(E?)(\d{2})(?:\D.*)?", re.I)
 SITES = {"pixiv.net": "Pixiv", "youtube.com": "YouTube", "youtu.be": "YouTube", "nicovideo.jp": "niconico"}
 LINK_DIR = OUT_DIR / "links"
 LINK_THUMB_WIDTH = 480
+PIXIV_THUMB_WIDTH = 960  # shown as wide as its card
 PIXIV_RE = re.compile(r"https://www\.pixiv\.net/(?:\w{2}/)?artworks/(\d+)")
 NICOVIDEO_RE = re.compile(r"https://(?:(?:www|sp)\.)?nicovideo\.jp/watch/((?:sm|so|nm)\d+)")
 SSL_CONTEXT = ssl.create_default_context(cafile=certifi.where())
@@ -157,7 +158,7 @@ def link_details(url: str) -> tuple[str, str, bytes] | None:
         return f"yt-{vid}", youtube_title(vid), fetch(f"https://i.ytimg.com/vi/{quote(vid)}/mqdefault.jpg")
     if m := PIXIV_RE.match(url):
         body = json.loads(fetch(f"https://www.pixiv.net/ajax/illust/{m[1]}"))["body"]
-        return f"pixiv-{m[1]}", body["illustTitle"], fetch(body["urls"]["small"])
+        return f"pixiv-{m[1]}", body["illustTitle"], fetch(body["urls"]["regular"])
     if m := NICOVIDEO_RE.match(url):
         title, data = nicovideo_details(m[1])
         return f"nico-{m[1]}", title, data
@@ -183,7 +184,7 @@ def add_link_details(entries: list[dict], before: dict[str, dict]) -> list[str]:
             stem, title, data = found
             dest = LINK_DIR / f"{stem}.webp"
             with Image.open(io.BytesIO(data)) as im:
-                save_webp(im.convert("RGB"), LINK_THUMB_WIDTH, dest, QUALITY["thumb"])
+                save_webp(im.convert("RGB"), PIXIV_THUMB_WIDTH if stem.startswith("pixiv-") else LINK_THUMB_WIDTH, dest, QUALITY["thumb"])
             link.update(title=visible(title), thumb=f"vocaloid/links/{dest.name}")
         wanted.add(Path(link["thumb"]).name)
     for stale in LINK_DIR.iterdir():
