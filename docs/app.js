@@ -41,7 +41,7 @@
   };
   const linkFor = (it) => WORK_LINKS[it.f] || ARTIST_LINKS[it._al];
   const SHELF_SIZE = 30; // works shown at once in the shuffled shelves
-  const RANDOM_SHELF_SIZE = 20; // works shown at once in the like-range shelves and Buried Malfoid
+  const RANDOM_SHELF_SIZE = 20; // works shown at once in the like-range shelves, Buried Malfoid and My Personal Favorite
   const LATEST_SHELF_SIZE = 20; // works shown in Recently Added Works and Newest Posted Works
   // Works of the kind an artist needs to show in the Artists view with Cartoonists or Animators on;
   // a lone comic page isn't much of a comic to read.
@@ -75,6 +75,9 @@
     "_Katzu3-2107199479220977978-01.mp4",
     "_Katzu3-2110326047371882844-01.mp4",
     "aurumrunar-2121286975881630074-02.mp4",
+    "Biae_411-2124765370791903737-01.mp4",
+    "SickMayo-2136172069264162844-01.mp4",
+    "Sigma94405961-2109739812215194093-01.mp4",
   ]);
   const TIMEZONE = "Australia/Sydney"; // days on the timeline, as in the original dashboard
   const TIMELINE_START = "2026-09-01";
@@ -518,6 +521,8 @@
     added: byAdded,
     newest: byNewest,
     liked: (a, b) => (sortLikes(b) ?? -1) - (sortLikes(a) ?? -1) || byFile(a, b),
+    // Most liked within a rolling range, where every count is recent: by the likes shown on the works.
+    likedRecent: (a, b) => (rankLikes(b) ?? -1) - (rankLikes(a) ?? -1) || byFile(a, b),
     oldest: (a, b) => (postedMs(a) || Infinity) - (postedMs(b) || Infinity) || byFile(a, b),
     artist: (a, b) => (a._al < b._al ? -1 : a._al > b._al ? 1 : postedMs(b) - postedMs(a) || byFile(a, b)),
     name: (a, b) => nameCollator.compare(a._fn, b._fn) || byFile(a, b),
@@ -605,7 +610,8 @@
     }
     comicArtistBefore = comicArtist;
 
-    out.sort(workOrder(state.sort, gallerySeed));
+    const recent = state.sort === "liked" && Object.hasOwn(ROLLING_RANGES, state.date);
+    out.sort(workOrder(recent ? "likedRecent" : state.sort, gallerySeed));
     filtered = out;
 
     // Any change to what is shown, or its order, starts again from page 1.
@@ -716,15 +722,23 @@
     redteneri: "The one who started it all",
   };
   const QUOTE_MS = 4000; // the bubble's own fade-out waits 2s more
-  let usualQuote = $("#brand-quote").textContent;
-  let quotedArtist = ""; // the artist whose line is in the bubble, or "" for the usual one
+  // Greetings that stand in for the usual line, by the visitor's own date.
+  function holidayQuote(now = new Date()) {
+    const day = (now.getMonth() + 1) * 100 + now.getDate(); // Dec 23 is 1223
+    if (day >= 1223 && day <= 1226) return "Merry Christmas, Potter";
+    if (day >= 1231 || day <= 107) return "Happy New Year, Potter";
+    return "";
+  }
+  let quote = $("#brand-quote").textContent; // the line in the bubble
+  let usualQuote = holidayQuote() || quote;
   let quoteTimer = 0;
   function renderQuote() {
     const handle = state.view === "gallery" ? resolveHandle(state.artist.toLowerCase()) : "";
     const artist = Object.hasOwn(ARTIST_QUOTES, handle) ? handle : "";
-    $("#brand-quote").textContent = artist ? ARTIST_QUOTES[artist] : usualQuote;
-    if (artist === quotedArtist) return;
-    quotedArtist = artist;
+    const line = artist ? ARTIST_QUOTES[artist] : usualQuote;
+    if (line === quote) return;
+    quote = line;
+    $("#brand-quote").textContent = line;
     const tip = $(".brand-tip");
     clearTimeout(quoteTimer);
     if (tip.classList.contains("is-open")) {
@@ -1468,6 +1482,51 @@
   // ---------- Virtualized grid ----------
   // Renders only the cards near the viewport, so thousands of works stay fast.
 
+  // ---------- Clips on cards ----------
+  // Short clips play, muted and looping, on every card in sight. The video lies over the card's picture, which stays for
+  // the viewer to fly from, and shows once it runs; where the browser won't play it, the picture remains.
+  const LOOP_UNDER = 10; // seconds; longer clips show as pictures, also in Home's wall
+  const loopsOnCard = (it) => it.k === "anim" && VIDEO_EXTS.has(it.x) && it.s < LOOP_UNDER;
+  // The badge of a clip that waits to be opened; one that plays on its card needs none.
+  const clipBadge = (it) => (it.k !== "anim" || (loopsOnCard(it) && !reduceMotion.matches) ? null : badge(it.x === "gif" ? "GIF" : "Video", true));
+  const cardClips = new IntersectionObserver((entries) => {
+    for (const { target: img, isIntersecting } of entries) {
+      if (!isIntersecting) img._video?.pause();
+      else if (!reduceMotion.matches) {
+        img._video ||= addClip(img);
+        img._video.play().catch(() => { });
+      }
+    }
+  });
+
+  function addClip(img) {
+    const video = document.createElement("video");
+    video.className = "card-clip";
+    video.muted = video.loop = video.playsInline = true;
+    video.tabIndex = -1;
+    video.setAttribute("aria-hidden", "true");
+    video.addEventListener("playing", () => video.classList.add("ready"), { once: true });
+    video.src = img._clip;
+    img.after(video);
+    return video;
+  }
+
+  // Gives a card's picture the clip of the work it shows, or none; grid cards are reused for other works.
+  function setClip(img, it) {
+    const clip = loopsOnCard(it) ? mediaUrl(it) : "";
+    if (clip === (img._clip || "")) return;
+    img._clip = clip;
+    cardClips.unobserve(img);
+    if (img._video) {
+      img._video.pause();
+      img._video.removeAttribute("src"); // lets go of the file
+      img._video.load();
+      img._video.remove();
+      img._video = null;
+    }
+    if (clip) cardClips.observe(img);
+  }
+
   function makeVirtualGrid({ container, isActive, onOpen }) {
     const cards = new Map(); // item index -> element
     const cardPool = [];
@@ -1532,6 +1591,7 @@
         img.classList.remove("ready");
         img.src = src;
       }
+      setClip(img, it);
       hit._item = it;
       hit.setAttribute("aria-label", cardLabel(it));
       setPick(node.querySelector(".pick-btn, .pick-badge"), it);
@@ -1541,7 +1601,8 @@
       node.querySelector(".card-likes").textContent = it.v != null ? "♥ " + fmtLikes(it.v) : "";
       const badges = node.querySelector(".badges");
       badges.replaceChildren();
-      if (it.k === "anim") badges.append(badge(it.x === "gif" ? "GIF" : "Video", true));
+      const waiting = clipBadge(it);
+      if (waiting) badges.append(waiting);
       if (it.l) badges.append(badge("Lost tweet", false, "badge-lost"));
       if (it.z) badges.append(badge("X", false, "badge-hidden")); // owner's local view only (tools/serve.py)
       node.style.width = cellW + "px";
@@ -1654,7 +1715,7 @@
   }
 
   // Pick artists first so every work in the set has a different creator.
-  function renderShuffle() {
+  function drawShuffle() {
     const seed = state.seed;
     if (![...el.shuffleWeek.options].some((o) => o.value === state.week)) state.week = "";
     el.shuffleWeek.value = state.week;
@@ -1673,13 +1734,168 @@
       .map(({ group }) => group.reduce((best, it) => (!best || randomRank(it, seed) < randomRank(best, seed) ? it : best), null))
       .sort((a, b) => randomRank(a, seed) - randomRank(b, seed) || (a.f < b.f ? -1 : 1));
     tweetLists.add(shuffleList);
+  }
+
+  function renderShuffle() {
+    drawShuffle();
     shuffleGrid.setData(shuffleList);
   }
 
+  // The Shuffle button: the cards on screen gather into a deck, the deck riffles, and the new set is dealt from it.
   function reshuffle() {
+    if (dealing.has(el.shuffleGrid)) return;
     state.seed = newSeed();
-    renderShuffle();
     writeUrl(undefined, true);
+    if (reduceMotion.matches) return renderShuffle();
+    drawShuffle();
+    dealGrid(el.shuffleGrid, picturesReady(shuffleList.slice(0, 24)), () => shuffleGrid.setData(shuffleList));
+  }
+
+  // ---------- Card shuffles ----------
+  // Shuffle's grid gathers, riffles and deals; Home's rows sweep into a stack at their middle and burst out to both
+  // sides. Either takes about 1.1 s. A card turns over by its back, laid over its face, showing or going as it is edge-on.
+  const DEAL_EASE = "cubic-bezier(0.2, 0, 0, 1)";
+  const dealing = new Set(); // the grids and rows being shuffled
+  const finished = (anims) => Promise.all(anims.map((a) => a.finished)).catch(() => { });
+  // Resolves once the works' thumbnails can be drawn, or after a moment on a slow connection.
+  const picturesReady = (works) => Promise.race([
+    Promise.allSettled(works.map((it) => {
+      const img = new Image();
+      img.src = thumbUrl(it);
+      return img.decode();
+    })),
+    new Promise((done) => setTimeout(done, 800)),
+  ]);
+
+  function addBacks(cards) {
+    return cards.map((card) => {
+      const back = document.createElement("span");
+      back.className = "card-back";
+      card.append(back);
+      return back;
+    });
+  }
+  function endDeal(cards, backs, anims) {
+    for (const a of anims) a.cancel();
+    for (const b of backs) b.remove();
+    for (const c of cards) c.style.zIndex = "";
+  }
+  // Turns a card over between two transforms; `edge` is the part of the way at which it is edge-on.
+  function turnCard(card, back, frames, edge, toBack, timing) {
+    const o = { ...timing, fill: "both" };
+    return [
+      card.animate(frames, o),
+      back.animate([{ opacity: +!toBack }, { opacity: +!toBack, offset: edge }, { opacity: +toBack, offset: edge }, { opacity: +toBack }], o),
+    ];
+  }
+
+  async function dealGrid(box, ready, swap) {
+    dealing.add(box);
+    box.classList.add("dealing");
+    const onView = () => [...box.children].filter((c) => onScreen(c.getBoundingClientRect()));
+    const step = (cards, total) => total / Math.max(1, cards.length - 1);
+    // The deck lies at the middle of the grid's part on screen; the cards are seen from straight above it.
+    const deckOf = (cards) => {
+      const r = box.getBoundingClientRect();
+      const y = (Math.max(r.top, topbar.offsetHeight) + Math.min(r.bottom, innerHeight)) / 2;
+      box.style.perspectiveOrigin = `50% ${y - r.top}px`;
+      return cards.map((c, i) => {
+        const b = c.getBoundingClientRect();
+        const lift = i * Math.min(1.5, 12 / cards.length);
+        c.style.zIndex = i + 1;
+        return { base: c.style.transform, x: r.left + r.width / 2 - b.left - b.width / 2 + lift, y: y - b.top - b.height / 2 - lift };
+      });
+    };
+    // Grid cards sit in place by their transform, so every move is added to it.
+    const at = ({ base }, x, y, z, turn, flip) => ({ transform: `${base} translate3d(${x}px, ${y}px, ${z}px) rotateZ(${turn}deg) rotateY(${flip}deg)` });
+
+    const old = onView();
+    let deck = deckOf(old);
+    const oldBacks = addBacks(old);
+    const gather = old.flatMap((c, i) => turnCard(c, oldBacks[i], [at(deck[i], 0, 0, 0, 0, 0), at(deck[i], deck[i].x, deck[i].y, 0, 0, 180)],
+      0.5, true, { duration: 240, delay: i * step(old, 56), easing: "cubic-bezier(0.5, 0, 0.2, 1)" }));
+    await finished(gather);
+    await ready;
+    endDeal(old, oldBacks, gather);
+
+    swap();
+    const cards = onView();
+    deck = deckOf(cards);
+    const backs = addBacks(cards);
+    const riffle = cards.flatMap((c, i) => {
+      const { x, y } = deck[i];
+      const side = i % 2 ? 1 : -1;
+      const home = at(deck[i], x, y, 0, 0, 180);
+      const o = { duration: 230, delay: i * step(cards, 35), fill: "both" };
+      return [
+        c.animate([home, at(deck[i], x + side * c.offsetWidth * 0.56, y, 0, side * 7, 180), home], { ...o, easing: "ease-in-out" }),
+        backs[i].animate({ opacity: [1, 1] }, o),
+      ];
+    });
+    await finished(riffle);
+    // The top card of the deck leaves first.
+    const out = cards.flatMap((c, i) => {
+      const { x, y } = deck[i];
+      return turnCard(c, backs[i], [
+        at(deck[i], x, y, 0, 0, 180),
+        { ...at(deck[i], x * 0.42, y * 0.42 - 30, 190, x > 0 ? -9 : 9, 100), offset: 0.5 },
+        at(deck[i], 0, 0, 0, 0, 0),
+      ], 0.55, false, { duration: 320, delay: (cards.length - 1 - i) * step(cards, 160), easing: DEAL_EASE });
+    });
+    await finished(out);
+    endDeal(cards, backs, [...riffle, ...out]);
+    box.classList.remove("dealing");
+    dealing.delete(box);
+  }
+
+  // Everything moves sideways only: without perspective a turning card just narrows, and never changes height.
+  async function burstRow(track, ready, swap) {
+    dealing.add(track);
+    track.classList.add("dealing");
+    const slide = (x, flip) => ({ transform: `translateX(${x}px) rotateY(${flip}deg)` });
+    const onView = () => {
+      const r = track.getBoundingClientRect();
+      return [...track.querySelectorAll(".shelf-card")].filter((c) => {
+        const b = c.getBoundingClientRect();
+        return b.right > r.left && b.left < r.right;
+      });
+    };
+    // Each card's way to the stack (x), and how near the row's edge it sits (far: 0 in the middle, 1 at either edge
+    // or past it), which times both sides alike. The further a card flies, the higher it lies.
+    const stackOf = (cards) => {
+      const r = track.getBoundingClientRect();
+      const spots = cards.map((c) => {
+        const b = c.getBoundingClientRect();
+        const x = r.left + r.width / 2 - b.left - b.width / 2;
+        return { c, x, far: Math.min(1, Math.abs(x) / Math.max(1, (r.width - b.width) / 2)) };
+      });
+      [...spots].sort((a, b) => Math.abs(a.x) - Math.abs(b.x)).forEach((s, n) => {
+        s.c.style.zIndex = n + 1;
+        s.x += (n - (cards.length - 1) / 2) * 2;
+      });
+      return spots;
+    };
+
+    const old = onView();
+    let stack = stackOf(old);
+    const oldBacks = addBacks(old);
+    const gather = old.flatMap((c, i) => turnCard(c, oldBacks[i], [slide(0, 0), slide(stack[i].x, 180)], 0.5, true,
+      { duration: 310, delay: stack[i].far * 45, easing: "cubic-bezier(0.6, 0, 0.3, 1)" }));
+    await finished(gather);
+    await ready;
+    endDeal(old, oldBacks, gather);
+
+    swap();
+    const cards = onView();
+    stack = stackOf(cards);
+    const backs = addBacks(cards);
+    // The top of the stack flies furthest and leaves first.
+    const out = cards.flatMap((c, i) => turnCard(c, backs[i], [slide(stack[i].x, 180), slide(0, 0)], 0.5, false,
+      { duration: 520, delay: 40 + (1 - stack[i].far) * 117, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" }));
+    await finished(out);
+    endDeal(cards, backs, out);
+    track.classList.remove("dealing");
+    dealing.delete(track);
   }
 
   // A row of buttons that scroll to blocks further down the page, given as [name, block]; hidden when there is only one.
@@ -1826,11 +2042,17 @@
 
   // ---------- Post text ----------
   // tools/fetch_texts.py caches each live tweet's text and the build writes data/texts.json, keyed by tweet ID.
-  // It loads after the page is up so the archive index stays small; an open viewer fills in once it arrives.
+  // Only the gallery's search and the viewer use it, so it loads when one of them opens; an open viewer fills in once it
+  // arrives.
 
   let postTexts = {};
   // The same texts folded for search (see foldSearch), keyed by tweet ID.
   let searchTexts = new Map();
+
+  let textsLoad = null;
+  function needTexts() {
+    if (!textsLoad && items.length) textsLoad = loadTexts();
+  }
 
   async function loadTexts() {
     try {
@@ -1908,6 +2130,7 @@
     el.viewer.classList.toggle("bare", Boolean(it._bare));
     if (!el.viewer.open) viewerTagsOpen = false;
     needTags();
+    needTexts();
     renderViewer(it);
     if (!el.viewer.open) {
       el.viewer.showModal();
@@ -1948,7 +2171,7 @@
   // A card picture on screen showing this work, ready to fly to or from.
   function cardPicture(it, img = null) {
     const srcs = it.e ? [it.e.thumb, it.e.full] : [thumbUrl(it)];
-    const fits = (n) => srcs.includes(n.getAttribute("src")) && n.complete && n.naturalWidth && onScreen(n.getBoundingClientRect());
+    const fits = (n) => (n._item === it || srcs.includes(n.getAttribute("src"))) && n.complete && n.naturalWidth && onScreen(n.getBoundingClientRect());
     if (img) return fits(img) ? img : null;
     return [...document.querySelectorAll("main img")].find(fits) || null;
   }
@@ -2803,9 +3026,9 @@
     [...Object.keys(SHELF_LIKE_RANGES), "buried", ...Object.keys(GEM_FILTERS)].map((k) => [k, RANDOM_SHELF_SIZE])
   );
   const shelfSeeds = Object.fromEntries(Object.keys(RANDOM_SHELVES).map((k) => [k, newSeed()]));
-  // My Personal Favorite shows all its works in a fresh order on every load, kept for the visit
-  // so the pick shelf doesn't jump while picks are edited.
-  const pickSeed = newSeed();
+  // My Personal Favorite draws a fresh set on every load too, kept until Shuffle so the shelf doesn't jump
+  // while picks are edited.
+  let pickSeed = newSeed();
 
   // A small seeded shuffle for Small Artists, which draws a fresh set on every load.
   function seededShuffle(list, seed) {
@@ -2848,12 +3071,12 @@
       .sort((a, b) => b.v - a.v)
       .slice(0, FAME_SIZE);
 
-    // The most liked works posted in the past 7 days, and 8 to 30 days ago, in the gallery's Most liked order.
+    // The most liked works posted in the past 7 days, and 8 to 30 days ago, in the order the gallery gives those ranges.
     for (const [name, range] of [["week", "7d"], ["month", "30d"]]) {
       const [from, to] = dateRange(range);
       shelves[name] = tweets
         .filter((it) => postedDay(it) >= from && postedDay(it) < to)
-        .sort((a, b) => sortLikes(b) - sortLikes(a) || byFile(a, b))
+        .sort(WORK_ORDERS.likedRecent)
         .slice(0, POPULAR_SHELF_SIZE);
       $(`#popular-${name}`).hidden = !shelves[name].length;
       renderShelf(name);
@@ -2917,7 +3140,7 @@
   }
 
   // One artist max: pick artists with the seed, then one of that artist's works in the pool, in shuffled order.
-  function shuffleOnePerArtist(name, seed) {
+  function drawOnePerArtist(name, seed) {
     shelfSeeds[name] = seed;
     const byArtist = new Map();
     for (const it of shelfPools[name]) {
@@ -2931,23 +3154,40 @@
       .slice(0, RANDOM_SHELVES[name])
       .map(({ group }) => group.reduce((best, it) => (!best || randomRank(it, seed) < randomRank(best, seed) ? it : best), null))
       .sort((a, b) => randomRank(a, seed) - randomRank(b, seed) || (a.f < b.f ? -1 : 1));
-    renderShelf(name);
+  }
+
+  function drawShelf(name, seed = newSeed()) {
+    if (name === "pick") {
+      pickSeed = seed;
+      drawPicks();
+    } else if (Object.hasOwn(RANDOM_SHELVES, name)) drawOnePerArtist(name, seed);
+    else shelves[name] = seededShuffle(shelfPools[name], seed).slice(0, SHELF_SIZE);
   }
 
   function shuffleShelf(name, seed) {
-    if (Object.hasOwn(RANDOM_SHELVES, name)) {
-      shuffleOnePerArtist(name, seed ?? newSeed());
-      return;
-    }
-    shelves[name] = seededShuffle(shelfPools[name], seed ?? newSeed()).slice(0, SHELF_SIZE);
+    drawShelf(name, seed);
     renderShelf(name);
   }
 
-  function renderPickShelf(keepScroll) {
+  // A shelf's Shuffle button.
+  function dealShelf(name) {
+    const track = $(`#${name}-track`);
+    if (dealing.has(track)) return;
+    if (reduceMotion.matches) return shuffleShelf(name);
+    drawShelf(name);
+    burstRow(track, picturesReady(shelves[name].slice(0, 10)), () => renderShelf(name));
+  }
+
+  function drawPicks() {
     shelves.pick = picks
       .map((f) => itemByFile.get(f))
       .filter(Boolean)
-      .sort((a, b) => randomRank(a, pickSeed) - randomRank(b, pickSeed) || (a.f < b.f ? -1 : 1));
+      .sort((a, b) => randomRank(a, pickSeed) - randomRank(b, pickSeed) || (a.f < b.f ? -1 : 1))
+      .slice(0, RANDOM_SHELF_SIZE);
+  }
+
+  function renderPickShelf(keepScroll) {
+    drawPicks();
     $("#my-pick").hidden = !shelves.pick.length && !picksEditable;
     renderShelf("pick", keepScroll);
   }
@@ -2957,7 +3197,11 @@
     const list = shelves[name];
     const scroll = track.scrollLeft;
     track.replaceChildren();
-    track.scrollLeft = 0;
+    // A glide still running would carry the new cards off the start; only dropping the track's box ends it.
+    track.style.display = "none";
+    void track.offsetWidth;
+    track.style.display = "";
+    track.scrollTo({ left: 0, behavior: "instant" });
     if (!list.length) {
       const p = document.createElement("p");
       p.className = "shelf-empty";
@@ -2983,15 +3227,16 @@
       img.decoding = "async";
       img.src = thumbUrl(it);
       btn.append(img);
+      setClip(img, it);
       if (name === "fame" || name === "month" || name === "week") {
         const rank = document.createElement("span");
         rank.className = name === "fame" || i < 3 ? "rank rank-top" : "rank";
         rank.textContent = "#" + (i + 1);
         btn.append(rank);
-      } else if (it.k === "anim") {
+      } else if (clipBadge(it)) {
         const badges = document.createElement("span");
         badges.className = "badges";
-        badges.append(badge(it.x === "gif" ? "GIF" : "Video", true));
+        badges.append(clipBadge(it));
         btn.append(badges);
       }
       const meta = document.createElement("span");
@@ -3087,8 +3332,28 @@
       btn.addEventListener("click", () => track.scrollBy({ left: Number(btn.dataset.scroll) * track.clientWidth * 0.85 }));
     }
     const shuffle = shelf.querySelector(".shelf-shuffle");
-    if (shuffle) shuffle.addEventListener("click", () => shuffleShelf(shuffle.dataset.shuffle));
+    if (shuffle) shuffle.addEventListener("click", () => dealShelf(shuffle.dataset.shuffle));
     new ResizeObserver(() => updateShelfButtons(track)).observe(track);
+  }
+
+  // Each shelf's cards ease in the first time it scrolls into view.
+  function easeShelvesIn() {
+    if (reduceMotion.matches) return;
+    const seen = new IntersectionObserver((entries) => {
+      for (const { isIntersecting, target: track } of entries) {
+        if (!isIntersecting) continue;
+        seen.unobserve(track);
+        track.classList.remove("waiting");
+        [...track.children].slice(0, 10).forEach((card, i) => card.animate(
+          { opacity: [0, 1], transform: ["translateY(36px) scale(0.96)", "none"] },
+          { duration: 620, delay: i * 65, easing: DEAL_EASE, fill: "backwards" },
+        ));
+      }
+    }, { threshold: 0.25 });
+    for (const track of document.querySelectorAll("#view-home .shelf-track")) {
+      track.classList.add("waiting");
+      seen.observe(track);
+    }
   }
 
   // ---------- Home: the drifting wall ----------
@@ -3097,7 +3362,6 @@
   const WALL_FROM = "2026-09-22";
   const WALL_SIZE = 36;
   const WALL_ROW_MIN = 12; // a short row repeats its works to stay wider than the screen
-  const WALL_LOOP_UNDER = 10; // seconds: shorter clips play in the wall; longer ones show as pictures
   const homeWall = $("#home-wall");
 
   // A clip starts as its picture. The playing video takes that place once it runs, so nothing blinks, and it stops
@@ -3150,7 +3414,7 @@
         img.decoding = "async";
         img.style.aspectRatio = `${it.w} / ${it.h}`; // holds its place in the row before it loads
         img.dataset.src = thumbUrl(it);
-        if (it.k === "anim" && it.s < WALL_LOOP_UNDER) img.dataset.clip = mediaUrl(it);
+        if (it.k === "anim" && it.s < LOOP_UNDER) img.dataset.clip = mediaUrl(it);
         return img;
       }));
       return row;
@@ -3606,7 +3870,7 @@
   // ---------- Timeline view: early art by year, then every work by date posted, oldest first ----------
   // One list down a rail; a red line follows the scroll and each date's dot turns red once the line reaches it.
 
-  const tlView = { list: [], entries: [], jumps: [] };
+  const tlView = { list: [], entries: [], strip: null };
   let earlyItems = []; // from data/early.json: anonymized, Timeline only, never in the gallery or shelves
   const tlDayFmt = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
   const tlMonthShort = new Intl.DateTimeFormat("en-US", { month: "short", timeZone: "UTC" });
@@ -3688,11 +3952,13 @@
       return card;
     }
     img.src = thumbUrl(it);
+    setClip(img, it);
     btn._item = it;
     btn.setAttribute("aria-label", cardLabel(it));
     const badges = document.createElement("span");
     badges.className = "badges";
-    if (it.k === "anim") badges.append(badge(it.x === "gif" ? "GIF" : "Video", true));
+    const waiting = clipBadge(it);
+    if (waiting) badges.append(waiting);
     if (it.l) badges.append(badge("Lost tweet", false, "badge-lost"));
     const meta = document.createElement("span");
     meta.className = "card-meta";
@@ -3798,18 +4064,25 @@
     updateRail();
   }
 
-  // The strip under the top bar: the rail laid on its side, with a stop per year. The year being read also opens
-  // its months, when its entries go by month or day.
+  // The Timeline's strip: the rail laid on its side, with a stop per year. The year being read also opens its
+  // months, when its entries go by month or day.
   function buildTimelineJump() {
     const jumps = [];
     let year = "";
     for (const entry of tlView.entries) {
       const month = entry.key.startsWith("year:") ? "" : entry.key.slice(0, 7);
-      if (entry.year !== year) jumps.push({ year: (year = entry.year), month: "", name: year, el: entry.el });
+      if (entry.year !== year) jumps.push({ group: (year = entry.year), month: "", name: year, el: entry.el });
       if (month && jumps[jumps.length - 1].month !== month) {
-        jumps.push({ year, month, name: tlMonthShort.format(new Date(month + "-01")), el: entry.el });
+        jumps.push({ group: year, month, name: tlMonthShort.format(new Date(month + "-01")), el: entry.el });
       }
     }
+    tlView.strip = buildJumpStrip($("#tl-jump"), jumps, $("#tl"));
+  }
+
+  // A strip under the top bar with a stop per heading to jump to, shared by the Timeline (years) and Vocaloid (days).
+  // Stops of one group are read together: its months show only while the group is being read. `end` is the element
+  // whose bottom ends the last stop.
+  function buildJumpStrip(track, jumps, end) {
     const fill = document.createElement("span");
     fill.className = "tl-jump-fill";
     for (const j of jumps) {
@@ -3817,52 +4090,51 @@
       b.type = "button";
       b.className = "tl-stop" + (j.month ? " tl-stop-month" : "");
       b.textContent = j.name;
+      if (j.label) b.setAttribute("aria-label", j.label);
       b.addEventListener("click", () => j.el.scrollIntoView({ behavior: reduceMotion.matches ? "auto" : "smooth" }));
       j.btn = b;
     }
-    $("#tl-jump").replaceChildren(fill, ...jumps.map((j) => j.btn));
-    tlView.jumps = jumps;
-    tlView.fill = fill;
-    tlView.year = "";
+    track.replaceChildren(fill, ...jumps.map((j) => j.btn));
+    return { track, jumps, fill, end, group: "" };
   }
 
   let stopsMoving = 0; // until when the stops are still sliding to make room for a year's months
-  function updateTimelineJump() {
-    const track = $("#tl-jump");
+  function updateJumpStrip(view) {
+    const { track, jumps, fill, end } = view;
     const scroller = track.parentElement;
     const strip = scroller.parentElement.getBoundingClientRect();
     scroller.parentElement.classList.toggle("stuck", strip.top <= parseFloat(getComputedStyle(scroller.parentElement).top) + 1);
     // A stop counts as reached once its heading meets the strip; the page's end always reads as the last one.
     const line = strip.bottom + 24;
     const atEnd = window.scrollY > 0 && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
-    const tops = tlView.jumps.map((j) => j.el.getBoundingClientRect().top);
+    const tops = jumps.map((j) => j.el.getBoundingClientRect().top);
     let at = atEnd ? tops.length - 1 : Math.max(tops.findLastIndex((top) => top <= line), 0);
     // A year and its first month can share a heading; the year is the stop then.
     if (tops[at - 1] === tops[at]) at--;
-    const now = tlView.jumps[at];
-    if (tlView.year !== now.year) {
-      tlView.year = now.year;
-      for (const j of tlView.jumps) if (j.month) j.btn.classList.toggle("open", j.year === now.year);
+    const now = jumps[at];
+    if (view.group !== now.group) {
+      view.group = now.group;
+      for (const j of jumps) if (j.month) j.btn.classList.toggle("open", j.group === now.group);
       stopsMoving = performance.now() + 300;
     }
-    tlView.jumps.forEach((j, i) => {
+    jumps.forEach((j, i) => {
       j.btn.classList.toggle("reached", i <= at);
       j.btn.classList.toggle("now", j === now);
       if (j === now) j.btn.setAttribute("aria-current", "true");
       else j.btn.removeAttribute("aria-current");
-      j.btn.classList.toggle("reading", !j.month && j.year === now.year);
+      j.btn.classList.toggle("reading", !j.month && j.group === now.group);
     });
     // The red line runs on from this stop towards the next one shown, as far as its works are scrolled.
     const mid = (j) => j.btn.offsetLeft + j.btn.offsetWidth / 2;
-    const shown = tlView.jumps.findIndex((j, i) => i > at && (!j.month || j.year === now.year));
+    const shown = jumps.findIndex((j, i) => i > at && (!j.month || j.group === now.group));
     const from = tops[at];
-    const to = shown < 0 ? $("#tl").getBoundingClientRect().bottom : tops[shown];
+    const to = shown < 0 ? end.getBoundingClientRect().bottom : tops[shown];
     const part = atEnd ? 1 : Math.min(Math.max((line - from) / (to - from || 1), 0), 1);
-    const x = mid(now) + part * ((shown < 0 ? track.offsetWidth : mid(tlView.jumps[shown])) - mid(now));
-    tlView.fill.style.width = x + "px";
+    const x = mid(now) + part * ((shown < 0 ? track.offsetWidth : mid(jumps[shown])) - mid(now));
+    fill.style.width = x + "px";
     scroller.scrollLeft = x - scroller.clientWidth / 2;
-    for (const j of tlView.jumps) {
-      j.btn.classList.toggle("pinned", !j.month && j !== now && j.year === now.year && j.btn.offsetLeft - scroller.scrollLeft < 1);
+    for (const j of jumps) {
+      j.btn.classList.toggle("pinned", !j.month && j !== now && j.group === now.group && j.btn.offsetLeft - scroller.scrollLeft < 1);
     }
     if (performance.now() < stopsMoving) scheduleRail();
   }
@@ -3877,11 +4149,11 @@
       const dot = entry.el.firstChild.getBoundingClientRect();
       entry.el.classList.toggle("reached", dot.top + dot.height / 2 - rail.top <= reach);
     }
-    updateTimelineJump();
+    updateJumpStrip(tlView.strip);
   }
   let railFrame = 0;
   const scheduleRail = () => {
-    if (!railFrame) railFrame = requestAnimationFrame(() => ((railFrame = 0), updateRail()));
+    if (!railFrame) railFrame = requestAnimationFrame(() => ((railFrame = 0), updateRail(), updateVocaloidStrip()));
   };
   window.addEventListener("scroll", scheduleRail, { passive: true });
   window.addEventListener("resize", scheduleRail);
@@ -4043,6 +4315,61 @@
   const compactBar = () => topbar.classList.toggle("compact", window.scrollY > 8);
   window.addEventListener("scroll", compactBar, { passive: true });
   compactBar();
+
+  // ---------- Theme switch sparks (off) ----------
+  // To turn on, uncomment this block and the sparkle(x, y) call in the theme switch.
+  // const sparkCanvas = document.createElement("canvas");
+  // sparkCanvas.setAttribute("aria-hidden", "true");
+  // sparkCanvas.style.cssText = "position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none";
+  // $("#main").before(sparkCanvas); // behind the page
+  // const sparkCtx = sparkCanvas.getContext("2d");
+  // const sparkGlow = (stops) => {
+  //   const c = document.createElement("canvas");
+  //   c.width = c.height = 64;
+  //   const g = c.getContext("2d");
+  //   const fill = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  //   for (const [at, colour] of stops) fill.addColorStop(at, colour);
+  //   g.fillStyle = fill;
+  //   g.fillRect(0, 0, 64, 64);
+  //   return c;
+  // };
+  // const EMBER = sparkGlow([[0, "rgb(214 96 14)"], [0.16, "rgb(222 128 24 / 90%)"], [0.34, "rgb(226 150 40 / 26%)"], [1, "rgb(226 150 40 / 0%)"]]);
+  // const SPARK = sparkGlow([[0, "rgb(214 255 236)"], [0.14, "rgb(110 226 180 / 85%)"], [0.34, "rgb(63 174 143 / 24%)"], [1, "rgb(63 174 143 / 0%)"]]);
+  // const between = (a, b) => a + Math.random() * (b - a);
+  // let sparks = [];
+  // let sparkLast = 0;
+  // let sparkFrame = 0;
+  //
+  // function sparkle(x, y) {
+  //   sparkCanvas.width = innerWidth;
+  //   sparkCanvas.height = innerHeight;
+  //   for (let i = 0; i < 36; i++) {
+  //     const a = between(0, Math.PI * 2);
+  //     const v = between(60, 460);
+  //     sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, s: between(8, 18), life: between(0.7, 1.5) });
+  //   }
+  //   cancelAnimationFrame(sparkFrame);
+  //   sparkLast = performance.now();
+  //   sparkFrame = requestAnimationFrame(drawSparks);
+  // }
+  //
+  // // Runs only while sparks fly.
+  // function drawSparks(now) {
+  //   const dt = Math.min(0.05, Math.max(0, now - sparkLast) / 1000);
+  //   sparkLast = now;
+  //   const sprite = currentTheme() === "dark" ? SPARK : EMBER;
+  //   sparkCtx.clearRect(0, 0, sparkCanvas.width, sparkCanvas.height);
+  //   sparks = sparks.filter((b) => (b.life -= dt) > 0);
+  //   for (const b of sparks) {
+  //     b.vx *= 1 - 1.7 * dt;
+  //     b.vy = b.vy * (1 - 1.7 * dt) - 26 * dt;
+  //     b.x += b.vx * dt;
+  //     b.y += b.vy * dt;
+  //     sparkCtx.globalAlpha = 0.6 * Math.min(1, b.life / 0.8);
+  //     sparkCtx.drawImage(sprite, b.x - b.s / 2, b.y - b.s / 2, b.s, b.s);
+  //   }
+  //   if (sparks.length) sparkFrame = requestAnimationFrame(drawSparks);
+  // }
 
   // ---------- Emotes ----------
   // One block per artist, all on the page, each with its own credit line, download button and pages, and a button per
@@ -4253,6 +4580,12 @@
   // A drawing opens in the viewer, which steps through the days. For now the page shows only in the admin view;
   // anywhere else it sends the visitor home.
   let vocaloidRequest = null;
+  let vocaloidStrip = null;
+
+  // Phones only, where the days stack in one column; styles.css hides the strip on wider screens.
+  function updateVocaloidStrip() {
+    if (state.view === "vocaloid" && vocaloidStrip?.track.offsetHeight) updateJumpStrip(vocaloidStrip);
+  }
 
   // The songs under each drawing stay blurred, so visitors can guess them first; hovering one shows it, and
   // Show Spoiler shows them all until Hide Spoiler.
@@ -4368,6 +4701,9 @@
     $("#vocaloid-grid").replaceChildren(...days.map((d) => vocaloidCell(d, dayPictures)));
     $("#vocaloid-extras").replaceChildren(...extras.map((d) => vocaloidCell(d, picturesOf([d]))));
     $("#vocaloid-extra").hidden = !extras.length;
+    const jumps = days.map((d, i) => ({ group: d.name, name: d.mark, label: d.name, el: $("#vocaloid-grid").children[i] }));
+    vocaloidStrip = jumps.length ? buildJumpStrip($("#vocaloid-jump"), jumps, $("#vocaloid-grid")) : null;
+    updateVocaloidStrip();
   }
 
   function loadVocaloid() {
@@ -4408,7 +4744,7 @@
   // Home carries the stats line, whose "i" opens and closes its coverage note; the choice lasts for the browser tab's visit.
   // Every other page drops the line and shows its note outright. The main site's Gallery, Artists, Shuffle and On This Day have none.
   // The note starts open, except in the admin view (tools/serve.py with the eye on), which starts with it closed.
-  const hasNote = (view) => !["gallery", "artists", "shuffle", "onthisday", "about"].includes(view);
+  const hasNote = (view) => !["gallery", "artists", "shuffle", "onthisday", "hall-of-fame", "about"].includes(view);
   const NOTE_CLOSED_KEY = "malfoid-note-closed-home";
   let noteChoice = null; // "1" closed, "0" opened during this visit
   try {
@@ -4425,14 +4761,17 @@
   }
 
   function showView() {
-    if (state.view === "gallery") needTags();
+    if (state.view === "gallery") {
+      needTags();
+      needTexts();
+    }
     renderQuote();
     $("#hero-title").textContent = viewTitle(state.view);
     el.dayPick.hidden = state.view !== "onthisday";
     setDayPick(false);
     el.heroMeta.hidden = state.view !== "home";
-    homeWall.hidden = state.view !== "home";
     $("#hero-notes").hidden = !hasNote(state.view);
+    homeWall.hidden = state.view !== "home";
     setNotes(hasNote(state.view) && !(state.view === "home" && homeNoteClosed));
     for (const v of VIEWS) $(`#view-${v}`).hidden = state.view !== v;
     // The Timeline gathers early works from every platform, so it has its own coverage note.
@@ -4452,7 +4791,10 @@
       if (emoteSets.length) renderEmotes();
       else loadEmotes();
     }
-    if (state.view === "vocaloid") loadVocaloid();
+    if (state.view === "vocaloid") {
+      loadVocaloid();
+      scheduleRail();
+    }
     if (state.view === "gallery") grid.relayout();
     else grid.schedule(); // drops grid nodes while hidden
     if (state.view === "shuffle") shuffleGrid.relayout();
@@ -4487,7 +4829,12 @@
   // Visitors can't enter the Hall of Fame before it opens; its links, and its address, tell them when.
   const hallSoon = $("#hall-soon");
   $("#hall-soon-close").addEventListener("click", () => hallSoon.close());
-  hallSoon.addEventListener("click", (e) => e.target === hallSoon && hallSoon.close());
+  hallSoon.addEventListener("cancel", (e) => e.preventDefault()); // Escape leaves it open
+  hallSoon.addEventListener("click", (e) => {
+    const r = hallSoon.getBoundingClientRect(); // its own padding is the dialog too, so go by the place clicked
+    const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+    if (e.target === hallSoon && !inside) hallSoon.close();
+  });
   function holdHall() {
     if (adminView || location.hash !== "#hall-of-fame") return false;
     state.view = DEFAULT_VIEW;
@@ -4582,6 +4929,7 @@
     const r = themeBtn.getBoundingClientRect();
     const x = r.left + r.width / 2;
     const y = r.top + r.height / 2;
+    // sparkle(x, y);
     const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
     document.startViewTransition(() => setTheme(next)).ready.then(() => {
       document.documentElement.animate(
@@ -5114,8 +5462,8 @@
     pickCovers();
 
     renderHero(data);
-    loadTexts();
     if (state.view === "gallery") {
+      needTexts();
       const tagsReady = needTags();
       if (state.tags.length || state.notTags.length) await tagsReady; // a linked tag search, rather than every work first
     }
@@ -5123,12 +5471,15 @@
     const tweets = homeTweets();
     buildGems(tweets); // before the gallery filters: a link may open the Lost Gems or Overlooked Gems filter
     buildHomeWall();
+    renderPickShelf();
+    buildShelves(tweets);
+    easeShelvesIn();
+    // Home paints, and its pictures start loading, before the other pages are built.
+    if (state.view === "home") await new Promise((done) => setTimeout(done));
     applyFilters();
     buildShuffleWeeks();
     renderShuffle();
     renderOnThisDay();
-    renderPickShelf();
-    buildShelves(tweets);
     buildTimeline();
     buildTimelineView();
     showView();

@@ -23,10 +23,10 @@
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=20261227-01">
+  <link rel="stylesheet" href="styles.css?v=20261227-04">
   <script src="theme.js?v=20261224-01"></script>
   <script src="config.js"></script>
-  <script src="app.js?v=20261227-01" defer></script>
+  <script src="app.js?v=20261227-06" defer></script>
 </head>
 
 <body>
@@ -217,7 +217,8 @@
       <section class="shelf" id="popular-month" aria-labelledby="month-title" hidden>
         <div class="shelf-head">
           <div>
-            <h2 id="month-title"><a href="?date=30d&amp;sort=liked#gallery" id="month-link">Popular in the last 30 Days</a>
+            <h2 id="month-title"><a href="?date=30d&amp;sort=liked#gallery" id="month-link">Popular in the last 30
+                Days</a>
             </h2>
           </div>
           <div class="shelf-controls">
@@ -375,6 +376,7 @@
               at the library</p>
           </div>
           <div class="shelf-controls">
+            <button type="button" class="shelf-shuffle" data-shuffle="pick">Shuffle</button>
             <button type="button" class="shelf-btn" data-scroll="-1"
               aria-label="Scroll My Personal Favorite left">‹</button>
             <button type="button" class="shelf-btn" data-scroll="1"
@@ -517,7 +519,8 @@
             </figure>
           </div>
         </div>
-        <p class="ideas-note">I also challenged myself to draw Malfoid cover Vocaloid songs for 31 days straight, you can check it
+        <p class="ideas-note">I also challenged myself to draw Malfoid cover Vocaloid songs for 31 days straight, you
+          can check it
           out <a href="#vocaloid" data-view="vocaloid">here</a>
       </section>
 
@@ -548,7 +551,8 @@
               <button type="button" data-mode="saved" aria-pressed="false">Date saved</button>
             </div>
           </div>
-          <p class="chart-note">Based on AEST/AEDT (UTC+10/UTC+11)<span id="chart-hint">, try clicking any column</span></p>
+          <p class="chart-note">Based on AEST/AEDT (UTC+10/UTC+11)<span id="chart-hint">, try clicking any column</span>
+          </p>
           <div class="legend">
             <span><i class="sw-bar"></i>Works that day</span>
             <span><i class="sw-line"></i>7-day average</span>
@@ -941,8 +945,9 @@
         </div>
         <div>
           <dt>Leaves out</dt>
-          <dd>AI-made, WIPs and process videos, and NSFW artworks (DM me to view privately). Some AI-assisted comics are
-            fine as long as I can see the human touch-ups behind it</dd>
+          <dd>AI-made, WIPs, process videos, and NSFW artworks (DM me to view privately). Some
+            AI-assisted comics are
+            included as long as I can see the human touch-ups behind it</dd>
         </div>
         <div>
           <dt>Hosting</dt>
@@ -968,7 +973,8 @@
         <li>I save the post's media from Twitter with the <a href="https://github.com/EltonChou/TwitterMediaHarvest"
             target="_blank" rel="noopener noreferrer">Twitter
             Media Harvest</a> extension, which auto names each file with artist handle and tweet ID</li>
-        <li>My python script then reads those files, makes the thumbnails and writes in the data file listing every artwork</li>
+        <li>My python script then reads those files, makes the thumbnails and writes in the data file listing every
+          artwork</li>
         <li>The full-size originals go to <a href="https://github.com/Topovn/malfoid-artwork-archive/releases"
             target="_blank" rel="noopener noreferrer">GitHub Releases</a>, and the thumbnails and data file are
           published with the site</li>
@@ -995,7 +1001,8 @@
       <ul>
         <li>Friends who helped me adding artworks and making sure we don't miss anyone, especially from artists with low
           follower counts: Psen, Aserbtt, BenjaGenie and folks over on Malfoid Discord</li>
-        <li>ELysiaLover for their shared folder, Rhedak for helping me setting up the page and Malfoid Archive for the huge archive database</li>
+        <li>ELysiaLover for their shared folder, Rhedak for helping me setting up the page and Malfoid Archive for the
+          huge archive database</li>
         <li>All 4000+ artists who joined in and drew Malfoid, no matter how big or small, how early or late</li>
       </ul>
 
@@ -1016,6 +1023,11 @@
     </section>
 
     <section id="view-vocaloid" class="view" hidden>
+      <nav class="tl-jump voc-jump" aria-label="Days">
+        <div class="tl-jump-scroll">
+          <div class="tl-jump-track" id="vocaloid-jump"></div>
+        </div>
+      </nav>
       <ol id="vocaloid-grid" class="voc-grid"></ol>
       <section class="voc-extra" id="vocaloid-extra" hidden>
         <h2>Extra</h2>
@@ -1147,8 +1159,8 @@
     </div>
   </dialog>
 
-  <dialog id="hall-soon" class="zip-confirm" aria-labelledby="hall-soon-title">
-    <h2 id="hall-soon-title">Open on Jan 1 2027. Stay tuned &lt;3</h2>
+  <dialog id="hall-soon" class="zip-confirm" closedby="none" aria-labelledby="hall-soon-title">
+    <h2 id="hall-soon-title">Opens on Jan 1, 2027. Stay tuned ❤️</h2>
     <div class="zip-confirm-actions">
       <button type="button" class="toggle-btn" id="hall-soon-close">Close</button>
     </div>
