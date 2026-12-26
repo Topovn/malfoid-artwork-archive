@@ -1,5 +1,6 @@
 # Devlog
 
+- **26/12/2026**: Added Hall of Fame tab and even more animation with Three.js
 - **25/12/2026**: Added works & better UX for Timeline, improved search for Gallery
 - **24/12/2026**: Added Tags to the Gallery, filling non-Danbooru images with WD EVA02 model
 - **22/12/2026**: Added artist suggestions to the Gallery search
