@@ -10,8 +10,8 @@ Both are undocumented, so requests are paced gently and retried on rate limits.
 Like counts are cached in data/likes.json. A count taken during a tweet's first week is still climbing, and so is one
 taken during its work's first week in the folder (an old post saved because it is getting attention again), so those
 tweets are fetched again, at most every MIN_REFETCH_HOURS, until a count is taken more than a week after both the
-posting and the saving. That settled count, like a tweet recorded gone, is never fetched again; failed fetches are
-retried on every run.
+posting and the saving. That settled count, like a tweet X gives a reason for being gone, is never fetched again; failed
+fetches, a tweet not found without a reason among them, are retried on every run.
 
 Post texts are cached in data/texts.json, with "reply": the handle the tweet replies to, or null for an original post.
 A text barely changes after posting, so it is fetched once; only tweets never fetched, whose last fetch failed, or
@@ -137,13 +137,12 @@ def fetch(tweet_id: str) -> tuple[str, int | None, str, str | None, str | None, 
     # FxTwitter misses the odd live tweet, and answers "not found" for sensitive tweets now and then.
     # X's embed endpoint is the backup for those, and names the reason when a tweet is really unavailable.
     fx_code = code
-    code, data = get_json(FALLBACK.format(id=tweet_id))
+    _, data = get_json(FALLBACK.format(id=tweet_id))
     if data is not None and "favorite_count" in data and data.get("__typename") != "TweetTombstone":
         return tweet_id, int(data["favorite_count"]), "ok", None, embed_text(data), data.get("in_reply_to_screen_name")
     if reason := tombstone_reason(data):  # deleted, suspended, protected or removed
         return tweet_id, None, "gone", reason, None, None
-    if fx_code in (401, 404) and code in (401, 403, 404):
-        return tweet_id, None, "gone", None, None, None
+    # Both services sometimes refuse a live tweet, so without X's reason it counts as failed and is asked about again.
     return tweet_id, None, "failed" if fx_code == 0 else f"http {fx_code}", None, None, None
 
 
@@ -156,11 +155,12 @@ def needs_fetch(tweet_id: str, entry: dict | None, cutoff: float | None = None, 
                 now: float | None = None) -> bool:
     """Whether a tweet's cached like count is missing, failed or still climbing.
     added: seconds since the Unix epoch when the tweet's newest work was added to the folder.
-    cutoff: refetch any entry fetched before it (seconds since the Unix epoch); None refetches no settled or gone tweet."""
+    cutoff: refetch any entry fetched before it (seconds since the Unix epoch); None refetches no settled tweet,
+    nor one gone for a reason X gave."""
     if entry is None or (cutoff is not None and entry["at"] < cutoff):
         return True
     if entry.get("status") == "gone":
-        return False
+        return not entry.get("reason")  # recorded gone without X's reason, so it may be live
     if entry.get("status") != "ok":
         return True
     # Taken while the count was still climbing (within a week of the posting or of the saving), and not just now.

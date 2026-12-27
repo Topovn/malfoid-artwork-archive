@@ -68,9 +68,11 @@ class SettleTest(unittest.TestCase):
     DAY = 86400
     TWEET = "1627515696073650176"  # posted 2023-02-20
 
-    def needs(self, at_days, added_days, status="ok", cutoff=None, hours_since=24):
+    def needs(self, at_days, added_days, status="ok", cutoff=None, hours_since=24, reason=None):
         posted = fetch_tweets.posted_at(self.TWEET)
         entry = {"status": status, "likes": 63, "at": posted + at_days * self.DAY}
+        if reason:
+            entry["reason"] = reason
         return fetch_tweets.needs_fetch(self.TWEET, entry, cutoff=cutoff, added=posted + added_days * self.DAY,
                                         now=entry["at"] + hours_since * 3600)
 
@@ -93,8 +95,11 @@ class SettleTest(unittest.TestCase):
     def test_new_post_stops_once_a_count_is_taken_after_both_weeks(self):
         self.assertFalse(self.needs(at_days=8, added_days=0))
 
-    def test_gone_tweet_is_never_refetched(self):
-        self.assertFalse(self.needs(at_days=2, added_days=1, status="gone"))
+    def test_gone_tweet_with_a_reason_is_never_refetched(self):
+        self.assertFalse(self.needs(at_days=2, added_days=1, status="gone", reason="This post was deleted by the post author."))
+
+    def test_gone_tweet_without_a_reason_is_refetched(self):
+        self.assertTrue(self.needs(at_days=1005, added_days=0, status="gone", hours_since=0))
 
     def test_failed_fetch_is_retried(self):
         self.assertTrue(self.needs(at_days=1005, added_days=0, status="failed"))
@@ -230,6 +235,11 @@ class TombstoneTest(unittest.TestCase):
     def test_likes_of_live_sensitive_tweet_x_cannot_see_are_failed_not_gone(self):
         with self.answers((404, self.FX_NOT_FOUND), (200, self.EMPTY)):
             self.assertEqual(fetch_tweets.fetch(self.TWEET), (self.TWEET, None, "http 404", None, None, None))
+
+    def test_tweet_both_services_refuse_without_a_reason_is_failed_not_gone(self):
+        for code in (401, 403, 404):
+            with self.subTest(code=code), self.answers((404, self.FX_NOT_FOUND), (code, None)):
+                self.assertEqual(fetch_tweets.fetch(self.TWEET), (self.TWEET, None, "http 404", None, None, None))
 
     def test_tweet_with_a_reason_is_gone_with_it(self):
         with self.answers((404, self.FX_NOT_FOUND), (200, self.DELETED)):
