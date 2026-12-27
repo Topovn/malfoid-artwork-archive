@@ -81,6 +81,7 @@
   ]);
   const TIMEZONE = "Australia/Sydney"; // days on the timeline, as in the original dashboard
   const TIMELINE_START = "2026-09-01";
+  const CHART_FROM = "2026-09-21"; // the per-day chart starts here; earlier days are all but empty
   const ON_THIS_DAY_FROM = new Date("2026-09-23T00:00+10:00"); // On This Day leaves out works posted before this moment, midnight in Sydney
   const SHUFFLE_WEEKS_FROM = "2026-09-28"; // Shuffle's week picker starts here; earlier weeks hold too few works
   const TIMELINE_VIEW_END = "2026-10-01"; // the Timeline tab covers the early days, before the October wave
@@ -176,8 +177,8 @@
     about: "About",
   };
   const state = { q: "", artist: "", likes: "", date: "", followers: "", rating: "", kind: "", tags: [], notTags: [], notArtists: [], sort: "shuffle", daySort: "shuffle", day: 0, seed: 0, week: "", page: 1, emotePages: {}, view: DEFAULT_VIEW };
-  const PER_PAGE_OPTIONS = [50, 100, 150, 200, 250, 300];
-  const DEFAULT_PER_PAGE = 100;
+  const PER_PAGE_OPTIONS = [50, 100, 150, 200];
+  const DEFAULT_PER_PAGE = 50;
   // Gallery "Likes" filter: at least the first number and fewer than the second. Works without a count match none.
   const LIKE_RANGES = {
     "50k": [50000, Infinity],
@@ -3662,6 +3663,14 @@
   let chartGrown = false;
   let chartShown = null; // the bar tops and line as last painted, so a switch starts where the eye is
   let chartFrame = 0;
+  let chartLeft = 0; // how far the columns are scrolled, kept across redraws; they open on the October 2026 surge
+  // A day never gets narrower than this; once the days no longer fit, the columns scroll sideways.
+  // At full width on a desktop that happens around February 2027.
+  const DAY_WIDTH = 8.5;
+  const DAY_WIDTH_TOUCH = 14;
+  let hideChartTip = () => {};
+  document.addEventListener("pointerdown", (e) => e.target.closest(".chart-scroll") || hideChartTip());
+  const chartTouch = window.matchMedia("(max-width: 640px), (pointer: coarse)");
   new IntersectionObserver(
     ([e]) => {
       if (!e.isIntersecting || chartSeen) return;
@@ -3673,7 +3682,7 @@
 
   function drawChart(morph = false) {
     const box = $("#chart");
-    const data = timeline.daily;
+    const data = timeline.daily.filter((d) => d.date >= CHART_FROM);
     if (!data.length || !box.clientWidth) return;
     const mode = timeline.mode;
     const W = box.clientWidth;
@@ -3682,20 +3691,26 @@
     const iw = W - m.left - m.right;
     const ih = H - m.top - m.bottom;
     const { step: tickStep, max } = niceScale(Math.max(...data.map((d) => Math.max(d[mode], d[mode + "_avg7"]))));
-    const step = iw / data.length;
+    const step = Math.max(iw / data.length, chartTouch.matches ? DAY_WIDTH_TOUCH : DAY_WIDTH);
+    const plotW = step * data.length; // x runs from the left edge of the plot, inside the scroller
     const barW = Math.max(1, Math.min(18, step - 2)); // 2px surface gap between bars
-    const x = (i) => m.left + i * step + (step - barW) / 2;
-    const cx = (i) => m.left + i * step + step / 2;
+    const x = (i) => i * step + (step - barW) / 2;
+    const cx = (i) => i * step + step / 2;
     const y = (v) => m.top + ih - (v / max) * ih;
 
-    const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": $("#chart-title").textContent });
+    // The scale stays put behind the scroller that holds the columns and their dates.
+    const scale = svgEl("svg", { class: "scale", width: W, height: H, "aria-hidden": "true" });
+    const scaleText = svgEl("g", { class: "axis" });
     const gridG = svgEl("g", { class: "grid" });
+    scale.append(gridG, scaleText);
+    const svg = svgEl("svg", { width: plotW, height: H, role: "img", "aria-label": $("#chart-title").textContent });
     const axis = svgEl("g", { class: "axis" });
+    const inPlot = (at, half) => Math.min(plotW - half, Math.max(half, at)); // keeps a centered label off the clipped edges
     for (let v = 0; v <= max; v += tickStep) {
       gridG.append(svgEl("line", { x1: m.left, x2: W - m.right, y1: y(v), y2: y(v) }));
       const label = svgEl("text", { x: m.left - 8, y: y(v) + 4, "text-anchor": "end" });
       label.textContent = numberFmt.format(Math.round(v));
-      axis.append(label);
+      scaleText.append(label);
     }
     // Label Mondays, thinned so labels never collide.
     const every = Math.max(1, Math.ceil(64 / (step * 7)));
@@ -3703,11 +3718,11 @@
     data.forEach((d, i) => {
       if (new Date(keyMs(d.date)).getUTCDay() !== 1) return;
       if (mondays++ % every) return;
-      const label = svgEl("text", { x: cx(i), y: H - 6, "text-anchor": "middle" });
+      const label = svgEl("text", { x: inPlot(cx(i), 20), y: H - 6, "text-anchor": "middle" });
       label.textContent = fmtKey(d.date);
       axis.append(label);
     });
-    svg.append(gridG, axis);
+    svg.append(axis);
 
     // Where everything ends up, and where it starts from when it moves.
     const base = m.top + ih;
@@ -3748,8 +3763,7 @@
     if (data[peakI][mode]) {
       const label = svgEl("text", { class: "peak-label", y: y(data[peakI][mode]) - 8, "text-anchor": "middle" });
       label.textContent = `${fmtKey(data[peakI].date)} · ${numberFmt.format(data[peakI][mode])}`;
-      const half = 44;
-      label.setAttribute("x", Math.min(W - m.right - half, Math.max(m.left + half, cx(peakI))));
+      label.setAttribute("x", inPlot(cx(peakI), 44));
       svg.append(label);
     }
 
@@ -3767,7 +3781,13 @@
     const tip = document.createElement("div");
     tip.className = "tooltip";
     tip.hidden = true;
-    box.replaceChildren(svg, tip);
+    const scroller = document.createElement("div");
+    scroller.className = "chart-scroll";
+    scroller.style.left = m.left + "px";
+    scroller.style.right = m.right + "px";
+    scroller.append(svg);
+    box.replaceChildren(scale, scroller, tip);
+    scroller.scrollLeft = chartLeft;
 
     const peak = svg.querySelector(".peak-label");
     if (!from) paint({ tops, avgs });
@@ -3791,20 +3811,24 @@
       peak?.animate({ opacity: [0, 1] }, { duration: 200, delay: ms - 100, fill: "backwards" });
     }
 
+    let shownDay = -1; // the column the tooltip is on
     const hide = () => {
       tip.hidden = true;
+      shownDay = -1;
       cross.setAttribute("visibility", "hidden");
       dot.setAttribute("visibility", "hidden");
       for (const b of bars.children) b.classList.remove("dim");
     };
+    hideChartTip = hide;
     const columnAt = (clientX) => {
       const rect = svg.getBoundingClientRect();
-      return Math.max(0, Math.min(data.length - 1, Math.floor((clientX - rect.left - m.left) / step)));
+      return Math.max(0, Math.min(data.length - 1, Math.floor((clientX - rect.left) / step)));
     };
     // By date posted, a column opens its date on On This Day, which starts later than the chart does.
     const opensDay = (d) => mode === "posted" && d.posted > 0 && d.date >= dayKey(ON_THIS_DAY_FROM);
     const show = (clientX) => {
       const i = columnAt(clientX);
+      shownDay = i;
       const d = data[i];
       svg.classList.toggle("opens-day", opensDay(d));
       cross.setAttribute("x1", cx(i));
@@ -3842,16 +3866,30 @@
       }
       tip.hidden = false;
       const tw = tip.offsetWidth;
-      const left = cx(i) + 12 + tw > W ? cx(i) - 12 - tw : cx(i) + 12;
+      const at = m.left + cx(i) - scroller.scrollLeft;
+      const left = at + 12 + tw > W ? at - 12 - tw : at + 12;
       tip.style.left = Math.max(0, left) + "px";
       tip.style.top = m.top + "px";
     };
-    svg.addEventListener("pointermove", (e) => show(e.clientX));
-    svg.addEventListener("pointerdown", (e) => show(e.clientX));
-    svg.addEventListener("pointerleave", hide);
+    // A mouse reads a column by hovering and opens its day with a click. A finger's first tap reads it, the second opens it.
+    let touch = false;
+    svg.addEventListener("pointermove", (e) => e.pointerType !== "touch" && show(e.clientX));
+    svg.addEventListener("pointerdown", (e) => {
+      touch = e.pointerType === "touch";
+      if (!touch) show(e.clientX);
+    });
+    svg.addEventListener("pointerleave", (e) => e.pointerType !== "touch" && hide());
+    scroller.addEventListener("scroll", () => {
+      if (!scroller.clientWidth) return; // hidden with its view
+      chartLeft = scroller.scrollLeft;
+      hide();
+    });
     svg.addEventListener("click", (e) => {
-      const d = data[columnAt(e.clientX)];
-      if (opensDay(d)) openDate(d.date);
+      const i = columnAt(e.clientX);
+      if (touch && shownDay !== i) return show(e.clientX);
+      if (!opensDay(data[i])) return;
+      hide();
+      openDate(data[i].date);
     });
   }
 
@@ -4866,6 +4904,7 @@
     if (url === lastUrl) return; // popstate and hashchange can both fire for one traversal
     lastUrl = url;
 
+    const viewBefore = state.view;
     const work = readUrl();
     holdHall();
     comicArtistBefore = null; // a history entry keeps its order

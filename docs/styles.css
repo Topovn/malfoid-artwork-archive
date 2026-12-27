@@ -4730,9 +4730,30 @@ img[style*="hidden"] + .card-clip {
 
 .chart svg {
   display: block;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
+}
+
+.chart .scale {
+  position: absolute;
+  inset: 0;
+}
+
+.chart-scroll {
+  position: absolute;
+  inset: 0 0 -14px; /* room under the dates for the scrollbar */
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  touch-action: manipulation; /* two quick taps open a day instead of zooming */
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+@media (max-width: 640px), (pointer: coarse) {
+  .chart-scroll {
+    scrollbar-width: none;
+  }
 }
 
 .chart .grid line {
