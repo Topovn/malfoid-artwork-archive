@@ -451,8 +451,34 @@ select {
   stroke-linejoin: round;
 }
 
-.nav-more-btn[aria-expanded="true"] svg {
+.nav-more-btn[aria-expanded="true"] .more-chevron {
   transform: rotate(180deg);
+}
+
+.more-bars {
+  display: none;
+}
+
+/* On a phone More is a menu icon, which leaves the tabs their room. */
+@media (max-width: 640px) {
+  .nav-more-btn span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .more-chevron {
+    display: none;
+  }
+
+  .nav-more-btn .more-bars {
+    display: block;
+    width: 22px;
+    height: 22px;
+    stroke-width: 2;
+  }
 }
 
 .nav-menu {
@@ -528,6 +554,7 @@ select {
 .voc-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: start; /* a day with its songs out doesn't stretch its row */
   gap: 20px;
   margin: 0;
   padding: 0;
@@ -587,8 +614,7 @@ a.voc-art {
 .voc-head {
   display: flex;
   align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 12px;
   margin-top: 4px;
 }
 
@@ -599,6 +625,7 @@ a.voc-art {
 }
 
 .voc-post {
+  margin-left: auto;
   color: var(--muted);
   font-size: 15px;
   text-decoration: none;
@@ -710,34 +737,32 @@ a.voc-art {
   background: var(--accent-soft);
 }
 
-/* Spoilers: each day's title and songs stay blurred until that area (never the drawing) is hovered, focused
-   or tapped, or until Show Spoiler shows them all */
+/* Spoilers: each day's title and songs stay out until its Reveal song, or Show Spoiler for them all */
 .voc-spoiler {
-  display: grid;
+  display: none;
   gap: 8px;
 }
 
-.voc-title,
-.voc-song {
-  filter: blur(8px);
-  transition: filter 0.2s;
+.spoilers-shown .voc-spoiler,
+.voc-head:has(.voc-reveal[aria-expanded="true"]) + .voc-spoiler {
+  display: grid;
 }
 
-.voc-spoiler:is(.shown, :focus-within, .spoilers-shown *) :is(.voc-title, .voc-song) {
-  filter: none;
+.voc-reveal {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 14px;
+  cursor: pointer;
 }
 
-@media (hover: hover) {
-  .voc-spoiler:hover :is(.voc-title, .voc-song) {
-    filter: none;
-  }
+.voc-reveal:hover {
+  text-decoration: underline;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .voc-title,
-  .voc-song {
-    transition: none;
-  }
+.spoilers-shown .voc-reveal {
+  display: none;
 }
 
 @media (max-width: 1100px) {
@@ -753,17 +778,9 @@ a.voc-art {
   }
 }
 
+/* One to a row on a phone: the line art is too faint to read any smaller. */
 @media (max-width: 480px) {
-  .voc-day {
-    padding: 8px;
-  }
-
-  .voc-song {
-    grid-template-columns: 56px minmax(0, 1fr);
-    gap: 8px;
-  }
-
-  .voc-wide .voc-song {
+  .voc-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 }
@@ -1089,7 +1106,7 @@ a.voc-art {
 }
 
 .site-title::after {
-  content: " \2197";
+  content: "\00a0\2197";
   color: var(--muted);
 }
 
@@ -1638,7 +1655,8 @@ main {
 .hero:has(~ #view-gallery:not([hidden])),
 .hero:has(~ #view-artists:not([hidden])),
 .hero:has(~ #view-shuffle:not([hidden])),
-.hero:has(~ #view-onthisday:not([hidden])) {
+.hero:has(~ #view-onthisday:not([hidden])),
+.hero:has(~ #view-heatmap:not([hidden])) {
   padding-bottom: 0;
 }
 
@@ -1721,13 +1739,40 @@ main {
   width: 100%;
 }
 
-/* The Gallery search has a row to itself (shared only with the admin view's Danbooru filter); the filters sit on the row below. */
+/* The Gallery search shares its row with the admin view's Danbooru filter and Tags; the other filters sit on the row below. */
 .search-row {
+  display: contents;
+}
+
+/* The filters are part of the toolbar here; on phones they are a panel of their own (see the end of this file). */
+.filters,
+.filters-body {
+  display: contents;
+}
+
+.filters-break {
   flex-basis: 100%;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px 20px;
+}
+
+.filters-head,
+.filters-done {
+  display: none;
+}
+
+/* The rows space themselves, so the empty line that ends the first one adds no gap of its own. */
+@media (min-width: 641px) {
+  .filters-btn {
+    display: none !important;
+  }
+
+  #toolbar {
+    row-gap: 0;
+    padding-bottom: 4px;
+  }
+
+  #toolbar :is(.field, .kind-group) {
+    margin-bottom: 12px;
+  }
 }
 
 #toolbar .field-search {
@@ -2343,18 +2388,12 @@ main {
 }
 
 @media (max-width: 640px) {
-  /* On phones the menu spans the search row, under the button. */
-  #toolbar .search-row {
-    position: relative;
-  }
-
-  .tags-field {
-    position: static;
-  }
-
+  /* On phones the menu opens inside the filter panel, under its button. */
   .tag-pop {
-    right: 0;
+    position: static;
     width: auto;
+    margin-top: 8px;
+    box-shadow: none;
   }
 
   .tag-list {
@@ -2447,6 +2486,7 @@ main {
   background: none;
   color: inherit;
   font: inherit;
+  text-decoration: none;
   cursor: zoom-in;
 }
 
@@ -2540,6 +2580,7 @@ img[style*="hidden"] + .card-clip {
   left: 8px;
   right: 8px;
   display: flex;
+  flex-wrap: wrap;
   gap: 5px;
   pointer-events: none;
 }
@@ -2557,6 +2598,7 @@ img[style*="hidden"] + .card-clip {
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+  white-space: nowrap;
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
 }
@@ -2765,12 +2807,14 @@ img[style*="hidden"] + .card-clip {
 
 /* same box as the pill, so the hearts line up with it */
 .btn-pick,
-.btn-download {
+.btn-download,
+.btn-share {
   gap: 8px;
 }
 
 .btn-pick svg,
-.btn-download svg {
+.btn-download svg,
+.btn-share svg {
   width: 18px;
   height: 18px;
   fill: none;
@@ -2889,7 +2933,7 @@ img[style*="hidden"] + .card-clip {
   border-color: var(--accent);
 }
 
-.artist img {
+.artist-cover {
   display: block;
   width: 100%;
   aspect-ratio: 4 / 5;
@@ -2899,7 +2943,7 @@ img[style*="hidden"] + .card-clip {
   transition: transform 0.35s ease;
 }
 
-.artist:hover img {
+.artist:hover .artist-cover {
   transform: scale(1.03);
 }
 
@@ -2908,8 +2952,19 @@ img[style*="hidden"] + .card-clip {
   flex: 1;
   min-width: 0;
   flex-direction: column;
-  gap: 2px;
-  padding: 10px 12px 12px;
+  line-height: 1.35;
+}
+
+.artist-who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px 8px;
+}
+
+.artist-who .suggest-pic {
+  width: 36px;
+  height: 36px;
 }
 
 .artist-name {
@@ -2920,23 +2975,60 @@ img[style*="hidden"] + .card-clip {
   font-weight: 700;
 }
 
-.artist-followers {
+.artist-followers,
+.artist-stats {
   color: var(--muted);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
 
-.artist-count {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: rgb(0 0 0 / 68%);
-  color: #fff;
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+.artist-stats {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 12px 12px;
+}
+
+/* The page buttons, with Per page at the right end of their row. */
+.artist-foot {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 16px;
+  margin: 32px 0 8px;
+}
+
+.artist-foot .pager {
+  grid-column: 2;
+  margin: 0;
+}
+
+.artist-foot .field {
+  grid-column: 3;
+  justify-self: end;
+}
+
+/* Too narrow for both side by side: Per page goes under the page buttons. */
+@media (max-width: 900px) {
+  .artist-foot {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .artist-foot :is(.pager, .field) {
+    grid-column: 1;
+  }
+
+  .artist-foot .field {
+    justify-self: center;
+  }
+}
+
+/* Too narrow for one row: the search and its two toggles take the first, Followers and Order the second. */
+@media (min-width: 641px) and (max-width: 1240px) {
+  #view-artists .field-search {
+    flex-basis: calc(100% - 345px);
+    max-width: none;
+  }
 }
 
 .footer {
@@ -2981,16 +3073,16 @@ img[style*="hidden"] + .card-clip {
 
 .viewer[open] {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 340px;
+  grid-template: "stage head" auto "stage info" minmax(0, 1fr) / minmax(0, 1fr) 340px;
 }
 
 /* The full-screen view: the picture alone, edge to edge. */
 .viewer.immersive[open] {
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr);
+  grid-template: "stage" minmax(0, 1fr) / minmax(0, 1fr);
   background: rgb(0 0 0 / calc(1 - var(--dismiss, 0)));
 }
 
+.viewer.immersive .viewer-head,
 .viewer.immersive .viewer-info,
 .viewer.immersive .viewer-nav {
   display: none;
@@ -3026,6 +3118,7 @@ img[style*="hidden"] + .card-clip {
 
 /* it takes focus itself on opening, so no control starts out ringed */
 .viewer-stage {
+  grid-area: stage;
   position: relative;
   min-height: 0;
 }
@@ -3053,6 +3146,7 @@ img[style*="hidden"] + .card-clip {
   pointer-events: none;
 }
 
+.viewer-head,
 .viewer-info {
   opacity: calc(1 - var(--dismiss, 0) * 5);
 }
@@ -3128,21 +3222,20 @@ img[style*="hidden"] + .card-clip {
 
 /* A bare comic page: the picture, its arrows and page dots, and a close button where the details would be. */
 .viewer.bare[open] {
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr);
+  grid-template: "stage" minmax(0, 1fr) / minmax(0, 1fr);
 }
 
-.viewer.bare .viewer-info {
+.viewer.bare .viewer-head {
   position: absolute;
   top: 0;
   right: 0;
   padding: 0;
   border: 0;
   background: none;
-  overflow: visible;
 }
 
-.viewer.bare .viewer-info> :not(.viewer-close) {
+.viewer.bare .viewer-info,
+.viewer.bare .viewer-head > :not(.viewer-close) {
   display: none;
 }
 
@@ -3217,9 +3310,18 @@ img[style*="hidden"] + .card-clip {
   }
 }
 
-.viewer-info {
+/* The artist and the close button: over the details on a wide screen, over the picture on a narrow one. */
+.viewer-head {
+  grid-area: head;
   position: relative;
-  padding: 56px 24px 24px;
+  padding: 56px 24px 0;
+  background: #151917;
+  border-left: 1px solid #262c29;
+}
+
+.viewer-info {
+  grid-area: info;
+  padding: 0 24px 24px;
   background: #151917;
   border-left: 1px solid #262c29;
   overflow-y: auto;
@@ -3405,6 +3507,28 @@ img[style*="hidden"] + .card-clip {
   border-radius: 2px;
 }
 
+.viewer-translation {
+  margin: 16px 0 0;
+  padding-left: 12px;
+  border-left: 2px solid var(--accent);
+}
+
+.viewer-translation h3 {
+  margin: 0 0 4px;
+  color: #8e9893;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.viewer-translation p {
+  margin: 0;
+  color: #e8ece9;
+  font-size: 14px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .viewer-meta {
   display: grid;
   grid-template-columns: auto 1fr;
@@ -3580,9 +3704,41 @@ img[style*="hidden"] + .card-clip {
     --gutter: 16px;
   }
 
-  .viewer[open] {
-    grid-template-columns: 1fr;
-    grid-template-rows: minmax(0, 1fr) auto;
+  .viewer:not(.immersive, .bare)[open] {
+    grid-template: "head" 56px "stage" minmax(0, 1fr) "info" auto / minmax(0, 1fr);
+  }
+
+  /* One height with or without an image number, so the picture keeps its place from work to work. */
+  .viewer:not(.bare) .viewer-head {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 0 60px 0 16px;
+    border-left: 0;
+    border-bottom: 1px solid #262c29;
+  }
+
+  .viewer.immersive .viewer-head {
+    display: none;
+  }
+
+  .viewer-artist {
+    align-self: flex-start;
+    max-width: 100%;
+    overflow: hidden;
+    font-size: 17px;
+    line-height: 1.3;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .viewer-image-no {
+    margin: 0;
+    line-height: 1.3;
+  }
+
+  .viewer-link[hidden] + .viewer-tags {
+    margin-top: 0;
   }
 
   .viewer-media {
@@ -3642,12 +3798,15 @@ img[style*="hidden"] + .card-clip {
 
   /* a pill, not a full-width bar, in the column */
   .viewer-close {
-    position: fixed;
-    top: 12px;
-    right: 12px;
+    top: 8px;
+    right: 8px;
+    width: 40px;
+    height: 40px;
+  }
+
+  /* over the picture itself */
+  .viewer.bare .viewer-close {
     z-index: 2;
-    width: 36px;
-    height: 36px;
     border-radius: 50%;
     background: rgb(0 0 0 / 40%);
     -webkit-backdrop-filter: blur(8px);
@@ -3675,7 +3834,8 @@ img[style*="hidden"] + .card-clip {
   }
 
   .viewer-actions .btn-pick,
-  .viewer-actions .btn-download {
+  .viewer-actions .btn-download,
+  .viewer-actions .btn-share:not(.copied) {
     flex: 0 0 40px;
     padding: 0;
   }
@@ -3761,6 +3921,44 @@ img[style*="hidden"] + .card-clip {
   }
 }
 
+/* Others has four sites: one row of four, or two of two. */
+.sites-others {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+/* Books and Reddit share a row, their cards the size of Others'. */
+.sites-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 44px 16px;
+  margin-top: 44px;
+}
+
+/* Both blocks' cards are as tall as the row. */
+.sites-row > div {
+  display: grid;
+  grid-template-rows: auto 1fr;
+}
+
+.sites-books {
+  grid-column: span 2;
+}
+
+.sites-books .sites {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.sites-row > :last-child .sites {
+  grid-template-columns: 100%;
+}
+
+@media (max-width: 1100px) {
+  .sites-others,
+  .sites-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 900px) {
   .sites {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -3770,6 +3968,71 @@ img[style*="hidden"] + .card-clip {
 @media (max-width: 640px) {
   .sites {
     grid-template-columns: 100%;
+    gap: 10px;
+  }
+
+  #partners-title {
+    margin-top: 16px;
+  }
+
+  .sites-row {
+    display: block;
+    margin-top: 28px;
+  }
+
+  .sites-books .sites {
+    grid-template-columns: 100%;
+  }
+
+  .sites-books + div {
+    margin-top: 28px;
+  }
+
+  .sites + .sites-head {
+    margin-top: 28px;
+  }
+
+  /* A row per site: its picture, then its name over its line. */
+  .site {
+    display: grid;
+    grid-template-columns: 124px minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    gap: 2px 10px;
+    padding: 8px;
+  }
+
+  .site img,
+  .site-blank {
+    grid-row: 1 / 3;
+    align-self: center;
+    margin: 0;
+    border-radius: 6px;
+  }
+
+  .site-blank {
+    padding: 8px;
+  }
+
+  .site-blank-name {
+    font-size: 18px;
+  }
+
+  .site-blank-tagline {
+    display: none;
+  }
+
+  .site-title {
+    align-self: end;
+    line-height: 1.3;
+  }
+
+  .site-title,
+  .site-brief {
+    padding: 0;
+  }
+
+  .site-brief {
+    font-size: 13px;
   }
 
   .sites-head {
@@ -3903,13 +4166,19 @@ img[style*="hidden"] + .card-clip {
     right: 14px;
   }
 
-  /* The type buttons shrink to icons on one row; the names stay for screen readers. */
+  /* The type buttons scroll sideways on one row, out to the screen's edges. */
   .segmented {
-    display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: 1fr;
+    position: relative;
+    flex-wrap: nowrap;
     gap: 6px;
-    width: 100%;
+    margin: 0 calc(-1 * var(--gutter));
+    padding: 0 var(--gutter);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .segmented::-webkit-scrollbar {
+    display: none;
   }
 
   .kind-group {
@@ -3918,8 +4187,10 @@ img[style*="hidden"] + .card-clip {
   }
 
   .segmented button[role="radio"] {
+    flex: none;
     height: 40px;
-    padding: 0;
+    padding: 0 14px;
+    font-size: 15px;
   }
 
   /* With its name hidden, the toggle shrinks to a square icon. */
@@ -3942,37 +4213,51 @@ img[style*="hidden"] + .card-clip {
     gap: 8px;
   }
 
-  .artist-text {
-    padding: 8px 8px 9px;
+  .artist-who {
+    gap: 8px;
+    padding: 8px 8px 6px;
+  }
+
+  .artist-who .suggest-pic {
+    width: 28px;
+    height: 28px;
+  }
+
+  .artist-foot .field {
+    flex-direction: row;
   }
 
   .artist-name {
     font-size: 14px;
   }
 
-  .artist-followers {
+  .artist-followers,
+  .artist-stats {
     font-size: 12px;
   }
 
-  .artist-count {
-    top: 6px;
-    right: 6px;
-    padding: 2px 7px;
-    font-size: 11px;
+  .artist-stats {
+    padding: 0 8px 9px;
   }
 
-  .kind-icon {
+  .toggle-icon .kind-icon {
     width: 20px;
     height: 20px;
   }
 
-  .kind-label {
+  .toggle-icon .kind-label {
     position: absolute;
     width: 1px;
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+  }
+
+  /* Too narrow for both side by side: X goes under Lost tweet. */
+  .badges:has(.badge-lost + .badge-hidden) {
+    flex-direction: column;
+    align-items: flex-end;
   }
 
   .card-meta {
@@ -4002,7 +4287,7 @@ img[style*="hidden"] + .card-clip {
 
   /* Artists has Followers ("All followers") first and Order ("Most total likes") second. */
   #view-artists .field-trio {
-    grid-template-columns: minmax(0, 120fr) minmax(0, 146fr) minmax(0, 76fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .field-trio .select select {
@@ -4046,19 +4331,6 @@ img[style*="hidden"] + .card-clip {
     gap: 8px;
   }
 
-  .nav {
-    gap: 0;
-  }
-
-  .nav a,
-  .nav-more-btn {
-    padding: 6px clamp(5px, 5px + (100vw - 360px) * 0.1, 8px);
-  }
-
-  /* roomier highlight where there's space */
-  .nav-more-btn {
-    gap: 2px;
-  }
 }
 
 @media (max-width: 359px) {
@@ -4071,18 +4343,8 @@ img[style*="hidden"] + .card-clip {
     gap: 6px;
   }
 
-  .nav a,
-  .nav-more-btn {
-    padding: 6px 5px;
-    font-size: 13px;
-  }
-
-  .nav-more-btn svg {
-    display: none;
-  }
-
-  .nav .nav-menu a {
-    padding: 10px;
+  .nav > a {
+    padding: 6px 7px;
   }
 }
 
@@ -4098,7 +4360,7 @@ img[style*="hidden"] + .card-clip {
   }
 
   #view-artists .field-trio {
-    grid-template-columns: minmax(0, 117fr) minmax(0, 143fr) minmax(0, 58fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .field-trio .select select {
@@ -4423,6 +4685,23 @@ img[style*="hidden"] + .card-clip {
   font-size: 14px;
 }
 
+/* On its own page, Shuffle is the main button. */
+:is(#shuffle-btn, #shuffle-again) {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+:is(#shuffle-btn, #shuffle-again):hover {
+  background: color-mix(in srgb, var(--accent) 88%, var(--text));
+}
+
+#shuffle-again {
+  display: block;
+  margin: 24px auto 0;
+  padding: 0 24px;
+}
+
 .shelf-visit {
   display: flex;
   align-items: center;
@@ -4442,7 +4721,7 @@ img[style*="hidden"] + .card-clip {
   border-radius: 8px;
 }
 
-:is(#view-shuffle, #view-onthisday) > .shelf-head {
+:is(#view-shuffle, #view-onthisday, #view-heatmap) > .shelf-head {
   align-items: center;
 }
 
@@ -4964,7 +5243,7 @@ img[style*="hidden"] + .card-clip {
     align-items: flex-start;
   }
 
-  :is(#view-shuffle, #view-onthisday) > .shelf-head {
+  :is(#view-shuffle, #view-onthisday, #view-heatmap) > .shelf-head {
     flex-direction: column;
     align-items: stretch;
     padding-top: 2px;
@@ -5150,7 +5429,7 @@ img[style*="hidden"] + .card-clip {
   }
 }
 
-/* A button per block further down the page that scrolls to it: the artists on Emotes, the months on On This Day */
+/* A button per block further down the page that scrolls to it: the months on On This Day */
 .jump-tabs {
   display: flex;
   flex-wrap: wrap;
@@ -5336,6 +5615,16 @@ img[style*="hidden"] + .card-clip {
   scroll-margin-top: 128px;
 }
 
+.tl-end {
+  margin: 32px 0 0;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.tl-end a {
+  color: inherit;
+}
+
 @media (max-width: 640px) {
   .tl-jump {
     top: 56px;
@@ -5366,7 +5655,72 @@ img[style*="hidden"] + .card-clip {
   scroll-margin-top: 88px;
 }
 
-/* The Emotes page: one block per artist with its credit line and download button on one row, its emotes and its pages */
+/* On This Day's line, months and order share a row, or two where they don't fit. */
+#view-onthisday > .shelf-head {
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  margin-bottom: 24px;
+}
+
+#view-onthisday > .shelf-head .shelf-sub {
+  flex: 1 1 0;
+  min-width: 430px;
+}
+
+#view-onthisday .jump-tabs {
+  margin: 0;
+}
+
+#view-onthisday .jump-tabs .toggle-btn {
+  height: 40px;
+}
+
+@media (max-width: 1180px) {
+  #view-onthisday > .shelf-head .shelf-sub {
+    flex-basis: 100%;
+    min-width: 0;
+  }
+
+  #view-onthisday > .shelf-head .shelf-controls {
+    margin-left: auto;
+  }
+}
+
+/* On a phone the months scroll sideways beside the order. */
+@media (max-width: 640px) {
+  #view-onthisday > .shelf-head {
+    flex-direction: row;
+    align-items: center;
+    gap: 12px 8px;
+  }
+
+  #view-onthisday .jump-tabs {
+    flex: 1 1 0;
+    flex-wrap: nowrap;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  #view-onthisday .jump-tabs .toggle-btn {
+    flex: none;
+    padding: 0 10px;
+  }
+
+  #view-onthisday .shelf-controls .field-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  #view-onthisday > .shelf-head .shelf-controls .select select {
+    width: 128px;
+  }
+}
+
+/* The Emotes page: one block per artist with its name and download button on one row, its credit line, its emotes and its pages */
 .emote-set {
   scroll-margin-top: 88px;
 }
@@ -5383,18 +5737,43 @@ img[style*="hidden"] + .card-clip {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: 10px 16px;
 }
 
-.emote-credit {
+.emote-set-head h2 {
   margin: 0;
+  font-size: 26px;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+.emote-credit {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+/* No room for the button beside the name: it goes under the credit line. */
+@media (max-width: 640px) {
+  .emote-set-head h2 {
+    flex-basis: 100%;
+    font-size: 21px;
+  }
+
+  .emote-zip {
+    order: 1;
+  }
+
+  .emote-set:first-child {
+    margin-top: 16px;
+  }
 }
 
 .emote-set > .emotes {
   margin-top: 16px;
 }
 
-/* Each artist's download button on the Emotes page, after the credit line */
+/* Each artist's download button on the Emotes page */
 .emote-zip {
   height: 40px;
   padding: 0 16px 0 14px;
@@ -5458,4 +5837,391 @@ img[style*="hidden"] + .card-clip {
 
 .zip-confirm-go:hover {
   filter: brightness(1.08);
+}
+
+/* The Gallery's filters on phones: a Filters button beside the search opens them as a panel from the bottom. */
+@media (max-width: 640px) {
+  #toolbar .search-row {
+    display: flex;
+    flex: 1 1 100%;
+    gap: 8px;
+  }
+
+  #toolbar .field-search {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .field-search input {
+    text-overflow: ellipsis;
+  }
+
+  .filters-btn {
+    height: 42px;
+    padding: 0 14px;
+  }
+
+  .filters:not([open]) {
+    display: none;
+  }
+
+  .filters[open] {
+    position: fixed;
+    inset: auto 0 0;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: none;
+    max-height: 85dvh;
+    margin: 0;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 16px 16px 0 0;
+    background: var(--surface);
+    color: var(--text);
+    overflow: hidden;
+  }
+
+  .filters:focus {
+    outline: none;
+  }
+
+  .filters::backdrop {
+    background: rgb(0 0 0 / 60%);
+  }
+
+  html:has(.filters[open]) {
+    overflow: hidden;
+  }
+
+  .filters-head {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    height: 56px;
+  }
+
+  .filters-body {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px 10px;
+    min-height: 0;
+    margin: 0 -16px;
+    padding: 4px 16px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .filters-head h2 {
+    margin: 0;
+    font-size: 18px;
+  }
+
+  .filters-break {
+    display: none;
+  }
+
+  .filters .field-trio {
+    display: contents;
+  }
+
+  .filters .field-label .label-icon {
+    display: none;
+  }
+
+  .filters .select select {
+    height: 44px;
+    padding: 0 32px 0 12px;
+  }
+
+  .filters .select::after {
+    right: 14px;
+    width: 8px;
+    height: 8px;
+  }
+
+  .filters .tags-field {
+    flex: 1 0 100%;
+    order: 1;
+  }
+
+  .filters .tags-btn {
+    justify-content: center;
+    width: 100%;
+    height: 44px;
+  }
+
+  .filters-done {
+    display: block;
+    flex: none;
+    height: 48px;
+    margin: 12px 0 max(16px, env(safe-area-inset-bottom));
+    border: 0;
+    border-radius: 8px;
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-weight: 600;
+    cursor: pointer;
+  }
+}
+
+/* Heatmap (admin view) */
+/* As tall as the row of controls on Shuffle and On This Day, so the line sits where theirs do. */
+#view-heatmap > .shelf-head {
+  min-height: 40px;
+}
+
+.heat {
+  --heat-0: var(--surface-2);
+  --heat-1: color-mix(in oklab, var(--accent) 22%, var(--surface-2));
+  --heat-2: color-mix(in oklab, var(--accent) 42%, var(--surface-2));
+  --heat-3: color-mix(in oklab, var(--accent) 62%, var(--surface-2));
+  --heat-4: color-mix(in oklab, var(--accent) 82%, var(--surface-2));
+  --heat-5: var(--accent);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 32px;
+  margin-bottom: 44px;
+}
+
+.heat-map {
+  position: relative;
+}
+
+.heat-map svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.heat-map path,
+.heat-map circle {
+  stroke: var(--bg);
+  stroke-width: 0.5;
+  vector-effect: non-scaling-stroke; /* as thin when the map is zoomed */
+}
+
+.heat-map [data-place] {
+  cursor: pointer;
+}
+
+.heat-map [data-place]:hover,
+.heat-map .lit,
+.heat-map .picked {
+  stroke: var(--text);
+  stroke-width: 1.2;
+}
+
+.heat-0 { fill: var(--heat-0); --shade: var(--heat-0); }
+.heat-1 { fill: var(--heat-1); --shade: var(--heat-1); }
+.heat-2 { fill: var(--heat-2); --shade: var(--heat-2); }
+.heat-3 { fill: var(--heat-3); --shade: var(--heat-3); }
+.heat-4 { fill: var(--heat-4); --shade: var(--heat-4); }
+.heat-5 { fill: var(--heat-5); --shade: var(--heat-5); }
+
+.heat-legend,
+.heat-regions {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.heat-legend {
+  max-width: 320px;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.heat-legend li {
+  flex: 1;
+}
+
+.heat-legend li::before {
+  content: "";
+  display: block;
+  height: 10px;
+  margin-bottom: 4px;
+  background: var(--shade);
+}
+
+.heat-legend li:first-child::before {
+  border-radius: 5px 0 0 5px;
+}
+
+.heat-legend li:last-child::before {
+  border-radius: 0 5px 5px 0;
+}
+
+.heat-regions {
+  gap: 8px;
+}
+
+.heat-region,
+.heat-row {
+  border: 1px solid transparent;
+  background: none;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.heat-region {
+  padding: 5px 12px;
+  border-color: var(--border);
+  border-radius: 999px;
+}
+
+.heat-region span {
+  margin-left: 8px;
+}
+
+.heat-region span,
+.heat-row span {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.heat-countries {
+  /* As tall as the map's column, whatever its own length. */
+  height: 0;
+  min-height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.heat-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 6px 10px;
+  border-radius: 6px;
+  text-align: left;
+}
+
+.heat-region:hover,
+.heat-row:hover {
+  background: var(--surface-2);
+}
+
+.heat-region[aria-pressed="true"],
+.heat-row[aria-pressed="true"] {
+  background: var(--accent-soft);
+}
+
+.heat-region[aria-pressed="true"] span,
+.heat-row[aria-pressed="true"] span {
+  color: inherit;
+}
+
+.heat-countries :focus-visible {
+  outline-offset: -2px;
+}
+
+.place {
+  margin-bottom: 44px;
+  scroll-margin-top: 84px;
+}
+
+.place-artists {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.place-artist {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px 4px 4px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 14px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.place-artist:hover {
+  background: var(--surface-2);
+}
+
+.place-artist .suggest-pic {
+  width: 28px;
+  height: 28px;
+}
+
+.place-artist-likes {
+  color: var(--muted);
+}
+
+.heat-world {
+  position: absolute;
+  top: 8px;
+  right: 0;
+  z-index: 1;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 13px;
+}
+
+.place-more {
+  display: block;
+  margin: 24px auto 0;
+}
+
+@media (max-width: 900px) {
+  .heat {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+
+  .heat-countries {
+    height: 264px;
+    min-height: 0;
+  }
+}
+
+/* On a phone the regions, and a place's artists, are one row that scrolls sideways, out to the screen's edges. */
+@media (max-width: 640px) {
+  #heat-by {
+    align-self: flex-start;
+  }
+
+  .heat-map .lit,
+  .heat-map .picked {
+    stroke-width: 0.8;
+  }
+
+  .heat-regions,
+  .place-artists {
+    flex-wrap: nowrap;
+    gap: 6px;
+    margin-inline: calc(-1 * var(--gutter));
+    padding-inline: var(--gutter);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .place-artist {
+    flex: none;
+  }
+
+  .heat-region {
+    flex: none;
+    padding: 4px 10px;
+    font-size: 13px;
+  }
+
+  .heat-region span {
+    margin-left: 6px;
+  }
 }

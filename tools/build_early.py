@@ -8,7 +8,7 @@ its 'pages' (file names) limits it to those images, the rest staying off the sit
 The handles in those filenames belong to reposters, not the artists, so nothing identifying is published:
 files get neutral names like 2013-1, are converted to sRGB and re-encoded with no metadata,
 and docs/data/early.json carries only years and labels.
-Entries the owner marks with a 'credit' (artist name and link), a public 'source' link, a 'title', the source post's 'text' and extra 'links' are published with them.
+Entries the owner marks with a 'credit' (artist name and link), a public 'source' link, a 'title', the source post's 'text', a 'translator_note' on it and extra 'links' are published with them.
 An entry with a 'posted' time sits on its exact day of the Timeline; the rest sit under their year label.
 Works in data/private/early_hidden.json (same format, gitignored) are for the owner only, such as those by artists who
 forbid reposting: marked "z", they and their images go only into the full copy that tools/serve.py shows (see tools/site_paths.py).
@@ -109,6 +109,8 @@ def build_entry(src: Path, wid: str, meta: dict, group: str | None, wanted: set[
         entry["d"] = meta["date"]  # the source's posting day, shown in the viewer only; 'posted' places a work on the Timeline
     if meta.get("text"):
         entry["n"] = meta["text"]  # the source post's own text, shown where a tweet's text would be
+    if meta.get("translator_note"):
+        entry["tn"] = meta["translator_note"]  # shown below the post's text
     # An exact posting time (ms) puts the work on its day of the Timeline instead of under its year.
     if meta.get("posted"):
         entry["p"] = round(datetime.fromisoformat(meta["posted"]).timestamp() * 1000)

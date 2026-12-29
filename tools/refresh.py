@@ -5,7 +5,7 @@ The fetchers wait on the network and the scans on the processor, so they overlap
 
     scans     tools/private/wd_tags.py (when present) -> detect_comics.py -> detect_image_notices.py
     site      build_malfoid_gallery.py, so the fetchers see new works, and then at once:
-      x         fetch_tweets.py -> fetch_followers.py -> fetch_avatars.py
+      x         fetch_tweets.py -> fetch_followers.py -> fetch_avatars.py -> fetch_locations.py
       danbooru  fetch_danbooru.py
     doodles   detect_doodles.py, once the WD tags and post texts are in (fetch_tweets.py done)
     final     build_malfoid_gallery.py -> build_emotes.py -> build_early.py
@@ -91,7 +91,8 @@ def main() -> int:
 
     step("site", [PY, tool("build_malfoid_gallery.py")])
     texts_in = threading.Event()
-    x_lane = lane("x", [[PY, tool("fetch_tweets.py")], [PY, tool("fetch_followers.py")], [PY, tool("fetch_avatars.py")]],
+    x_lane = lane("x", [[PY, tool("fetch_tweets.py")], [PY, tool("fetch_followers.py")], [PY, tool("fetch_avatars.py")],
+                       [PY, tool("fetch_locations.py")]],
                   after_first=texts_in)
     danbooru_lane = lane("danbooru", [[PY, tool("fetch_danbooru.py")]])
 

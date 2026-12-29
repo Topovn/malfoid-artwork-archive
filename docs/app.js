@@ -53,7 +53,11 @@
   // The Posted filter's admin-only range: every tweet before the day (on the site's clock) of REDTENERI's first post.
   const PRE_REDTENERI = "preredteneri";
   const REDTENERI_DAY = "2026-09-23";
-  const SHUFFLE_SIZE = 50; // works shown in the Shuffle view, one per artist
+  const SHUFFLE_SIZE = 60; // works shown in the Shuffle view, one per artist; fills the last row of 3, 4, 5 or 6
+  // Rows a long month of On This Day starts with, and rows each Show more adds; the Timeline's last days start with twice as many.
+  const MORE_ROWS = { first: 4, step: 10 };
+  const MORE_ROWS_PHONE = { first: 6, step: 15 };
+  const SHUFFLE_PHONE_SIZE = 20; // and on a phone, where they take many screens
   const LONG_VIDEO = 30; // videos this many seconds or longer count as Videos (see isVideo)
   const VIDEO_ARTISTS = new Set(["alessandro49472"]); // every work by these artists counts as Videos
   const ANIMATION_ARTISTS = new Set(["asuzureincarnat", "kateofleninka", "coolboy1234510"]); // every video by these artists counts as Animations, however long
@@ -85,6 +89,7 @@
   const ON_THIS_DAY_FROM = new Date("2026-09-23T00:00+10:00"); // On This Day leaves out works posted before this moment, midnight in Sydney
   const SHUFFLE_WEEKS_FROM = "2026-09-28"; // Shuffle's week picker starts here; earlier weeks hold too few works
   const TIMELINE_VIEW_END = "2026-10-01"; // the Timeline tab covers the early days, before the October wave
+  const TIMELINE_MORE_FROM = "2026-09-28"; // days from this on, when the works poured in, end in Show more; all others show whole
   const TIMELINE_BIG_BEFORE = "2026-09-27"; // days before this show their works at the early years' larger size
   const TIMELINE_MONTHS_FROM = "2025"; // earlier years show as one group each
   const TIMELINE_DAYS_FROM = "2026"; // earlier years (from TIMELINE_MONTHS_FROM) show one group per month, later ones one per day
@@ -148,6 +153,8 @@
     viewerPost: $("#viewer-post"),
     viewerText: $("#viewer-text"),
     viewerTextMore: $("#viewer-text-more"),
+    viewerTranslation: $("#viewer-translation"),
+    viewerTranslationText: $("#viewer-translation-text"),
     viewerMeta: $("#viewer-meta"),
     viewerTweet: $("#viewer-tweet"),
     viewerDownload: $("#viewer-download"),
@@ -162,8 +169,10 @@
     next: $("#next"),
   };
 
-  const VIEWS = ["home", "shuffle", "onthisday", "gallery", "timeline", "artists", "emotes", "vocaloid", "malfoidverse", "about"];
+  const VIEWS = ["home", "shuffle", "onthisday", "gallery", "timeline", "artists", "emotes", "vocaloid", "heatmap", "malfoidverse", "about"];
   const DEFAULT_VIEW = VIEWS[0]; // shown at the bare address
+  const H_HIDDEN_VIEWS = ["timeline", "emotes", "vocaloid"]; // left out while a folder holding __H.txt is read
+  let hiddenViews = []; // set by loadLocalMedia; their addresses open Home
   const VIEW_TITLES = {
     home: "The Malfoid Artwork Archive",
     gallery: "Gallery View",
@@ -173,10 +182,11 @@
     onthisday: "On This Day",
     emotes: "Malfoid Emotes",
     vocaloid: "Malfoid doing Vocaloid",
+    heatmap: "Malfoid Heatmap",
     malfoidverse: "Other Malfoid fan-made websites",
     about: "About",
   };
-  const state = { q: "", artist: "", likes: "", date: "", followers: "", rating: "", kind: "", tags: [], notTags: [], notArtists: [], sort: "shuffle", daySort: "shuffle", day: 0, seed: 0, week: "", page: 1, emotePages: {}, view: DEFAULT_VIEW };
+  const state = { q: "", artist: "", likes: "", date: "", followers: "", rating: "", kind: "", tags: [], notTags: [], notArtists: [], sort: "shuffle", daySort: "liked", day: 0, seed: 0, week: "", page: 1, emotePages: {}, place: "", heatBy: "artists", view: DEFAULT_VIEW };
   const PER_PAGE_OPTIONS = [50, 100, 150, 200];
   const DEFAULT_PER_PAGE = 50;
   // Gallery "Likes" filter: at least the first number and fewer than the second. Works without a count match none.
@@ -234,7 +244,7 @@
       return;
     }
     adminView = !visitorView;
-    for (const id of ["#lost-gems", "#overlooked-gems"]) $(id).hidden = visitorView;
+    for (const id of ["#lost-gems", "#overlooked-gems", "#heatmap-link"]) $(id).hidden = visitorView;
     if (adminView) {
       for (const [value, label] of Object.entries(GEM_FILTERS)) el.likes.add(new Option(label, value));
       el.likes.value = state.likes;
@@ -276,8 +286,7 @@
   let viewerBase = []; // the list the viewer was opened on; viewerList is a copy of it while it shows a tweet's later image
   const tweetLists = new WeakSet(); // home shelves holding one card per tweet, whose viewer steps through each tweet's images
   let viewerReturnFocus = null;
-  let viewerPushed = false; // the open viewer owns a history entry that closing should leave
-  let restoring = false; // history restoration must not write more history entries
+  let leavingViewer = false; // the closed viewer is stepping back off its own history entry
   // Whether the last filtering showed one artist's comics; null takes the next state as it is (see applyFilters).
   let comicArtistBefore = null;
   let sortBeforeComicArtist = null; // the order the switch to file-name order replaced, put back when it ends
@@ -433,14 +442,19 @@
     state.page = Number.isInteger(page) && page >= 1 ? page : 1; // clamped to the last page once results are known
     const hash = location.hash.slice(1).replace(/^websites$/, "malfoidverse").replace(/^random$/, "shuffle"); // old addresses
     const hasFilters = ["q", "artist", "likes", "date", "followers", "rating", "type", "tags", "hide", "sort", "page"].some((k) => p.has(k));
-    state.view = legacyRandom ? "shuffle" : VIEWS.includes(hash) ? hash : hasFilters ? "gallery" : DEFAULT_VIEW;
+    state.view = legacyRandom ? "shuffle" : VIEWS.includes(hash) && !hiddenViews.includes(hash) ? hash : hasFilters ? "gallery" : DEFAULT_VIEW;
     if (state.view === "shuffle" && !state.seed) state.seed = newSeed();
-    // On This Day's address names its own order; the Gallery's goes back to Random.
-    state.daySort = "shuffle";
-    if (state.view === "onthisday") [state.daySort, state.sort] = [state.sort, "shuffle"];
+    // On This Day's address names its own order, Most liked when it names none; the Gallery's goes back to Random.
+    state.daySort = "liked";
+    if (state.view === "onthisday") {
+      if (state.sort === p.get("sort")) state.daySort = state.sort;
+      state.sort = "shuffle";
+    }
     // A picked day of the month; none means today's.
     const day = Number(p.get("day"));
     state.day = state.view === "onthisday" && Number.isInteger(day) && day >= 1 && day <= 31 ? day : 0;
+    state.place = state.view === "heatmap" ? p.get("place") || "" : "";
+    state.heatBy = state.view === "heatmap" && p.get("by") === "works" ? "works" : "artists";
     // The address's page number belongs to the gallery. Each artist's emotes page their own way, as page-<handle>;
     // numbers past the last page clamp when drawn.
     if (state.view === "emotes") state.page = 1;
@@ -452,8 +466,9 @@
     return p.get("work");
   }
 
-  // `push` adds a history entry for a user action; the default replaces the current one.
-  function writeUrl(work, push = false) {
+  // `push` adds a history entry for a user action, marked with `mark` when given; the default replaces the current one,
+  // which keeps its mark.
+  function writeUrl(work, push = false, mark = null) {
     const p = new URLSearchParams();
     if (state.view === "gallery") {
       if (state.q) p.set("q", state.q);
@@ -472,8 +487,10 @@
       if (state.week) p.set("week", state.week);
       p.set("seed", state.seed);
     }
-    if (state.view === "onthisday" && state.daySort !== "shuffle") p.set("sort", state.daySort);
+    if (state.view === "onthisday" && state.daySort !== "liked") p.set("sort", state.daySort);
     if (state.view === "onthisday" && state.day) p.set("day", state.day);
+    if (state.view === "heatmap" && state.place) p.set("place", state.place);
+    if (state.view === "heatmap" && state.heatBy !== "artists") p.set("by", state.heatBy);
     if (state.view === "emotes") {
       for (const [handle, n] of Object.entries(state.emotePages)) if (n > 1) p.set(`page-${handle}`, n);
     }
@@ -482,13 +499,10 @@
     const hash = state.view === "home" ? "" : "#" + state.view;
     const url = location.pathname + (qs ? "?" + qs : "") + hash;
     const current = location.pathname + location.search + location.hash;
-    if (url === current) {
-      lastUrl = current;
-      return;
-    }
     lastUrl = url;
-    if (push) history.pushState(null, "", url);
-    else history.replaceState(null, "", url);
+    if (url === current && !mark) return;
+    if (push) history.pushState(mark, "", url);
+    else history.replaceState(history.state, "", url);
   }
 
   function syncControls() {
@@ -901,6 +915,12 @@
     return set.length + state.tags.length + state.notTags.length + state.notArtists.length;
   }
 
+  // On phones the type buttons scroll sideways; this brings the chosen one into view.
+  function showKind() {
+    const b = el.kind.querySelector('[aria-checked="true"]');
+    el.kind.scrollTo({ left: b.offsetLeft - (el.kind.clientWidth - b.offsetWidth) / 2 });
+  }
+
   function clearFilters() {
     clearTimeout(searchTimer);
     Object.assign(state, { q: "", artist: "", likes: "", date: "", followers: "", rating: "", tags: [], notTags: [], notArtists: [] });
@@ -972,6 +992,11 @@
     el.tagsBtnLabel.textContent = n ? `Tags (${n})` : "Tags";
     el.tagsBtn.classList.toggle("has-tags", n > 0);
     if (!el.tagPop.hidden) renderTagMenu();
+    const picked = n + [state.likes, state.date, state.followers, state.rating].filter(Boolean).length;
+    $("#filters-btn-label").textContent = picked ? `Filters (${picked})` : "Filters";
+    $("#filters-btn").classList.toggle("has-tags", picked > 0);
+    $("#filters-clear").hidden = !picked;
+    $("#filters-done").textContent = `Show ${plural(filtered.length === items.length ? totalWorks() : filtered.length, "work", "works")}`;
   }
 
   // Counts are within the current results, so the menu only offers tags that narrow them.
@@ -1052,7 +1077,10 @@
     if (!open) return;
     tagOrder.view = "";
     renderTagMenu();
-    el.tagQ.focus();
+    // Under its button, moved left as far as it takes to end inside the page.
+    const room = el.tagChips.parentElement.getBoundingClientRect().right - el.tagsField.getBoundingClientRect().left;
+    el.tagPop.style.left = Math.min(0, room - el.tagPop.offsetWidth) + "px";
+    if (!$("#filters").open) el.tagQ.focus(); // in the phone panel the keyboard would cover the tags
   }
 
   // The work's tags under the viewer's buttons, grouped as in the menu; each one searches the Gallery for it.
@@ -1114,6 +1142,32 @@
     b.append(text);
     return b;
   }
+
+  // Whether a click on an open dialog landed on the page behind it.
+  function isOutside(dialog, { clientX: x, clientY: y }) {
+    const r = dialog.getBoundingClientRect();
+    return x < r.left || x > r.right || y < r.top || y > r.bottom;
+  }
+
+  // Opens with `open` on a plain click; a click asking for a new tab or window follows the link.
+  function openOnClick(a, open) {
+    a.addEventListener("click", (ev) => {
+      if (ev.button || ev.metaKey || ev.ctrlKey || ev.shiftKey) return;
+      ev.preventDefault();
+      open();
+    });
+  }
+
+  // A card's open area: a link to the work, which opens in the viewer on a plain click.
+  function makeHit(open) {
+    const a = document.createElement("a");
+    a.className = "card-hit";
+    openOnClick(a, open);
+    return a;
+  }
+
+  // The work's address in the whole Gallery; an early work has none and links to its picture.
+  const workHref = (it) => (it._early ? it.e.full : `?work=${encodeURIComponent(it.f)}#gallery`);
 
   // Puts the work's or artist's link (linkFor) after the card's open button, or takes it off a recycled card.
   function setArtistLink(card, it) {
@@ -1238,7 +1292,8 @@
   // ---------- Local full-size files ----------
   // tools/serve.py says whether it serves full-size files from a folder on this machine, and if so which files are in
   // it: the gallery then shows only those works. Without a folder, every work but the private H folder's shows, and
-  // full-size files come from the online copy. A folder holding __H.txt changes the speech bubble's line. Archive
+  // full-size files come from the online copy. A folder holding __H.txt changes the speech bubble's line and
+  // hides My Contributions and the pages in H_HIDDEN_VIEWS. Archive
   // Activity tracks the owner's whole collection, so a folder without ___A.txt (a cloner's own images) hides it; the
   // section starts hidden and shows everywhere else.
   const H_QUOTE = "Caught you gooning, Potter";
@@ -1254,6 +1309,9 @@
         usualQuote = H_QUOTE;
         renderQuote();
         $(".brand-tip").classList.add("is-h");
+        hiddenViews = H_HIDDEN_VIEWS;
+        for (const a of document.querySelectorAll("a[data-view]")) if (hiddenViews.includes(a.dataset.view)) a.hidden = true;
+        $("#my-ideas").hidden = true;
       }
       activity = !localMedia || body.a === true;
       if (res.ok) setupFolderChip(body);
@@ -1486,7 +1544,7 @@
   // ---------- Clips on cards ----------
   // Short clips play, muted and looping, on every card in sight. The video lies over the card's picture, which stays for
   // the viewer to fly from, and shows once it runs; where the browser won't play it, the picture remains.
-  const LOOP_UNDER = 10; // seconds; longer clips show as pictures, also in Home's wall
+  const LOOP_UNDER = 16; // seconds, so clips of up to 15 play; longer clips show as pictures, also in Home's wall
   const loopsOnCard = (it) => it.k === "anim" && VIDEO_EXTS.has(it.x) && it.s < LOOP_UNDER;
   // The badge of a clip that waits to be opened; one that plays on its card needs none.
   const clipBadge = (it) => (it.k !== "anim" || (loopsOnCard(it) && !reduceMotion.matches) ? null : badge(it.x === "gif" ? "GIF" : "Video", true));
@@ -1528,7 +1586,27 @@
     if (clip) cardClips.observe(img);
   }
 
-  function makeVirtualGrid({ container, isActive, onOpen }) {
+  const phone = window.matchMedia("(max-width: 640px)");
+  // How many of `total` rows show after `opened` presses of Show more, starting with `times` the usual rows; a single row
+  // is never held back.
+  function rowsToShow(total, opened, times = 1) {
+    const { first, step } = phone.matches ? MORE_ROWS_PHONE : MORE_ROWS;
+    const rows = first * times + opened * step;
+    return total <= rows + 1 ? total : rows;
+  }
+
+  function moreButton(onClick) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "btn place-more";
+    b.textContent = "Show more";
+    b.hidden = true;
+    b.addEventListener("click", onClick);
+    return b;
+  }
+
+  // `rowLimit` turns the rows a list fills into the rows shown; `onMeasure` hears how many works that leaves out.
+  function makeVirtualGrid({ container, isActive, onOpen, rowLimit = (total) => total, onMeasure }) {
     const cards = new Map(); // item index -> element
     const cardPool = [];
     let list = [];
@@ -1550,19 +1628,19 @@
       cellH = Math.round(cellW * CELL_RATIO);
       rows = [];
       let y = 0;
-      for (let i = 0; i < list.length; i += cols) {
+      const shown = Math.min(list.length, rowLimit(Math.ceil(list.length / cols)) * cols);
+      for (let i = 0; i < shown; i += cols) {
         rows.push({ y, h: cellH, start: i, end: Math.min(list.length, i + cols) });
         y += cellH + gap;
       }
       container.style.height = Math.max(0, y - gap) + "px";
+      onMeasure?.(list.length - shown);
     }
 
     function makeCard() {
       const node = document.createElement("div");
       node.className = "card";
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "card-hit";
+      const hit = makeHit(() => onOpen(Number(node.dataset.index), list, hit));
       const img = document.createElement("img");
       img.alt = "";
       img.decoding = "async";
@@ -1576,9 +1654,8 @@
       const likes = document.createElement("span");
       likes.className = "card-likes";
       meta.append(handle, likes);
-      btn.append(img, badges, meta);
-      btn.addEventListener("click", () => onOpen(Number(node.dataset.index), list, btn));
-      node.append(btn, makePick()); // H marks: , makeHMark()
+      hit.append(img, badges, meta);
+      node.append(hit, makePick()); // H marks: , makeHMark()
       return node;
     }
 
@@ -1594,6 +1671,7 @@
       }
       setClip(img, it);
       hit._item = it;
+      hit.href = workHref(it);
       hit.setAttribute("aria-label", cardLabel(it));
       setPick(node.querySelector(".pick-btn, .pick-badge"), it);
       // setHMark(node.querySelector(".hmark-btn"), it); // H marks
@@ -1690,7 +1768,8 @@
 
     window.addEventListener("scroll", schedule, { passive: true });
     new ResizeObserver(relayout).observe(container);
-    return { setData, schedule, relayout, scrollToIndex, focusIndex };
+    const shows = (index) => rows.some((r) => index >= r.start && index < r.end);
+    return { setData, schedule, relayout, scrollToIndex, focusIndex, shows };
   }
 
   // The gallery grid holds one page; the viewer steps through every filtered work, across pages.
@@ -1728,13 +1807,20 @@
       if (!group) byArtist.set(it._al, (group = []));
       group.push(it);
     }
-    shuffleList = [...byArtist.entries()]
+    const picks = [...byArtist.entries()]
       .map(([key, group]) => ({ key, rank: artistRank(key, seed), group }))
       .sort((a, b) => a.rank - b.rank || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
       .slice(0, SHUFFLE_SIZE)
-      .map(({ group }) => group.reduce((best, it) => (!best || randomRank(it, seed) < randomRank(best, seed) ? it : best), null))
+      .map(({ group }) => group.reduce((best, it) => (!best || randomRank(it, seed) < randomRank(best, seed) ? it : best), null));
+    // A phone shows the first of them, unless its address opens one of the others: a link made on a wider screen.
+    const linked = itemByFile.get(new URLSearchParams(location.search).get("work"));
+    const inRest = linked && picks.slice(SHUFFLE_PHONE_SIZE).some((it) => it === linked || (it.t && it.t === linked.t));
+    shuffleList = picks
+      .slice(0, phone.matches && !inRest ? SHUFFLE_PHONE_SIZE : SHUFFLE_SIZE)
       .sort((a, b) => randomRank(a, seed) - randomRank(b, seed) || (a.f < b.f ? -1 : 1));
     tweetLists.add(shuffleList);
+    const n = shuffleList.length;
+    $("#shuffle-count").textContent = `Showing ${plural(n, "shuffled artwork", "shuffled artworks")} from ${plural(n, "unique artist", "unique artists")}`;
   }
 
   function renderShuffle() {
@@ -1921,12 +2007,13 @@
   const dayMonthName = new Intl.DateTimeFormat("en-GB", { month: "short", year: "numeric" }); // "Sept 2026"
   const dayHeadName = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" }); // "24 Sept 2026"
   const localMonth = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-  const dayMonths = new Map(); // "YYYY-MM" -> {section, name, title, grid, start, size}, kept so each month's grid is made once
+  const dayMonths = new Map(); // "YYYY-MM" -> {section, name, title, grid, start, size, opened}, kept so each month's grid is made once
   let dayShown = []; // the months on the page, top to bottom
   let dayDate = new Date(); // the latest date, up to today, with the day of the month the page shows; named in its title
   const dayTitleFmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" }); // "20 Dec"
   const viewTitle = (view) => (view === "onthisday" ? `On This Day (${dayTitleFmt.format(dayDate)})` : VIEW_TITLES[view]);
   let dayTimer = 0;
+  let dayDealt = ""; // the day and order on the page; its months stay as far open as they were until these change
 
   function dayMonth(key) {
     if (dayMonths.has(key)) return dayMonths.get(key);
@@ -1939,21 +2026,34 @@
     head.append(title);
     const box = document.createElement("div");
     box.className = "grid";
-    section.append(head, box);
-    const m = { section, name, title, start: 0, size: 0 }; // title names the shown day, set on each render
+    const m = { section, name, title, start: 0, size: 0, opened: 0 }; // opened: presses of Show more; title names the shown day, set on each render
     m.grid = makeVirtualGrid({
       container: box,
       isActive: () => state.view === "onthisday" && section.isConnected,
       onOpen: (i, list, btn) => openViewer(m.start + i, dayList, btn),
+      rowLimit: (total) => rowsToShow(total, m.opened),
+      onMeasure: (left) => (more.hidden = !left),
     });
+    const more = moreButton(() => {
+      m.opened++;
+      m.grid.relayout();
+    });
+    section.append(head, box, more);
     dayMonths.set(key, m);
     return m;
   }
 
-  // The month grid holding a slot of dayList, and the slot's place in it.
+  // The month grid holding a slot of dayList, opened as far as that slot, and the slot's place in it.
   function daySlot(index) {
     const m = dayShown.find((m) => index >= m.start && index < m.start + m.size);
-    return m ? { grid: m.grid, local: index - m.start } : { grid: null, local: -1 };
+    if (!m) return { grid: null, local: -1 };
+    const local = index - m.start;
+    // The viewer steps through every work, so it can close on one Show more still held back.
+    for (let tries = m.size; tries > 0 && !m.grid.shows(local); tries--) {
+      m.opened++;
+      m.grid.relayout();
+    }
+    return { grid: m.grid, local };
   }
 
   // The day picker: the days 1 to 31, seven to a row, and Today to go back to today's.
@@ -2022,6 +2122,9 @@
     }
     const months = [...byMonth.keys()].sort().reverse();
     dayShown = months.map(dayMonth);
+    const dealt = [day, state.daySort, state.daySort === "shuffle" && daySeed].join();
+    if (dealt !== dayDealt) for (const m of dayMonths.values()) m.opened = 0;
+    dayDealt = dealt;
     el.dayMonths.replaceChildren(...dayShown.map((m) => m.section));
     fillJumpTabs(el.dayJump, dayShown.map((m) => [m.name, m.section]));
     dayList = [];
@@ -2100,6 +2203,8 @@
     el.viewerPost.hidden = !text;
     el.viewerText.replaceChildren(text ? linkedText(text) : "");
     setPostExpanded(false);
+    el.viewerTranslation.hidden = !it.tn;
+    el.viewerTranslationText.textContent = it.tn || "";
   }
 
   function setPostExpanded(open) {
@@ -2133,23 +2238,68 @@
     needTags();
     needTexts();
     renderViewer(it);
-    if (!el.viewer.open) {
+    const opening = !el.viewer.open;
+    if (opening) {
+      fitToBars();
       el.viewer.showModal();
       el.viewer.focus(); // rather than the first arrow, which would open with a focus ring
       document.documentElement.style.overflow = "hidden";
       flyOpen(from, it);
     }
-    if (push) viewerPushed = true;
-    writeUrl(it.f, push);
+    // The viewer takes one history entry however many works it steps through, so a single Back closes it.
+    // Coming back, the page scrolls to the last work shown, so the browser must not put its old place back.
+    if (opening && push) {
+      history.scrollRestoration = "manual";
+      writeUrl(it.f, true, { viewer: true });
+    } else writeUrl(it.f);
     preloadNeighbours();
   }
 
-  function closeViewer(suppressHistory = false) {
+  // iPhone browsers fold their bars away as the page scrolls and bring them back when the viewer opens, which shortens
+  // the page just as the picture lands. The viewer opens at that shorter height, so the picture lands where it stays.
+  const foldingBars = CSS.supports("-webkit-touch-callout", "none"); // iPhone and iPad only
+  let barsWidth = window.innerWidth;
+  let barsHeight = window.innerHeight; // the page's height with the bars out: the least seen at this width
+  let barsTimer = 0;
+
+  function fitToBars() {
+    if (!foldingBars || window.innerHeight <= barsHeight) return;
+    el.viewer.style.height = barsHeight + "px";
+    barsTimer = setTimeout(freeHeight, 600); // the bars stayed folded
+  }
+
+  function freeHeight() {
+    clearTimeout(barsTimer);
+    el.viewer.style.height = "";
+  }
+
+  window.addEventListener("resize", () => {
+    if (window.innerWidth !== barsWidth) barsHeight = Infinity; // turned
+    barsWidth = window.innerWidth;
+    barsHeight = Math.min(barsHeight, window.innerHeight);
+    if (window.innerHeight === barsHeight) freeHeight();
+  });
+
+  function closeViewer() {
     if (!el.viewer.open) return;
-    if (suppressHistory) restoring = true;
     noteClosingPicture();
     el.viewer.close();
-    if (suppressHistory) restoring = false;
+  }
+
+  // Closing steps back off the viewer's own entry, so the next Back leaves the page instead of reopening the work.
+  // A viewer opened by a link has no entry of its own: its address just drops the work.
+  function leaveViewerEntry() {
+    if (history.state?.viewer) {
+      leavingViewer = true;
+      history.back(); // restoreFromUrl finishes on arrival
+    } else finishLeaving();
+  }
+
+  // On the entry the viewer was opened from: records the page now shown, and lets the browser keep its place again.
+  function finishLeaving() {
+    leavingViewer = false;
+    writeUrl();
+    requestAnimationFrame(() => (history.scrollRestoration = "auto"));
   }
 
   // ---------- Viewer open and close motion ----------
@@ -2218,7 +2368,7 @@
     };
     el.viewer.animate({ backgroundColor: ["transparent", getComputedStyle(el.viewer).backgroundColor] }, timing);
     el.viewer.animate({ opacity: [0, 1] }, { ...timing, pseudoElement: "::backdrop" });
-    for (const n of [el.viewer.querySelector(".viewer-info"), el.prev, el.next, el.viewerPages]) {
+    for (const n of [...el.viewer.querySelectorAll(".viewer-head, .viewer-info"), el.prev, el.next, el.viewerPages]) {
       n.animate({ opacity: [0, 1] }, timing);
     }
   }
@@ -2272,15 +2422,14 @@
 
   el.viewer.addEventListener("close", () => {
     flyClose();
+    freeHeight();
     el.viewerMedia.replaceChildren(); // stops any playing video
     resetGestures();
     clearTimeout(tapTimer);
     el.viewer.classList.remove("immersive", "bare");
     document.documentElement.style.overflow = "";
-    const pushClose = viewerPushed && !restoring;
-    viewerPushed = false;
     if (state.view === "timeline" && viewerBase === tlView.list) {
-      if (!restoring) writeUrl(undefined, pushClose);
+      leaveViewerEntry();
       requestAnimationFrame(() => focusTimelineCard(viewerIndex));
       viewerReturnFocus = null;
       return;
@@ -2289,8 +2438,9 @@
     const g =
       state.view === "gallery" && viewerBase === filtered ? grid
         : state.view === "shuffle" && viewerBase === shuffleList ? shuffleGrid
-          : day ? day.grid
-            : null;
+          : state.view === "heatmap" && viewerBase === placeList ? placeGrid
+            : day ? day.grid
+              : null;
     // The viewer may have stepped onto another page; show that page so the work is visible.
     if (g === grid && viewerIndex >= 0) {
       const page = Math.floor(viewerIndex / perPage) + 1;
@@ -2299,7 +2449,7 @@
         renderPage();
       }
     }
-    if (!restoring) writeUrl(undefined, pushClose);
+    leaveViewerEntry();
     if (g) {
       const local = g === grid ? viewerIndex - pageStart : day ? day.local : viewerIndex;
       g.scrollToIndex(local);
@@ -2429,6 +2579,7 @@
       setLabel(el.viewerTweet, ...sourceLabel(it.source));
     }
     el.viewerDownload.hidden = true;
+    resetShare(false); // an early work has no address of its own
     el.viewerDanbooru.hidden = true;
     const extra = it.links[0];
     el.viewerExtra.hidden = !extra;
@@ -2530,6 +2681,7 @@
       el.viewerDownload.href = mediaUrl(it);
       el.viewerDownload.download = it.f;
     }
+    resetShare(!it.z); // a work only the owner sees has no public address
     const bUrl = danbooruUrl(it);
     el.viewerDanbooru.hidden = !bUrl;
     if (bUrl) el.viewerDanbooru.href = bUrl;
@@ -2655,6 +2807,58 @@
     b.querySelector("span").textContent = on ? "Remove from Favorite" : "Add to Favorite";
   }
 
+  // ---------- Share ----------
+  // A phone opens its own share menu; elsewhere the button copies the link. Either way it is the work's address on
+  // the public site, so a link shared from a local copy works for everyone.
+  const shareBtn = $("#viewer-share");
+  const shareLabel = shareBtn.querySelector("span");
+  let shareTimer = 0;
+
+  function resetShare(shown) {
+    clearTimeout(shareTimer);
+    shareBtn.hidden = !shown;
+    shareBtn.classList.remove("copied");
+    shareLabel.textContent = "Share";
+  }
+
+  async function copyText(text) {
+    if (navigator.clipboard) return navigator.clipboard.writeText(text);
+    // A local copy opened from another device is plain http, where browsers offer only the old way.
+    const box = document.createElement("textarea");
+    box.value = text;
+    box.readOnly = true;
+    box.style.cssText = "position: fixed; opacity: 0";
+    el.viewer.append(box); // the open dialog keeps focus out of the rest of the page
+    box.select();
+    const copied = document.execCommand("copy");
+    box.remove();
+    shareBtn.focus({ preventScroll: true });
+    if (!copied) throw new Error("copy refused");
+  }
+
+  shareBtn.addEventListener("click", async () => {
+    const it = viewerList[viewerIndex];
+    const url = $('meta[property="og:url"]').content + workHref(it);
+    if (navigator.share && window.matchMedia("(pointer: coarse)").matches) {
+      try {
+        return await navigator.share({ url });
+      } catch (err) {
+        if (err.name === "AbortError") return; // closed without sharing
+      }
+    }
+    let label = "Link copied";
+    try {
+      await copyText(url);
+    } catch {
+      label = "Couldn't copy";
+    }
+    if (viewerList[viewerIndex] !== it) return;
+    clearTimeout(shareTimer);
+    shareBtn.classList.add("copied");
+    shareLabel.textContent = label;
+    shareTimer = setTimeout(() => resetShare(true), 2000);
+  });
+
   function preloadNeighbours() {
     for (const dir of [1, -1]) {
       const it = stepTarget(dir)?.[1];
@@ -2685,7 +2889,7 @@
     // The close handler scrolls back to this work in the new list.
     viewerList = viewerBase = filtered;
     viewerIndex = filtered.indexOf(it);
-    closeViewer(true); // the new view is already recorded
+    closeViewer(); // the new view has its own entry, so closing keeps it
   }
   // "All N works" means all of them.
   el.viewerMore.addEventListener("click", () => galleryFromViewer(viewerList[viewerIndex], { artist: viewerList[viewerIndex].a }));
@@ -3217,28 +3421,27 @@
     list.forEach((it, i) => {
       const card = document.createElement("div");
       card.className = "shelf-card";
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "card-hit";
-      btn._item = it;
-      btn.setAttribute("aria-label", cardLabel(it));
+      const hit = makeHit(() => openViewer(i, list, hit));
+      hit.href = workHref(it);
+      hit._item = it;
+      hit.setAttribute("aria-label", cardLabel(it));
       const img = document.createElement("img");
       img.alt = "";
       img.loading = "lazy";
       img.decoding = "async";
       img.src = thumbUrl(it);
-      btn.append(img);
+      hit.append(img);
       setClip(img, it);
       if (name === "fame" || name === "month" || name === "week") {
         const rank = document.createElement("span");
         rank.className = name === "fame" || i < 3 ? "rank rank-top" : "rank";
         rank.textContent = "#" + (i + 1);
-        btn.append(rank);
+        hit.append(rank);
       } else if (clipBadge(it)) {
         const badges = document.createElement("span");
         badges.className = "badges";
         badges.append(clipBadge(it));
-        btn.append(badges);
+        hit.append(badges);
       }
       const meta = document.createElement("span");
       meta.className = "card-meta";
@@ -3249,12 +3452,11 @@
       likes.className = "card-likes";
       likes.textContent = it.v != null ? "♥ " + fmtLikes(it.v) : "";
       meta.append(handle, likes);
-      btn.append(meta);
-      btn.addEventListener("click", () => openViewer(i, list, btn));
+      hit.append(meta);
       if (name !== "pick" && name !== "added") tweetLists.add(list); // the others hold one card per tweet
       const pickEl = makePick();
       // const hmark = makeHMark(); // H marks
-      card.append(btn, pickEl); // H marks: , hmark
+      card.append(hit, pickEl); // H marks: , hmark
       setPick(pickEl, it);
       // setHMark(hmark, it); // H marks
       setArtistLink(card, it);
@@ -3908,7 +4110,7 @@
   // ---------- Timeline view: early art by year, then every work by date posted, oldest first ----------
   // One list down a rail; a red line follows the scroll and each date's dot turns red once the line reaches it.
 
-  const tlView = { list: [], entries: [], strip: null };
+  const tlView = { list: [], entries: [], strip: null, width: 0 }; // width: the one its entries were last trimmed at
   let earlyItems = []; // from data/early.json: anonymized, Timeline only, never in the gallery or shelves
   const tlDayFmt = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
   const tlMonthShort = new Intl.DateTimeFormat("en-US", { month: "short", timeZone: "UTC" });
@@ -3928,13 +4130,14 @@
           const source = typeof e.source === "string" && isSafeUrl(e.source) ? e.source : "";
           const title = typeof e.title === "string" ? e.title : "";
           const n = typeof e.n === "string" ? e.n : ""; // the source post's text, shown like a tweet's
+          const tn = typeof e.tn === "string" ? e.tn : ""; // a translator's note on that text
           const d = typeof e.d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(e.d) ? e.d : ""; // posting day, viewer only
           const links = (Array.isArray(e.links) ? e.links : []).filter(
             (l) => l && typeof l.label === "string" && l.label && typeof l.url === "string" && isSafeUrl(l.url)
           );
           // "p" (posted, ms) puts the work on its day; without it the work sits under its year label.
           const p = Number.isFinite(e.p) && e.p > 0 ? e.p : 0;
-          return { _early: true, e, p, z: e.z, label: String(e.label || e.year), credit, source, title, n, d, links, pages: null };
+          return { _early: true, e, p, z: e.z, label: String(e.label || e.year), credit, source, title, n, tn, d, links, pages: null };
         });
       // A comic's pages share "g" and arrive in reading order; each page knows them all for the viewer's page dots.
       const comics = new Map();
@@ -3953,23 +4156,21 @@
     const card = document.createElement("div");
     card.className = "card tl-card";
     card.dataset.index = index;
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "card-hit";
+    const hit = makeHit(() => openViewer(index, tlView.list, hit));
+    hit.href = workHref(it);
     const img = document.createElement("img");
     img.alt = "";
     img.loading = "lazy";
     img.decoding = "async";
     img.addEventListener("load", () => img.classList.add("ready"));
-    btn.append(img);
-    btn.addEventListener("click", () => openViewer(index, tlView.list, btn));
-    card.append(btn);
+    hit.append(img);
+    card.append(hit);
     if (it._early) {
       // Early screenshots keep their own shape, uncropped.
       card.classList.add("tl-card-early");
       if (it.e.w > 0 && it.e.h > 0) card.style.aspectRatio = `${it.e.w} / ${it.e.h}`;
       img.src = it.e.thumb;
-      btn.setAttribute("aria-label", earlyAlt(it));
+      hit.setAttribute("aria-label", earlyAlt(it));
       // A comic page's caption names only its artist; the viewer names the comic.
       const caption = it.pages ? it.credit?.name : it.credit?.name || it.title;
       if (caption) {
@@ -3979,20 +4180,20 @@
         name.className = "card-handle";
         name.textContent = caption;
         meta.append(name);
-        btn.append(meta);
+        hit.append(meta);
       }
       if (it.z) { // owner's local view only (tools/serve.py)
         const badges = document.createElement("span");
         badges.className = "badges";
         badges.append(badge("X", false, "badge-hidden"));
-        btn.append(badges);
+        hit.append(badges);
       }
       return card;
     }
     img.src = thumbUrl(it);
     setClip(img, it);
-    btn._item = it;
-    btn.setAttribute("aria-label", cardLabel(it));
+    hit._item = it;
+    hit.setAttribute("aria-label", cardLabel(it));
     const badges = document.createElement("span");
     badges.className = "badges";
     const waiting = clipBadge(it);
@@ -4007,7 +4208,7 @@
     likes.className = "card-likes";
     likes.textContent = it.v != null ? "♥ " + fmtLikes(it.v) : "";
     meta.append(handle, likes);
-    btn.append(badges, meta);
+    hit.append(badges, meta);
     const pick = makePick();
     // const hmark = makeHMark(); // H marks
     card.append(pick); // H marks: , hmark
@@ -4096,10 +4297,40 @@
         }
       }
       entry.el = li;
+      if (!entry.key.startsWith("year:") && entry.key >= TIMELINE_MORE_FROM) {
+        entry.opened = 0;
+        entry.more = moreButton(() => {
+          entry.opened++;
+          trimEntries([entry]);
+          scheduleRail();
+        });
+        li.append(entry.more);
+      }
       list.append(li);
     }
+    tlView.width = 0;
     buildTimelineJump();
     updateRail();
+  }
+
+  // Shows the first rows of entries that have a Show more, and the button when that holds any back. The page must be on screen, for the
+  // number of columns to be known.
+  function trimEntries(entries) {
+    const blocksOf = (entry) => [...entry.el.querySelectorAll(".tl-works, .tl-comic")];
+    for (const entry of entries) for (const block of blocksOf(entry)) block.hidden = false;
+    const cols = entries.map((entry) => blocksOf(entry).map((block) => getComputedStyle(block).gridTemplateColumns.split(" ").length));
+    entries.forEach((entry, e) => {
+      const blocks = blocksOf(entry);
+      const rows = blocks.map((block, b) => Math.ceil(block.childElementCount / cols[e][b]));
+      const total = rows.reduce((sum, n) => sum + n, 0);
+      let left = rowsToShow(total, entry.opened, 2);
+      entry.more.hidden = left === total;
+      blocks.forEach((block, b) => {
+        block.hidden = left <= 0;
+        [...block.children].forEach((card, i) => (card.hidden = i >= left * cols[e][b]));
+        left -= rows[b];
+      });
+    });
   }
 
   // The Timeline's strip: the rail laid on its side, with a stop per year. The year being read also opens its
@@ -4181,6 +4412,11 @@
   // The red line ends where the middle of the screen crosses the rail.
   function updateRail() {
     if (state.view !== "timeline" || !tlView.entries.length) return;
+    const width = $("#tl").clientWidth;
+    if (width !== tlView.width) {
+      tlView.width = width;
+      trimEntries(tlView.entries.filter((entry) => entry.more));
+    }
     const rail = $("#tl").getBoundingClientRect();
     const reach = Math.min(Math.max(window.innerHeight * 0.5 - rail.top, 0), rail.height);
     $("#tl-progress").style.height = reach + "px";
@@ -4197,9 +4433,21 @@
   window.addEventListener("scroll", scheduleRail, { passive: true });
   window.addEventListener("resize", scheduleRail);
 
+  // A work's card on the Timeline, its entry opened as far as that card: links and the viewer reach works that
+  // Show more still holds back.
+  function timelineCard(index) {
+    const card = $(`#tl-list .tl-card[data-index="${index}"]`);
+    const entry = card && tlView.entries.find((x) => x.works.includes(index));
+    while (card && (card.hidden || card.parentElement.hidden)) {
+      entry.opened++;
+      trimEntries([entry]);
+    }
+    return card;
+  }
+
   // After the viewer closes on a Timeline work, bring that card into view and focus it.
   function focusTimelineCard(index) {
-    const card = $(`#tl-list .tl-card[data-index="${index}"]`);
+    const card = timelineCard(index);
     if (!card) return;
     const r = card.getBoundingClientRect();
     if (r.top < 120 || r.bottom > window.innerHeight) card.scrollIntoView({ block: "center" });
@@ -4275,6 +4523,19 @@
     renderPager(pages, el.artistPager, artistPage);
   }
 
+  // An artist's X profile picture, or a blank circle when none could be fetched.
+  function profilePicture(key) {
+    const pic = document.createElement(avatarKeys.has(key) ? "img" : "span");
+    pic.className = "suggest-pic";
+    if (pic.tagName === "IMG") {
+      pic.alt = "";
+      pic.loading = "lazy";
+      pic.decoding = "async";
+      pic.src = avatarUrl(key);
+    }
+    return pic;
+  }
+
   function artistRow(a) {
     const li = document.createElement("li");
     const btn = document.createElement("button");
@@ -4284,6 +4545,7 @@
     img.alt = "";
     img.loading = "lazy";
     img.decoding = "async";
+    img.className = "artist-cover";
     img.src = thumbUrl(a.cover);
     const text = document.createElement("span");
     text.className = "artist-text";
@@ -4291,19 +4553,26 @@
     name.className = "artist-name";
     name.textContent = "@" + a.handle;
     text.append(name);
-    const stats = [];
-    if (a.followers != null) stats.push(`${fmtLikes(a.followers)}\u00a0${a.followers === 1 ? "follower" : "followers"}`);
-    if (a.likes > 0) stats.push(`♥\u00a0${totalFmt.format(a.likes)}`);
-    if (stats.length) {
+    if (a.followers != null) {
       const fo = document.createElement("span");
       fo.className = "artist-followers";
-      fo.textContent = stats.join(" · ");
+      fo.textContent = `${fmtLikes(a.followers)} ${a.followers === 1 ? "follower" : "followers"}`;
       text.append(fo);
     }
+    const who = document.createElement("span");
+    who.className = "artist-who";
+    who.append(profilePicture(a.key), text);
+    const stats = document.createElement("span");
+    stats.className = "artist-stats";
     const count = document.createElement("span");
-    count.className = "artist-count";
     count.textContent = plural(a.count, "work", "works");
-    btn.append(img, text, count);
+    stats.append(count);
+    if (a.likes > 0) {
+      const likes = document.createElement("span");
+      likes.textContent = `♥ ${totalFmt.format(a.likes)}`;
+      stats.append(likes);
+    }
+    btn.append(img, who, stats);
     btn.addEventListener("click", () => openArtist(a));
     li.append(btn);
     return li;
@@ -4529,16 +4798,17 @@
       });
       const head = document.createElement("div");
       head.className = "emote-set-head";
+      const name = document.createElement("h2");
+      name.textContent = set.handle;
       const credit = box.querySelector(".emote-credit");
       const button = emoteDownloadButton(set);
-      head.append(...[credit, button].filter(Boolean));
+      head.append(...[name, button, credit].filter(Boolean));
       box.append(head, list, pager);
       set.box = box;
       set.list = list;
       set.pager = pager;
       view.append(box);
     }
-    fillJumpTabs($("#emote-jump"), emoteSets.map((set) => [set.handle, set.box]));
     // Blocks written for artists with no emotes yet stay out of sight.
     for (const box of view.querySelectorAll(".emote-set")) box.hidden = !emoteSets.some((s) => s.box === box);
   }
@@ -4625,25 +4895,20 @@
     if (state.view === "vocaloid" && vocaloidStrip?.track.offsetHeight) updateJumpStrip(vocaloidStrip);
   }
 
-  // The songs under each drawing stay blurred, so visitors can guess them first; hovering one shows it, and
-  // Show Spoiler shows them all until Hide Spoiler. By touch, the first tap on a day only shows its songs.
+  // The songs of each drawing stay hidden, so visitors can guess them first: Reveal song shows one day's, and
+  // Show Spoiler shows them all until Hide Spoiler.
   $("#vocaloid-spoilers").addEventListener("click", (e) => {
     const shown = e.currentTarget.getAttribute("aria-pressed") !== "true";
     e.currentTarget.setAttribute("aria-pressed", String(shown));
     e.currentTarget.textContent = shown ? "Hide Spoiler" : "Show Spoiler";
     $("#view-vocaloid").classList.toggle("spoilers-shown", shown);
-    for (const spoiler of document.querySelectorAll(".voc-spoiler.shown")) spoiler.classList.remove("shown");
+    for (const b of document.querySelectorAll(".voc-reveal")) setSongs(b, false);
+    scheduleRail();
   });
 
-  function showOnFirstTap(spoiler) {
-    let touch = false;
-    spoiler.addEventListener("pointerdown", (e) => (touch = e.pointerType === "touch"));
-    spoiler.addEventListener("click", (e) => {
-      if (!touch || spoiler.matches(".shown, .spoilers-shown *")) return;
-      e.preventDefault();
-      spoiler.classList.add("shown");
-    });
-    spoiler.addEventListener("keydown", () => (touch = false));
+  function setSongs(reveal, shown) {
+    reveal.setAttribute("aria-expanded", String(shown));
+    reveal.textContent = shown ? "Hide song" : "Reveal song";
   }
 
   function leaveVocaloid() {
@@ -4705,11 +4970,7 @@
     if (picture) {
       art = document.createElement("a");
       art.href = picture.e.full;
-      art.addEventListener("click", (ev) => {
-        if (ev.button || ev.metaKey || ev.ctrlKey || ev.shiftKey) return; // a new tab when asked for
-        ev.preventDefault();
-        openViewer(pictures.indexOf(picture), pictures, art);
-      });
+      openOnClick(art, () => openViewer(pictures.indexOf(picture), pictures, art));
       const img = document.createElement("img");
       img.alt = entry.name;
       img.width = picture.e.tw;
@@ -4730,6 +4991,17 @@
     no.className = "voc-no";
     no.textContent = entry.name;
     head.append(no);
+    if (entry.title || entry.links.length) {
+      const reveal = document.createElement("button");
+      reveal.type = "button";
+      reveal.className = "voc-reveal";
+      setSongs(reveal, false);
+      reveal.addEventListener("click", () => {
+        setSongs(reveal, reveal.getAttribute("aria-expanded") !== "true");
+        scheduleRail(); // the days below have moved
+      });
+      head.append(reveal);
+    }
     if (entry.post) head.append(vocaloidLink("Post ↗", entry.post, "voc-post"));
     const title = document.createElement("h3");
     title.className = "voc-title";
@@ -4738,10 +5010,9 @@
     const songs = document.createElement("ul");
     songs.className = "voc-songs";
     songs.append(...entry.links.map(vocaloidSong));
-    const spoiler = document.createElement("div"); // the part that stays blurred until hovered
+    const spoiler = document.createElement("div"); // left out until revealed
     spoiler.className = "voc-spoiler";
     spoiler.append(title, songs);
-    showOnFirstTap(spoiler);
     li.append(art, head, spoiler);
     return li;
   }
@@ -4797,10 +5068,272 @@
       });
   }
 
+  // ---------- Heatmap ----------
+  // Artists, or their works, by where X says their artists' accounts are based (tools/fetch_locations.py), on the country shapes of
+  // tools/build_world.py. X gives some accounts only a region ("East Asia"): any place without a shape is one, and
+  // stands under the map. A place opens its most liked works, one card per tweet. Comic dubbers are left out.
+  // Admin view only for now.
+  const HEAT_STEPS = { artists: [1, 5, 20, 100, 300], works: [1, 10, 50, 200, 1000] }; // where each shade starts
+  const PLACE_WORKS = 20; // shown at first, and added by Show more
+  let heatRequest = null;
+  let heatPlaces = null; // name -> {name, country, works, artists}
+  const placeAreas = new Map(); // country or region -> its shapes on the map
+  let placeWorks = []; // the open place's works, one per tweet (see rankPlaceWorks)
+  let placeList = []; // those on the page
+  const DOT_SIZE = 3.5; // the radius of a small country's dot, on the whole map
+  const PLACE_ARTISTS = 10; // the most liked artists of a place, shown above its works
+  const heatPhone = window.matchMedia("(max-width: 640px)"); // the map zooms to a picked region here only
+  let heatWorld = null; // the shapes' file: its size and the regions' zooms
+  let heatZoom = ""; // the region the map is zoomed to
+  let heatZoomFrame = 0;
+  const heatCount = (place) => (state.heatBy === "works" ? place.works.length : place.artists.size);
+  const placeGrid = makeVirtualGrid({
+    container: $("#place-grid"),
+    isActive: () => state.view === "heatmap",
+    onOpen: (i, list, btn) => openViewer(i, list, btn),
+  });
+
+  // Resolves to the open place's works on the page, once the map is drawn.
+  function openHeatmap() {
+    if (!items.length) return Promise.resolve(placeList); // boot shows the view again once the works are in
+    const load = async (path) => {
+      const res = await fetch(path);
+      if (!res.ok) throw new Error(`${path}: ${res.status} ${res.statusText}`);
+      return res.json();
+    };
+    heatRequest ||= Promise.all([load("data/world.json"), load("data/locations.json")])
+      .then(([world, locations]) => drawHeatmap(world, locations))
+      .catch((err) => {
+        console.error(err);
+        heatRequest = null; // the next visit tries again
+        $("#heat-empty").hidden = false;
+      });
+    return heatRequest.then(() => {
+      if (heatPlaces) {
+        shadeHeatmap();
+        renderPlace();
+      }
+      return placeList;
+    });
+  }
+
+  function placeButton(place, className) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = className;
+    b.dataset.place = place.name;
+    const count = document.createElement("span");
+    count.textContent = numberFmt.format(heatCount(place));
+    b.append(place.name, count);
+    return b;
+  }
+
+  function drawHeatmap(world, locations) {
+    const names = new Map(); // every name X may use, lowercased -> the country's name here
+    for (const c of world.countries) for (const n of [c.n, ...(c.x || [])]) names.set(n.toLowerCase(), c.n);
+    const places = new Map();
+    for (const it of items) {
+      const based = locations[it._al];
+      if (typeof based !== "string" || COMIC_DUBBERS.has(it._al)) continue;
+      const country = names.get(based.toLowerCase());
+      const name = country || based;
+      if (!places.has(name)) places.set(name, { name, country: !!country, works: [], artists: new Set() });
+      places.get(name).works.push(it);
+      places.get(name).artists.add(it._al);
+    }
+
+    const svg = svgEl("svg", { viewBox: `0 0 ${world.w} ${world.h}`, "aria-hidden": "true" });
+    const dots = [];
+    for (const c of world.countries) {
+      const place = places.get(c.n);
+      const land = place ? { "data-place": c.n } : { class: "heat-0" };
+      const shapes = [svgEl("path", { ...land, d: c.d })];
+      svg.append(shapes[0]);
+      if (place && c.c) {
+        shapes.push(svgEl("circle", { ...land, cx: c.c[0], cy: c.c[1], r: DOT_SIZE }));
+        dots.push(shapes[1]);
+      }
+      for (const area of [c.n, ...c.r]) placeAreas.set(area, [...(placeAreas.get(area) || []), ...shapes]);
+    }
+    svg.append(...dots); // above every country
+    $("#heat-map").prepend(svg);
+    heatWorld = world;
+    heatPlaces = places;
+  }
+
+  // Shades the map and orders the places by what the page counts, unless they already are.
+  function shadeHeatmap() {
+    const box = $("#view-heatmap");
+    if (box.dataset.by === state.heatBy) return;
+    box.dataset.by = state.heatBy;
+    for (const b of $("#heat-by").children) b.setAttribute("aria-pressed", String(b.value === state.heatBy));
+    const steps = HEAT_STEPS[state.heatBy];
+    for (const n of document.querySelectorAll("#heat-map svg [data-place]")) {
+      const count = heatCount(heatPlaces.get(n.dataset.place));
+      n.setAttribute("class", `heat-${steps.findLastIndex((min) => count >= min) + 1}`);
+    }
+    $("#heat-legend").replaceChildren(...steps.map((min, i) => {
+      const li = document.createElement("li");
+      li.className = `heat-${i + 1}`;
+      li.textContent = i + 1 < steps.length ? min : `${min}+`; // under the start of its shade
+      return li;
+    }));
+    const ranked = [...heatPlaces.values()].sort((a, b) => heatCount(b) - heatCount(a) || nameCollator.compare(a.name, b.name));
+    $("#heat-countries").replaceChildren(...ranked.filter((p) => p.country).map((p) => {
+      const li = document.createElement("li");
+      li.append(placeButton(p, "heat-row"));
+      return li;
+    }));
+    $("#heat-regions").replaceChildren(...ranked.filter((p) => !p.country).map((p) => placeButton(p, "heat-region")));
+  }
+
+  // Outlines a country, or every country of a region, on the map; without a name, none.
+  function outlinePlace(className, name) {
+    for (const n of document.querySelectorAll(`#heat-map .${className}`)) n.classList.remove(className);
+    for (const n of placeAreas.get(name) || []) n.classList.add(className);
+  }
+
+  // Moves the map to a region, or back to the world without one. The picture keeps its shape, so the page doesn't move.
+  function zoomMap(region = "") {
+    const { w, h, zoom } = heatWorld;
+    heatZoom = heatPhone.matches && zoom[region] ? region : "";
+    $("#heat-world").hidden = !heatZoom;
+    let to = [0, 0, w, h];
+    if (heatZoom) {
+      const [x, y, rw, rh] = zoom[heatZoom];
+      const k = Math.max(rw / w, rh / h);
+      to = [x + (rw - w * k) / 2, y + (rh - h * k) / 2, w * k, h * k];
+    }
+    const svg = $("#heat-map svg");
+    const from = svg.getAttribute("viewBox").split(" ").map(Number);
+    const start = performance.now();
+    const step = (now) => {
+      const t = reduceMotion.matches ? 1 : Math.min(1, Math.max(0, now - start) / 350);
+      const k = 1 - (1 - t) ** 3;
+      const box = from.map((v, i) => v + (to[i] - v) * k);
+      svg.setAttribute("viewBox", box.join(" "));
+      // The dots grow slower than the map, so they stay easy to tap without covering their neighbors.
+      for (const dot of svg.querySelectorAll("circle")) dot.setAttribute("r", DOT_SIZE * Math.sqrt(box[2] / w));
+      if (t < 1) heatZoomFrame = requestAnimationFrame(step);
+    };
+    cancelAnimationFrame(heatZoomFrame);
+    step(start);
+  }
+  $("#heat-world").addEventListener("click", () => zoomMap());
+  heatPhone.addEventListener("change", () => heatWorld && zoomMap());
+
+  // The place's artists with the most likes in all; each opens their works in the Gallery.
+  function renderPlaceArtists(place) {
+    const top = [...place.artists].map((key) => artistStats.get(key))
+      .sort((a, b) => b.likes - a.likes || nameCollator.compare(a.handle, b.handle)).slice(0, PLACE_ARTISTS);
+    $("#place-artists").replaceChildren(...top.map((artist) => {
+      const a = document.createElement("a");
+      a.className = "place-artist";
+      a.href = `?artist=${encodeURIComponent(artist.handle)}#gallery`;
+      const likes = document.createElement("span");
+      likes.className = "place-artist-likes";
+      likes.textContent = "♥ " + totalFmt.format(artist.likes);
+      a.append(profilePicture(artist.key), "@" + artist.handle, likes);
+      a.addEventListener("click", (e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey) return; // a new tab or window
+        e.preventDefault();
+        showGallery({ artist: artist.handle, q: "", likes: "", date: "", followers: "", kind: "", page: 1 });
+      });
+      return a;
+    }));
+    $("#place-artists").scrollLeft = 0;
+  }
+
+  // Each artist's most liked work first, so the top shows as many artists as it can, then all their others.
+  function rankPlaceWorks(works) {
+    const seen = new Set();
+    const best = [];
+    const rest = [];
+    for (const it of [...new Set(works.map(tweetLead))].sort(WORK_ORDERS.liked)) {
+      (seen.has(it._al) ? rest : best).push(it);
+      seen.add(it._al);
+    }
+    return [...best, ...rest];
+  }
+
+  // Shows the place the address names, or none.
+  function renderPlace() {
+    const place = heatPlaces.get(state.place);
+    for (const b of document.querySelectorAll("#view-heatmap button[data-place]")) {
+      b.setAttribute("aria-pressed", String(b.dataset.place === place?.name));
+    }
+    outlinePlace("picked", place?.name);
+    $("#place").hidden = !place;
+    const shown = $("#place-title").textContent;
+    if (!place) {
+      placeWorks = placeList = [];
+      return placeGrid.setData(placeList);
+    }
+    if (shown === place.name && placeList.length) return placeGrid.relayout(); // back on the page: as it was left
+    $("#place-title").textContent = place.name;
+    // A region zooms the map to it; a country keeps the zoom it is in.
+    if (!place.country) zoomMap(place.name);
+    else if (heatZoom && !placeAreas.get(heatZoom).includes(placeAreas.get(place.name)[0])) zoomMap();
+    renderPlaceArtists(place);
+    placeWorks = rankPlaceWorks(place.works);
+    placeList = [];
+    morePlaceWorks();
+  }
+
+  function morePlaceWorks() {
+    placeList = placeWorks.slice(0, placeList.length + PLACE_WORKS);
+    tweetLists.add(placeList);
+    placeGrid.setData(placeList);
+    $("#place-more").hidden = placeList.length === placeWorks.length;
+  }
+  $("#place-more").addEventListener("click", morePlaceWorks);
+
+  $("#view-heatmap").addEventListener("click", (e) => {
+    const name = e.target.closest("[data-place]")?.dataset.place;
+    if (!name) return;
+    state.place = name;
+    renderPlace();
+    writeUrl(undefined, true);
+    if (heatPhone.matches && !heatPlaces.get(name).country) return zoomMap(name); // stays at the map, to pick a country
+    $("#place").scrollIntoView({ behavior: reduceMotion.matches ? "auto" : "smooth" });
+  });
+
+  $("#heat-by").addEventListener("click", (e) => {
+    if (!e.target.value || e.target.value === state.heatBy) return;
+    state.heatBy = e.target.value;
+    if (heatPlaces) {
+      shadeHeatmap();
+      renderPlace();
+    }
+    writeUrl();
+  });
+
+  // Pointing at a region or a listed country outlines it like pointing at the map does.
+  $("#view-heatmap").addEventListener("pointerover", (e) => {
+    outlinePlace("lit", e.target.closest("button[data-place]")?.dataset.place);
+  });
+  $("#view-heatmap").addEventListener("pointerleave", () => outlinePlace("lit"));
+
+  $("#heat-map").addEventListener("pointermove", (e) => {
+    const tip = $("#heat-tip");
+    const place = e.pointerType === "touch" ? null : heatPlaces?.get(e.target.closest("[data-place]")?.dataset.place);
+    tip.hidden = !place;
+    if (!place) return;
+    tip.querySelector("strong").textContent = place.name;
+    tip.querySelector(".heat-tip-works").textContent = numberFmt.format(place.works.length);
+    tip.querySelector(".heat-tip-artists").textContent = numberFmt.format(place.artists.size);
+    const box = e.currentTarget.getBoundingClientRect();
+    const x = e.clientX - box.left;
+    const left = x + 16 + tip.offsetWidth > box.width ? x - 16 - tip.offsetWidth : x + 16;
+    tip.style.left = `${Math.max(0, left)}px`;
+    tip.style.top = `${Math.min(e.clientY - box.top + 16, box.height - tip.offsetHeight)}px`;
+  });
+  $("#heat-map").addEventListener("pointerleave", () => ($("#heat-tip").hidden = true));
+
   // Home carries the stats line, whose "i" opens and closes its coverage note; the choice lasts for the browser tab's visit.
   // Every other page drops the line and shows its note outright. The main site's Gallery, Artists, Shuffle and On This Day have none.
   // The note starts open, except in the admin view (tools/serve.py with the eye on), which starts with it closed.
-  const hasNote = (view) => !["gallery", "artists", "shuffle", "onthisday", "hall-of-fame", "about"].includes(view);
+  const hasNote = (view) => !["gallery", "artists", "shuffle", "onthisday", "hall-of-fame", "heatmap", "about"].includes(view);
   const NOTE_CLOSED_KEY = "malfoid-note-closed-home";
   let noteChoice = null; // "1" closed, "0" opened during this visit
   try {
@@ -4851,8 +5384,12 @@
       loadVocaloid();
       scheduleRail();
     }
-    if (state.view === "gallery") grid.relayout();
-    else grid.schedule(); // drops grid nodes while hidden
+    if (state.view === "heatmap") openHeatmap();
+    else placeGrid.schedule();
+    if (state.view === "gallery") {
+      grid.relayout();
+      showKind();
+    } else grid.schedule(); // drops grid nodes while hidden
     if (state.view === "shuffle") shuffleGrid.relayout();
     else shuffleGrid.schedule();
     for (const m of dayShown) {
@@ -4899,8 +5436,19 @@
     return true;
   }
 
+  // An address without its work and page number: which view it shows, with which filters.
+  function viewUrl(url) {
+    const u = new URL(url, location.href);
+    u.searchParams.delete("work");
+    u.searchParams.delete("page");
+    return u.href;
+  }
+
   function restoreFromUrl() {
+    if (leavingViewer) return finishLeaving(); // the page already shows the closed work
     const url = location.pathname + location.search + location.hash;
+    // Back from the viewer to the view under it, which is still in place: only the viewer closes.
+    if (el.viewer.open && !history.state?.viewer && !new URLSearchParams(location.search).has("work") && viewUrl(url) === viewUrl(lastUrl)) return closeViewer();
     if (url === lastUrl) return; // popstate and hashchange can both fire for one traversal
     lastUrl = url;
 
@@ -4921,11 +5469,10 @@
       state.view === "shuffle" ? shuffleList
         : state.view === "onthisday" ? dayList
           : state.view === "timeline" ? tlView.list
-            : state.view === "gallery" ? filtered
-              : null;
+            : state.view === "heatmap" ? placeList
+              : state.view === "gallery" ? filtered
+                : null;
     const idx = work && list ? slotOf(list, work) : -1;
-    viewerPushed = false;
-    restoring = true; // opening or closing the viewer here must not write history
     if (idx >= 0) {
       if (state.view === "gallery") {
         state.page = Math.floor(idx / perPage) + 1;
@@ -4937,13 +5484,12 @@
         const { grid: g, local } = daySlot(idx);
         g.scrollToIndex(local);
       } else if (state.view === "timeline") {
-        $(`#tl-list .tl-card[data-index="${idx}"]`)?.scrollIntoView({ block: "center" });
+        timelineCard(idx)?.scrollIntoView({ block: "center" });
       }
       openInSlot(list, idx, list[idx].f === work ? list[idx] : itemByFile.get(work), false);
     } else if (el.viewer.open) {
       el.viewer.close();
     }
-    restoring = false;
 
     // A Shuffle link without a seed gets one, and an old #random link its new name, recorded without adding another entry.
     if (state.view === "shuffle" && (!new URLSearchParams(location.search).has("seed") || location.hash !== "#shuffle"))
@@ -5156,18 +5702,10 @@
           li.querySelector(".suggest-n").textContent = numberFmt.format(s.tag.n);
           if (s.not) li.setAttribute("aria-label", "Hide " + s.tag.label);
         } else {
-          // Their X profile picture, or a blank circle when none could be fetched.
-          const pic = document.createElement(avatarKeys.has(artist.key) ? "img" : "span");
-          pic.className = "suggest-pic";
-          if (pic.tagName === "IMG") {
-            pic.alt = "";
-            pic.decoding = "async";
-            pic.src = avatarUrl(artist.key);
-          }
           const name = document.createElement("span");
           name.className = "suggest-name";
           name.textContent = "@" + artist.handle;
-          li.append(pic, name);
+          li.append(profilePicture(artist.key), name);
           if (s.hideArtist) {
             li.className = "suggest-not";
             li.setAttribute("aria-label", "Hide @" + artist.handle);
@@ -5257,6 +5795,11 @@
     writeUrl(undefined, true);
   });
   $("#shuffle-btn").addEventListener("click", reshuffle);
+  // The one under the works goes back up first; the cards up there are drawn a frame later, for the deal to gather.
+  $("#shuffle-again").addEventListener("click", () => {
+    window.scrollTo({ top: 0 });
+    requestAnimationFrame(() => requestAnimationFrame(reshuffle));
+  });
   el.daySort.addEventListener("change", () => {
     state.daySort = el.daySort.value;
     if (state.daySort === "shuffle") daySeed = newSeed();
@@ -5290,6 +5833,21 @@
     if (b) pickDay(Number(b.dataset.day));
   });
   $("#day-pick-today").addEventListener("click", () => pickDay(new Date().getDate()));
+  // On phones the filters open as a panel over the page; wider screens show them in the toolbar.
+  const filters = $("#filters");
+  const closeFilters = () => filters.open && filters.close();
+  $("#filters-btn").addEventListener("click", () => {
+    // It takes focus in its final place and slides in after: iOS scrolls the page to reach a focused panel still off screen.
+    filters.showModal();
+    filters.focus({ preventScroll: true }); // rather than the first dropdown
+    if (!reduceMotion.matches) filters.animate({ transform: ["translateY(100%)", "none"] }, { duration: 220, easing: FLY_EASE });
+  });
+  $("#filters-done").addEventListener("click", closeFilters);
+  $("#filters-clear").addEventListener("click", clearFilters);
+  filters.addEventListener("click", (e) => e.target === filters && isOutside(filters, e) && closeFilters());
+  filters.addEventListener("close", () => openTagMenu(false));
+  window.addEventListener("popstate", closeFilters);
+  window.matchMedia("(min-width: 641px)").addEventListener("change", closeFilters);
   el.tagsBtn.addEventListener("click", () => openTagMenu(el.tagPop.hidden));
   el.tagQ.addEventListener("input", renderTagMenu);
   el.tagQ.addEventListener("keydown", (e) => {
@@ -5371,6 +5929,7 @@
     if (!b) return;
     state.kind = b.dataset.kind;
     syncControls();
+    showKind();
     applyFilters();
     writeUrl(undefined, true);
   });
@@ -5458,6 +6017,11 @@
     try {
       const [res] = await Promise.all([fetch(dataUrl("data/manifest.json")), loadPicks(), loadEarly(), ...TAGS.map((t) => t.load()), /* H marks: loadHMarks(), */ loadSettings(), loadLocalMedia()]);
       setupAdminToggle(res);
+      if (!adminView) hiddenViews = [...hiddenViews, "heatmap"]; // in the admin view only for now
+      if (hiddenViews.includes(state.view)) {
+        state.view = DEFAULT_VIEW;
+        showView();
+      }
       if (holdHall()) showView();
       if (!adminView && Object.hasOwn(GEM_FILTERS, state.likes)) el.likes.value = state.likes = ""; // admin-only filters
       if (!adminView && state.date === PRE_REDTENERI) el.date.value = state.date = "";
@@ -5548,7 +6112,8 @@
         state.view === "shuffle" ? shuffleList
           : state.view === "onthisday" ? dayList
             : state.view === "timeline" ? tlView.list
-              : filtered;
+              : state.view === "heatmap" ? await openHeatmap()
+                : filtered;
       const idx = slotOf(list, workParam);
       if (idx >= 0) {
         if (state.view === "gallery") {
@@ -5562,7 +6127,7 @@
           const { grid: g, local } = daySlot(idx);
           g.scrollToIndex(local);
         }
-        if (state.view === "timeline") $(`#tl-list .tl-card[data-index="${idx}"]`)?.scrollIntoView({ block: "center" });
+        if (state.view === "timeline") timelineCard(idx)?.scrollIntoView({ block: "center" });
         openInSlot(list, idx, list[idx].f === workParam ? list[idx] : itemByFile.get(workParam), false); // the work URL is already the current entry
       }
     }

@@ -56,9 +56,11 @@ second listener on this machine's Tailscale address that answers only the listed
      "clients": {"100.a.b.c": "<device>", ...}}
 
 "names" are the extra host names the page may be opened under, besides the "listen" address itself.
+With --https that listener also speaks https, which phones require for the share menu, on the same port. Its certificate is made on this
+machine and kept in data/private/, so nothing about the machine is published; the browser warns once and can go on.
 
 Usage:
-    python3 tools/serve.py [--port 8770] [--media <folder with your images>]
+    python3 tools/serve.py [--port 8770] [--media <folder with your images>] [--https]
     then open http://127.0.0.1:8770/ (or http://<machine>:8770/ from a listed device) and tap the heart on any work.
 
 Publishing: commit and push data/picks.json; rebuild for Comic and Doodle corrections. On the live site both are read-only.
@@ -70,6 +72,10 @@ import argparse
 import json
 import os
 import re
+import shutil
+import socket
+import ssl
+import subprocess
 import sys
 import tempfile
 import urllib.parse
@@ -93,7 +99,8 @@ from media_folder import MediaIndex, can_ask, choose_folder, pick_folder, save_f
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "docs"  # serve only the published site, never tools/ or the working caches
 FULL = FULL_SITE  # the full copy, laid out like docs/
-FULL_FILES = {"/data/manifest.json", "/data/texts.json", "/data/tags.json", "/data/early.json"}
+FULL_FILES = {"/data/manifest.json", "/data/texts.json", "/data/tags.json", "/data/early.json",
+              "/data/locations.json"}
 FULL_FALLBACK = ("/thumbs/", "/early/")
 AVATAR_PREFIX = "/avatars/"  # pictures docs/avatars/ lacks come from the private H_AVATARS
 PICKS = SITE / "data" / "picks.json"
@@ -113,8 +120,10 @@ ALLOW = ROOT / "data" / "private" / "serve_allow.json"  # the owner's Tailscale 
 MEDIA_CHOICE = ROOT / "data" / "private" / "serve_media.json"  # the images folder chosen last time; never published
 MEDIA_PREFIX = "/media/"
 EMOTES_MEDIA = f"{MEDIA_PREFIX}{EMOTES_DIR}/"
-H_MARKER = "__H.txt"  # a folder holding this file gets the H speech bubble line
+H_MARKER = "__H.txt"  # a folder holding this file gets the H speech bubble line and hides some pages
 A_MARKER = "___A.txt"  # the owner's folder; any other folder hides the home page's Archive Activity
+CERT = ROOT / "data" / "private" / "serve_cert.pem"  # for --https; never published
+CERT_KEY = ROOT / "data" / "private" / "serve_key.pem"
 LOOPBACK = "127.0.0.1"
 
 
@@ -133,6 +142,33 @@ def read_allow() -> tuple[str | None, set[str], set[str]]:
     if not clients:
         raise SystemExit(f"{ALLOW}: \"clients\" lists no device addresses")
     return listen, {listen, *names}, clients
+
+
+def cert_is_current(openssl: str, address: str) -> bool:
+    checks = (["-checkend", "86400"], ["-ext", "subjectAltName"])
+    results = [subprocess.run([openssl, "x509", "-in", str(CERT), "-noout", *c], capture_output=True, text=True) for c in checks]
+    return all(r.returncode == 0 for r in results) and f"IP Address:{address}," in results[1].stdout.strip() + ","
+
+
+def tls_context(address: str, names: set[str]) -> ssl.SSLContext:
+    """The https certificate for the Tailscale address, made on first use and again once it expires or the address changes."""
+    openssl = shutil.which("openssl")
+    if not openssl:
+        raise SystemExit("--https needs the openssl command to make its certificate")
+    if not (CERT.exists() and CERT_KEY.exists() and cert_is_current(openssl, address)):
+        san = ",".join([f"IP:{address}", *(f"DNS:{n}" for n in sorted(names - {address}))])
+        CERT_KEY.unlink(missing_ok=True)
+        CERT_KEY.touch(mode=0o600)  # openssl writes into it, so the key is never readable by others
+        made = subprocess.run(
+            [openssl, "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "365", "-subj", "/CN=Malfoid local",
+             "-addext", f"subjectAltName={san}", "-addext", "extendedKeyUsage=serverAuth",
+             "-keyout", str(CERT_KEY), "-out", str(CERT)],
+            capture_output=True, text=True)
+        if made.returncode:
+            raise SystemExit(f"openssl could not make the certificate:\n{made.stderr}")
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(CERT, CERT_KEY)
+    return context
 
 
 def read_picks() -> list[str]:
@@ -439,7 +475,7 @@ class Handler(SimpleHTTPRequestHandler):
     def _same_site(self) -> bool:
         """Refuse writes started by other websites open in the same browser."""
         origin = self.headers.get("Origin")
-        if origin and origin not in {f"http://{h}" for h in self._allowed_hosts()}:
+        if origin and origin not in {f"{scheme}://{h}" for scheme in ("http", "https") for h in self._allowed_hosts()}:
             self.send_error(HTTPStatus.FORBIDDEN, "cross-site request")
             return False
         return True
@@ -517,8 +553,9 @@ class Handler(SimpleHTTPRequestHandler):
 class TailnetServer(ThreadingHTTPServer):
     """Listens on the Tailscale address and drops connections from any device not in ALLOW."""
 
-    def __init__(self, address: tuple[str, int], handler, clients: set[str]) -> None:
+    def __init__(self, address: tuple[str, int], handler, clients: set[str], tls: ssl.SSLContext | None = None) -> None:
         self.clients = clients
+        self.tls = tls
         super().__init__(address, handler)
 
     def verify_request(self, request, client_address) -> bool:
@@ -527,11 +564,25 @@ class TailnetServer(ThreadingHTTPServer):
         print(f"refused {client_address[0]}: not in {ALLOW.relative_to(ROOT)}", file=sys.stderr, flush=True)
         return False
 
+    def finish_request(self, request, client_address) -> None:
+        """Runs in the connection's own thread, so a slow https handshake holds up nobody else."""
+        try:
+            # An https connection opens with a handshake record, whose first byte is 22; no http request does.
+            if self.tls is None or request.recv(1, socket.MSG_PEEK) != b"\x16":
+                return super().finish_request(request, client_address)
+            secure = self.tls.wrap_socket(request, server_side=True)
+        except ssl.SSLError as err:  # usually the browser stopping at the certificate warning
+            print(f"https refused by {client_address[0]}: {err.reason}", file=sys.stderr, flush=True)
+            return
+        with secure:
+            super().finish_request(secure, client_address)
+
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--port", type=int, default=8770)
     ap.add_argument("--media", metavar="FOLDER", help="folder with your full-size images; remembered for next time")
+    ap.add_argument("--https", action="store_true", help="also answer https on the Tailscale address, as phones need for the share menu")
     args = ap.parse_args()
     try:
         ask = input if can_ask(sys.stdin) else None
@@ -548,9 +599,12 @@ def main() -> None:
     listen, names, clients = read_allow()
     Handler.names = names
     servers = [ThreadingHTTPServer((LOOPBACK, args.port), partial(Handler, directory=str(SITE)))]
+    if args.https and not listen:
+        raise SystemExit(f"--https is for the Tailscale address, which {ALLOW.relative_to(ROOT)} sets up")
     if listen:
+        tls = tls_context(listen, names) if args.https else None
         try:
-            servers.append(TailnetServer((listen, args.port), partial(Handler, directory=str(SITE)), clients))
+            servers.append(TailnetServer((listen, args.port), partial(Handler, directory=str(SITE)), clients, tls))
         except OSError as err:
             # Tailscale is off or its address changed: serve this machine alone rather than not at all.
             print(f"Not listening on {listen} ({err.strerror}); is Tailscale connected?", file=sys.stderr, flush=True)
@@ -558,7 +612,7 @@ def main() -> None:
     print(f"Editing My Pick at http://{LOOPBACK}:{args.port}/  (Ctrl+C to stop)", flush=True)
     if listen:
         for name in sorted(names - {listen}) + [listen]:
-            print(f"  and at http://{name}:{args.port}/ from {len(clients)} allowed devices", flush=True)
+            print(f"  and at {'http(s)' if args.https else 'http'}://{name}:{args.port}/ from {len(clients)} allowed devices", flush=True)
     for extra in servers[1:]:
         threading.Thread(target=extra.serve_forever, daemon=True).start()
     try:
