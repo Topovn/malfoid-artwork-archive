@@ -23,10 +23,10 @@
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=20261230-08">
+  <link rel="stylesheet" href="styles.css?v=20261231-09">
   <script src="theme.js?v=20261224-01"></script>
   <script src="config.js"></script>
-  <script src="app.js?v=20261230-10" defer></script>
+  <script src="app.js?v=20261231-06" defer></script>
 </head>
 
 <body>
@@ -590,6 +590,11 @@
         <div>
           <p class="shelf-sub"><span id="shuffle-count"></span>, click Shuffle for a new set</p>
         </div>
+        <label class="size-slider">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h4v4H4zM10 4h4v4h-4zM16 4h4v4h-4zM4 10h4v4H4zM10 10h4v4h-4zM16 10h4v4h-4zM4 16h4v4H4zM10 16h4v4h-4zM16 16h4v4h-4z" /></svg>
+          <input type="range" id="shuffle-size" min="90" max="150" value="100" aria-label="Picture size">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4z" /></svg>
+        </label>
         <div class="shelf-controls">
           <label class="field field-inline">
             <span class="field-label"><svg class="label-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -613,6 +618,11 @@
       <div class="shelf-head">
         <p class="shelf-sub">Malfoid artworks posted on this very same day in previous months</p>
         <nav class="jump-tabs" id="day-jump" aria-label="Months" hidden></nav>
+        <label class="size-slider">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h4v4H4zM10 4h4v4h-4zM16 4h4v4h-4zM4 10h4v4H4zM10 10h4v4h-4zM16 10h4v4h-4zM4 16h4v4H4zM10 16h4v4h-4zM16 16h4v4h-4z" /></svg>
+          <input type="range" id="day-size" min="90" max="150" value="100" aria-label="Picture size">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4z" /></svg>
+        </label>
         <div class="shelf-controls">
           <label class="field field-inline">
             <span class="field-label"><svg class="label-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -850,6 +860,11 @@
         <p id="count" aria-live="polite"></p>
         <div id="active-artist" class="chip-row" hidden></div>
         <div id="tag-chips" class="chip-row" hidden></div>
+        <label class="size-slider">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h4v4H4zM10 4h4v4h-4zM16 4h4v4h-4zM4 10h4v4H4zM10 10h4v4h-4zM16 10h4v4h-4zM4 16h4v4H4zM10 16h4v4h-4zM16 16h4v4h-4z" /></svg>
+          <input type="range" id="gallery-size" min="90" max="150" value="100" aria-label="Picture size">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4z" /></svg>
+        </label>
       </div>
 
       <div id="grid" class="grid" aria-label="Works"></div>
@@ -871,6 +886,46 @@
       </div>
       <p class="tl-end">DM me <a href="https://x.com/Topovn" target="_blank" rel="noopener noreferrer">@Topovn</a> if I
         missed any, especially those that predate September 23 2026</p>
+    </section>
+
+    <!-- The most liked work of each artist with one at 100K likes or more, hung in a 3D corridor (museum.js) that scrolling walks through.
+         Without WebGL they show in the grid instead. -->
+    <section id="view-hall-of-fame" class="view" hidden>
+      <div class="museum" id="museum-walk">
+        <div class="museum-stage">
+          <canvas id="museum-canvas"></canvas>
+          <div class="museum-names" id="museum-names"></div>
+          <p class="museum-legend"><span class="by-wheel"><svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="6" y="2" width="12" height="20" rx="6" />
+                <path class="museum-wheel" d="M12 6v4" />
+              </svg>Scroll to move</span><span class="by-touch"><svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 3v18M7 8l5-5 5 5M7 16l5 5 5-5" />
+              </svg>Swipe to move</span></p>
+          <p class="museum-page" id="museum-page" aria-live="polite" hidden></p>
+          <p class="museum-end-tip">Did you know this works on both themes?</p>
+          <button type="button" class="museum-restart" id="museum-restart"><svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v4.5h4.5" />
+            </svg>Restart</button>
+          <div class="museum-loading" id="museum-loading">
+            <p><span class="by-wheel"><svg viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="6" y="2" width="12" height="20" rx="6" />
+                  <path class="museum-wheel" d="M12 6v4" />
+                </svg>Scroll to move</span><span class="by-touch"><svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 3v18M7 8l5-5 5 5M7 16l5 5 5-5" />
+                </svg>Swipe to move</span></p>
+            <div class="museum-bar" role="progressbar" aria-label="Loading"><span></span></div>
+            <p class="museum-tip">Did you know this works on both themes?</p>
+          </div>
+          <div class="museum-turn" role="status"><svg viewBox="0 0 48 48" aria-hidden="true">
+              <rect x="15" y="6" width="18" height="36" rx="3.5" />
+              <path d="M22 37.5h4" />
+            </svg>
+            <p>Rotate your phone to enter the hall</p>
+          </div>
+        </div>
+        <div class="museum-spot" id="museum-spot"></div>
+      </div>
+      <div id="museum-grid" class="grid" aria-label="Hall of Fame works" hidden></div>
     </section>
 
     <section id="view-emotes" class="view" hidden>
@@ -1092,6 +1147,24 @@
         <div id="place-grid" class="grid"></div>
         <button type="button" class="btn place-more" id="place-more">Show more</button>
       </section>
+      <section class="film" aria-labelledby="film-title">
+        <div class="shelf-head">
+          <h2 id="film-title">October 2026 Malfoid boom, hour by hour</h2>
+        </div>
+        <div class="heat">
+          <div>
+            <div class="heat-map film-map" id="film-map"></div>
+            <div class="film-time">
+              <button type="button" class="film-play" id="film-play" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true">
+                <path class="icon-play" d="M8 5v14l11-7z"/><path class="icon-pause" d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+              <input type="range" class="film-hour" id="film-hour" min="0" step="1" aria-label="Hour">
+              <span class="film-date" id="film-date"></span>
+            </div>
+            <ul class="heat-legend" id="film-legend" aria-label="Shades"></ul>
+          </div>
+          <ol class="heat-countries film-countries" id="film-countries" aria-label="Countries"></ol>
+        </div>
+      </section>
     </section>
 
     <section id="view-artists" class="view" hidden>
@@ -1153,26 +1226,31 @@
               </select>
             </span>
           </label>
+          <label class="field field-inline">
+            <span class="field-label"><svg class="label-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />
+              </svg>Per page</span>
+            <span class="select">
+              <select id="artist-per-page">
+                <option value="50">50</option>
+                <option value="100">100</option>
+                <option value="150">150</option>
+                <option value="200">200</option>
+              </select>
+            </span>
+          </label>
         </div>
       </div>
-      <p class="status-line" id="artist-count"></p>
-      <ul id="artist-list" class="artists"></ul>
-      <div class="artist-foot">
-        <nav class="pager" id="artist-pager" aria-label="Artist pages" hidden></nav>
-        <label class="field field-inline">
-          <span class="field-label"><svg class="label-icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />
-            </svg>Per page</span>
-          <span class="select">
-            <select id="artist-per-page">
-              <option value="50">50</option>
-              <option value="100">100</option>
-              <option value="150">150</option>
-              <option value="200">200</option>
-            </select>
-          </span>
+      <div class="status">
+        <p id="artist-count"></p>
+        <label class="size-slider">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h4v4H4zM10 4h4v4h-4zM16 4h4v4h-4zM4 10h4v4H4zM10 10h4v4h-4zM16 10h4v4h-4zM4 16h4v4H4zM10 16h4v4h-4zM16 16h4v4h-4z" /></svg>
+          <input type="range" id="artist-size" min="90" max="150" value="100" aria-label="Picture size">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4z" /></svg>
         </label>
       </div>
+      <ul id="artist-list" class="artists"></ul>
+      <nav class="pager" id="artist-pager" aria-label="Artist pages" hidden></nav>
     </section>
   </main>
 

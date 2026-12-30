@@ -1992,15 +1992,10 @@ main {
   margin-bottom: 12px;
 }
 
-.status p,
-.status-line {
+.status p {
   margin: 0;
   color: var(--muted);
   font-size: 15px;
-}
-
-.status-line {
-  margin-bottom: 16px;
 }
 
 .chip-row {
@@ -2457,6 +2452,29 @@ main {
   padding: 0 12px;
 }
 
+/* The size of the pictures below */
+.size-slider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+  color: var(--muted);
+}
+
+.size-slider svg {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+}
+
+.size-slider input {
+  width: 150px;
+  height: 28px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
 /* Virtualized grid */
 .grid {
   position: relative;
@@ -2471,6 +2489,20 @@ main {
   overflow: hidden;
   background: var(--surface-2);
   contain: strict;
+  container-type: inline-size;
+}
+
+/* Too narrow for the handle, or a link, beside the likes. */
+@container (max-width: 120px) {
+  .card-likes {
+    display: none;
+  }
+}
+
+@container (max-width: 180px) {
+  .has-link .card-likes {
+    display: none;
+  }
 }
 
 /* The whole card opens the viewer; the heart sits beside it, so it is not a nested button. */
@@ -2906,15 +2938,18 @@ img[style*="hidden"] + .card-clip {
 
 /* Artists */
 .artists {
+  --gap: 12px;
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-  gap: 14px;
+  /* As wide as the size slider asks (app.js), and never fewer than two to a row. */
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--artist-w, 165px), (100% - var(--gap)) / 2), 1fr));
+  gap: var(--gap);
 }
 
 .artist {
+  container-type: inline-size;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -2936,7 +2971,7 @@ img[style*="hidden"] + .card-clip {
 .artist-cover {
   display: block;
   width: 100%;
-  aspect-ratio: 4 / 5;
+  aspect-ratio: 1;
   object-fit: cover;
   object-position: center 20%;
   background: var(--surface-2);
@@ -2947,87 +2982,85 @@ img[style*="hidden"] + .card-clip {
   transform: scale(1.03);
 }
 
-.artist-text {
-  display: flex;
-  flex: 1;
-  min-width: 0;
-  flex-direction: column;
-  line-height: 1.35;
-}
-
 .artist-who {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px 12px 8px;
+  gap: 8px;
+  padding: 8px 10px 5px;
 }
 
 .artist-who .suggest-pic {
-  width: 36px;
-  height: 36px;
+  flex: none;
+  width: 28px;
+  height: 28px;
 }
 
 .artist-name {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 16px;
+  font-size: 14px;
   font-weight: 700;
-}
-
-.artist-followers,
-.artist-stats {
-  color: var(--muted);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
 }
 
 .artist-stats {
   display: flex;
   justify-content: space-between;
-  gap: 8px;
-  padding: 0 12px 12px;
+  gap: 6px;
+  padding: 0 10px 10px;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
-/* The page buttons, with Per page at the right end of their row. */
-.artist-foot {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
+.artist-stats > span {
+  display: inline-flex;
   align-items: center;
-  gap: 16px;
-  margin: 32px 0 8px;
+  gap: 4px;
 }
 
-.artist-foot .pager {
-  grid-column: 2;
-  margin: 0;
+.artist-stats svg {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.artist-foot .field {
-  grid-column: 3;
-  justify-self: end;
-}
-
-/* Too narrow for both side by side: Per page goes under the page buttons. */
-@media (max-width: 900px) {
-  .artist-foot {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .artist-foot :is(.pager, .field) {
-    grid-column: 1;
-  }
-
-  .artist-foot .field {
-    justify-self: center;
+/* No room for all three: followers go. */
+@container (max-width: 145px) {
+  .artist-stats > span:first-child:nth-last-child(3) {
+    display: none;
   }
 }
 
-/* Too narrow for one row: the search and its two toggles take the first, Followers and Order the second. */
-@media (min-width: 641px) and (max-width: 1240px) {
+/* Too narrow for one row: the search and its two toggles take the first, Followers, Order and Per page the second. */
+@media (min-width: 641px) and (max-width: 1480px) {
   #view-artists .field-search {
     flex-basis: calc(100% - 345px);
     max-width: none;
+  }
+}
+
+/* Too narrow for the second row with labels beside the filters: the labels go above them. */
+@media (min-width: 641px) and (max-width: 820px) {
+  #view-artists .field-trio {
+    flex-basis: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  #view-artists .field-trio .field {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  #view-artists .field-trio select {
+    width: 100%;
   }
 }
 
@@ -4207,37 +4240,21 @@ img[style*="hidden"] + .card-clip {
     min-width: 0;
   }
 
-  /* Two artist cards to a row, with the card's text and chip scaled to the narrower width. */
   .artists {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    --gap: 8px;
+  }
+
+  .size-slider {
     gap: 8px;
   }
 
-  .artist-who {
-    gap: 8px;
-    padding: 8px 8px 6px;
+  .size-slider svg {
+    width: 16px;
+    height: 16px;
   }
 
-  .artist-who .suggest-pic {
-    width: 28px;
-    height: 28px;
-  }
-
-  .artist-foot .field {
-    flex-direction: row;
-  }
-
-  .artist-name {
-    font-size: 14px;
-  }
-
-  .artist-followers,
-  .artist-stats {
-    font-size: 12px;
-  }
-
-  .artist-stats {
-    padding: 0 8px 9px;
+  .size-slider input {
+    width: 88px;
   }
 
   .toggle-icon .kind-icon {
@@ -4287,7 +4304,7 @@ img[style*="hidden"] + .card-clip {
 
   /* Artists has Followers ("All followers") first and Order ("Most total likes") second. */
   #view-artists .field-trio {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 120fr) minmax(0, 146fr) minmax(0, 76fr);
   }
 
   .field-trio .select select {
@@ -4360,7 +4377,7 @@ img[style*="hidden"] + .card-clip {
   }
 
   #view-artists .field-trio {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 117fr) minmax(0, 143fr) minmax(0, 58fr);
   }
 
   .field-trio .select select {
@@ -4795,6 +4812,323 @@ img[style*="hidden"] + .card-clip {
 
 .shelf-track.waiting .shelf-card {
   opacity: 0;
+}
+
+/* Museum: a tall section whose scroll walks through the corridor, about a screen and a half per work. */
+main:has(#view-hall-of-fame:not([hidden])) {
+  max-width: none;
+  padding: 0;
+}
+
+.hero:has(~ #view-hall-of-fame:not([hidden])) {
+  padding: 0;
+}
+
+.hero:has(~ #view-hall-of-fame:not([hidden])) .hero-title-row,
+.museum-names {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.museum {
+  height: calc(100vh + var(--works, 0) * 120vh);
+  background: #0a0d0c;
+}
+
+.museum-stage {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.museum canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.8s;
+}
+
+.museum canvas.ready {
+  opacity: 1;
+}
+
+#museum-grid {
+  margin: 24px var(--gutter);
+}
+
+.museum-stage :is(.by-wheel, .by-touch) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.museum-stage .by-touch {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .museum-stage .by-wheel {
+    display: none;
+  }
+
+  .museum-stage .by-touch {
+    display: flex;
+  }
+}
+
+.museum-stage svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+.museum-wheel {
+  animation: museum-wheel 1.8s ease-in-out infinite;
+}
+
+@keyframes museum-wheel {
+  0% { transform: translateY(-1px); opacity: 0; }
+  30%, 60% { opacity: 1; }
+  100% { transform: translateY(6px); opacity: 0; }
+}
+
+.museum-loading {
+  position: absolute;
+  inset: 0 0 calc(100lvh - 100dvh);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  color: #b4bbb7;
+  pointer-events: none;
+  transition: opacity 0.5s;
+}
+
+.museum-stage .museum-loading p > span {
+  gap: 10px;
+}
+
+.museum-loading p {
+  margin: 0;
+  font-size: 18px;
+}
+
+.museum-loading .museum-tip {
+  font-size: 14px;
+}
+
+.museum-loading svg {
+  width: 32px;
+  height: 32px;
+}
+
+.museum-bar {
+  width: 200px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 14%);
+}
+
+.museum-bar span {
+  display: block;
+  height: 100%;
+  background: #c99a3a;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.3s ease-out;
+}
+
+/* The walk shows no scroll bar; the grid that stands in for it does. */
+html:has(#view-hall-of-fame:not([hidden]) > #museum-walk:not([hidden])) {
+  scrollbar-width: none;
+}
+
+/* The top bar lies over the start of the walk and leaves once the visitor sets off or takes a work in hand.
+   Scrolling back (.recalled, set in app.js), a mouse at the top (.pointed) or the keyboard returns it. */
+html:has(#view-hall-of-fame:not([hidden]) > #museum-walk:not([hidden])) .topbar {
+  position: fixed;
+  inset: 0 0 auto;
+  margin: 0;
+  transition: transform 0.25s ease, opacity 0.25s ease;
+}
+
+/* An upright phone keeps it, as its page can't scroll back to the start. */
+@media not all and (orientation: portrait) and (pointer: coarse) {
+  html:has(#view-hall-of-fame:not([hidden]) > #museum-walk:not([hidden])) .topbar:is(.compact:not(.recalled, .pointed), .museum-holding *):not(:has(:focus-visible)) {
+    transform: translateY(-100%);
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+/* An upright phone cuts the side walls off, so it is asked to turn before the hall opens (uprightPhone in app.js has the same query). */
+.museum-turn {
+  display: none;
+}
+
+@media (orientation: portrait) and (pointer: coarse) {
+  html:has(#view-hall-of-fame:not([hidden]) > #museum-walk:not([hidden])) {
+    overflow: hidden;
+  }
+
+  .museum-turn {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 28px;
+    padding: 0 var(--gutter) calc(100lvh - 100dvh);
+    background: #0a0d0c;
+    color: #e6ddd0;
+    text-align: center;
+  }
+
+  .museum-turn p {
+    margin: 0;
+    font-size: 18px;
+  }
+
+  .museum-stage .museum-turn svg {
+    width: 96px;
+    height: 96px;
+    stroke: #b4bbb7;
+    stroke-width: 1.5;
+    animation: museum-turn 2.8s ease-in-out infinite;
+  }
+}
+
+@keyframes museum-turn {
+  0%, 20% { transform: rotate(0); }
+  50%, 85% { transform: rotate(-90deg); }
+  100% { transform: rotate(0); }
+}
+
+/* A work in the hand holds the visitor still. */
+.museum-holding {
+  overflow: hidden;
+}
+
+.museum-holding .museum canvas {
+  touch-action: pinch-zoom; /* a swipe turns the pages */
+}
+
+/* The words wait in the middle while the room loads, then in the corner. */
+.museum canvas.ready ~ .museum-loading,
+.museum canvas:not(.ready) ~ .museum-legend,
+.museum-holding .museum-legend,
+.museum.ended .museum-legend {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .museum-wheel,
+  .museum-stage .museum-turn svg {
+    animation: none;
+  }
+
+  .museum-stage .museum-turn svg {
+    transform: rotate(-90deg);
+  }
+}
+
+.museum-legend,
+.museum-page,
+.museum-end-tip,
+.museum-restart {
+  position: absolute;
+  right: 24px;
+  bottom: calc(24px + 100lvh - 100dvh); /* clear of a phone's address bar */
+  margin: 0;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 55%);
+  color: #b4bbb7;
+  font-size: 14px;
+}
+
+.museum-legend {
+  pointer-events: none;
+}
+
+/* Which of the held work's pages shows. */
+.museum-page {
+  right: 50%;
+  transform: translateX(50%);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.museum-holding .museum-page {
+  opacity: 1;
+}
+
+/* At the last work, a tip above the way back to the first. */
+.museum-end-tip {
+  right: 50%;
+  bottom: calc(80px + 100lvh - 100dvh);
+  transform: translateX(50%);
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.4s, visibility 0.4s;
+}
+
+.museum-restart {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  right: 50%;
+  transform: translateX(50%);
+  padding: 8px 16px;
+  border: 0;
+  font-family: inherit;
+  font-size: 16px;
+  cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.4s, visibility 0.4s, color 0.15s;
+}
+
+html:not(.museum-holding) .museum.ended .museum-end-tip,
+html:not(.museum-holding) .museum.ended .museum-restart {
+  opacity: 1;
+  visibility: visible;
+}
+
+.museum-restart:hover {
+  color: #fff;
+}
+
+.museum-spot {
+  position: fixed;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.museum-spot img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+main:has(#view-hall-of-fame:not([hidden])) + .footer {
+  display: none;
 }
 
 .shelf-empty {
@@ -5655,16 +5989,32 @@ img[style*="hidden"] + .card-clip {
   scroll-margin-top: 88px;
 }
 
-/* On This Day's line, months and order share a row, or two where they don't fit. */
-#view-onthisday > .shelf-head {
+/* Shuffle's and On This Day's line, size slider and other controls share a row, or two where they don't fit. */
+:is(#view-shuffle, #view-onthisday) > .shelf-head {
   flex-wrap: wrap;
-  gap: 12px 16px;
+  align-items: center;
+  gap: 12px 20px;
+}
+
+#view-onthisday > .shelf-head {
   margin-bottom: 24px;
 }
 
-#view-onthisday > .shelf-head .shelf-sub {
-  flex: 1 1 0;
-  min-width: 430px;
+@media (min-width: 641px) {
+  :is(#view-shuffle, #view-onthisday) > .shelf-head > :first-child {
+    flex: 1 0 auto;
+  }
+}
+
+/* Too narrow for one row: the line takes the first, and the slider ends the second. */
+@media (min-width: 641px) and (max-width: 1320px) {
+  :is(#view-shuffle, #view-onthisday) > .shelf-head > :first-child {
+    flex-basis: 100%;
+  }
+
+  :is(#view-shuffle, #view-onthisday) > .shelf-head .size-slider {
+    order: 1;
+  }
 }
 
 #view-onthisday .jump-tabs {
@@ -5675,23 +6025,34 @@ img[style*="hidden"] + .card-clip {
   height: 40px;
 }
 
-@media (max-width: 1180px) {
+/* On a phone the months scroll sideways beside the order, and the slider has the row over the pictures. */
+@media (max-width: 640px) {
+  :is(#view-shuffle, #view-onthisday) > .shelf-head {
+    gap: 12px 8px;
+  }
+
+  #view-shuffle > .shelf-head {
+    flex-wrap: nowrap;
+    align-items: stretch;
+  }
+
+  :is(#view-shuffle, #view-onthisday) > .shelf-head .size-slider {
+    order: 1;
+  }
+
   #view-onthisday > .shelf-head .shelf-sub {
     flex-basis: 100%;
-    min-width: 0;
   }
 
-  #view-onthisday > .shelf-head .shelf-controls {
-    margin-left: auto;
+  #view-onthisday > .shelf-head .size-slider {
+    flex-basis: 100%;
+    justify-content: flex-end;
+    margin-bottom: -12px;
   }
-}
 
-/* On a phone the months scroll sideways beside the order. */
-@media (max-width: 640px) {
   #view-onthisday > .shelf-head {
     flex-direction: row;
     align-items: center;
-    gap: 12px 8px;
   }
 
   #view-onthisday .jump-tabs {
@@ -6004,6 +6365,75 @@ img[style*="hidden"] + .card-clip {
 
 .heat-map [data-place] {
   cursor: pointer;
+  transition: fill 0.3s;
+}
+
+.film-time {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.film-play {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink);
+  cursor: pointer;
+}
+
+.film-play svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+}
+
+.film-play[aria-label="Play"] .icon-pause,
+.film-play[aria-label="Pause"] .icon-play {
+  display: none;
+}
+
+.film-hour {
+  --at: 1;
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  margin: 0;
+  appearance: none;
+  background: linear-gradient(to right, var(--accent) calc(var(--at) * 100%), var(--surface-2) 0) center / 100% 4px no-repeat;
+  cursor: pointer;
+}
+
+.film-hour::-webkit-slider-thumb {
+  width: 16px;
+  height: 16px;
+  appearance: none;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.film-hour::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.film-date {
+  flex: none;
+  width: 100px; /* the widest date, so the slider keeps its length */
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 
 .heat-map [data-place]:hover,
@@ -6074,12 +6504,11 @@ img[style*="hidden"] + .card-clip {
   border-radius: 999px;
 }
 
-.heat-region span {
+.heat-region .heat-count {
   margin-left: 8px;
 }
 
-.heat-region span,
-.heat-row span {
+.heat-count {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
@@ -6089,34 +6518,88 @@ img[style*="hidden"] + .card-clip {
   height: 0;
   min-height: 100%;
   margin: 0;
-  padding: 0;
+  padding: 0 0 36px; /* the last row clears the fade */
   overflow-y: auto;
   list-style: none;
+  scrollbar-width: none;
+  mask-image: linear-gradient(#000 calc(100% - 40px), transparent); /* more below */
 }
 
 .heat-row {
+  position: relative;
+  z-index: 0;
   display: flex;
-  justify-content: space-between;
-  gap: 12px;
+  align-items: center;
+  gap: 10px;
   width: 100%;
   padding: 6px 10px;
   border-radius: 6px;
   text-align: left;
 }
 
+.heat-row .heat-count {
+  margin-left: auto;
+}
+
+#heat-tip strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.heat-flag {
+  flex: none;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgb(127 127 127 / 35%); /* the edge of a white flag */
+}
+
+/* Its count beside the first row's. */
+.heat-row::before {
+  content: "";
+  position: absolute;
+  inset: 1px 0;
+  z-index: -1;
+  width: calc(var(--share) * 100%);
+  border-radius: 5px;
+  background: color-mix(in oklab, var(--accent) 24%, transparent);
+  transition: width 0.3s;
+}
+
 .heat-region:hover,
-.heat-row:hover {
+button.heat-row:hover {
   background: var(--surface-2);
 }
 
-.heat-region[aria-pressed="true"],
-.heat-row[aria-pressed="true"] {
+.heat-region[aria-pressed="true"] {
   background: var(--accent-soft);
 }
 
-.heat-region[aria-pressed="true"] span,
-.heat-row[aria-pressed="true"] span {
+.heat-row[aria-pressed="true"] {
+  border-color: var(--accent);
+}
+
+:is(.heat-region, .heat-row)[aria-pressed="true"] .heat-count {
   color: inherit;
+}
+
+.film {
+  margin-top: 64px;
+  padding-top: 48px;
+  border-top: 1px solid var(--border);
+}
+
+/* The film is only watched. */
+.film-map svg,
+.film-countries .heat-row {
+  cursor: default;
+}
+
+.film-map svg {
+  pointer-events: none;
+}
+
+.film-countries .heat-row[hidden] {
+  display: none;
 }
 
 .heat-countries :focus-visible {
@@ -6221,7 +6704,14 @@ img[style*="hidden"] + .card-clip {
     font-size: 13px;
   }
 
-  .heat-region span {
+  .heat-region .heat-count {
     margin-left: 6px;
+  }
+}
+
+/* Only two artist cards fit to a row at any size, so there is nothing to choose. */
+@media (max-width: 358px) {
+  .size-slider:has(#artist-size) {
+    display: none;
   }
 }

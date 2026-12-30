@@ -31,6 +31,8 @@
   const SETTLE_MS = 7 * 86400 * 1000;
   // Accounts that dub or translate Japanese comics: their likes and followers come from the dubbing, so they stay off Lost and Overlooked Gems.
   const COMIC_DUBBERS = new Set(["player1_please", "raymnd_x"]);
+  // Artist Lookup leaves out every artist with a work in Videos except these; their works stay everywhere else.
+  const LOOKUP_VIDEO_ARTISTS = new Set(["xrail_gun", "bagwalking31478", "yunayuispink", "darktrusts"]);
   // A small link under the handle on every card by these artists (lowercase handle).
   const ARTIST_LINKS = {
     yunayuispink: { text: "Thank You 🩷", label: "Thank you, @yunayuispink's livestream on YouTube", url: "https://www.youtube.com/watch?v=uXFL084iKvk" },
@@ -169,9 +171,9 @@
     next: $("#next"),
   };
 
-  const VIEWS = ["home", "shuffle", "onthisday", "gallery", "timeline", "artists", "emotes", "vocaloid", "heatmap", "malfoidverse", "about"];
+  const VIEWS = ["home", "shuffle", "onthisday", "gallery", "timeline", "artists", "hall-of-fame", "emotes", "vocaloid", "heatmap", "malfoidverse", "about"];
   const DEFAULT_VIEW = VIEWS[0]; // shown at the bare address
-  const H_HIDDEN_VIEWS = ["timeline", "emotes", "vocaloid"]; // left out while a folder holding __H.txt is read
+  const H_HIDDEN_VIEWS = ["timeline", "hall-of-fame", "emotes", "vocaloid"]; // left out while a folder holding __H.txt is read
   let hiddenViews = []; // set by loadLocalMedia; their addresses open Home
   const VIEW_TITLES = {
     home: "The Malfoid Artwork Archive",
@@ -180,6 +182,7 @@
     timeline: "Malfoid History",
     shuffle: "Shuffle View",
     onthisday: "On This Day",
+    "hall-of-fame": "Hall of Fame",
     emotes: "Malfoid Emotes",
     vocaloid: "Malfoid doing Vocaloid",
     heatmap: "Malfoid Heatmap",
@@ -269,15 +272,21 @@
   const totalArtists = () => manifestTotals?.artists ?? artistStats.size;
   const itemByFile = new Map();
   const tweetPages = new Map(); // tweet ID -> the tweet's works in the archive, in tweet order
+  // Pictures split across a tweet's images (tools/split_pictures.py). A whole stands in for its first piece on cards and
+  // in the viewer, which goes on to the tweet's images; everything but the picture it takes from that piece.
+  const wholes = new Map(); // first piece's file -> the whole
+  const pieceOf = new Map(); // any other piece's file -> the first piece's
+  const asCard = (it) => wholes.get(it.f) || it;
   let artistStats = new Map(); // lowercased handle -> {key, handle, count, latest, cover}
   const formerHandles = new Map(); // lowercased former handle -> lowercased current handle
   const resolveHandle = (h) => formerHandles.get(h) || h;
   let avatarKeys = new Set(); // lowercased handles with an X profile picture in avatars/
   const avatarUrl = (key) => "avatars/" + encodeURIComponent(key) + ".webp";
   let filtered = [];
+  let galleryCards = []; // `filtered` as the grid shows it, the pieces of a split picture on one card
   let shuffleList = [];
   let dayList = [];
-  let pageStart = 0; // index in `filtered` of the first work on the current gallery page
+  let pageStart = 0; // index in `galleryCards` of the first work on the current gallery page
   let lastFilterKey = null;
   let perPage = readPerPage("perPage");
   let artistPerPage = readPerPage("artistPerPage");
@@ -318,6 +327,8 @@
   const isVideo = (it) => VIDEO_WORKS.has(it.f) || (!ANIMATION_WORKS.has(it.f) &&
     !ANIMATION_ARTISTS.has(it._al) && !ANIMATION_ARTISTS.has(it._ao) &&
     (it.s >= LONG_VIDEO || VIDEO_ARTISTS.has(it._al) || VIDEO_ARTISTS.has(it._ao)));
+  // Whether Artist Lookup lists the artist, given their artistStats entry.
+  const inLookup = (s) => !s.hasVideo || LOOKUP_VIDEO_ARTISTS.has(s.key);
   const kindLabel = (it) => (isVideo(it) ? "Video" : it.k === "anim" ? "Animation" : "Artwork");
   // Whether a work belongs under a kind filter ("" for all works).
   const ofKind = (it, kind) =>
@@ -329,7 +340,7 @@
               : kind === "anim" ? it.k === "anim" && !isVideo(it)
                 : !kind || it.k === kind;
 
-  const thumbUrl = (it) => "thumbs/" + encodeURIComponent(it.f) + ".webp";
+  const thumbUrl = (it) => (it._whole ? "joined/" : "thumbs/") + encodeURIComponent(it.f) + ".webp";
   // The owner's own server (tools/serve.py): loopback, or this machine over Tailscale by its bare name,
   // its MagicDNS name or its 100.64.0.0/10 address. GitHub Pages is never any of these.
   const onLocalhost = /^(localhost|127\.0\.0\.1|\[::1\]|[^.]+|.+\.ts\.net|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d+\.\d+)$/
@@ -339,6 +350,7 @@
   let localMedia = false;
   let localFiles = null;
   const mediaUrl = (it) => {
+    if (it._whole) return thumbUrl(it);
     const local = CONFIG.preferLocalMedia && localMedia;
     if (CONFIG.useReleases && releaseBase && it.u && !local) {
       return releaseBase + it.u.split("/").map(encodeURIComponent).join("/");
@@ -628,6 +640,8 @@
     const recent = state.sort === "liked" && Object.hasOwn(ROLLING_RANGES, state.date);
     out.sort(workOrder(recent ? "likedRecent" : state.sort, gallerySeed));
     filtered = out;
+    const matched = new Set(out.map((it) => it.f));
+    galleryCards = out.filter((it) => !matched.has(pieceOf.get(it.f))).map(asCard);
 
     // Any change to what is shown, or its order, starts again from page 1.
     const key = [state.q, state.artist, state.likes, state.date, state.followers, state.rating, state.kind, state.tags.join(" "), state.notTags.join(" "), state.notArtists.join(" "), state.sort, state.sort === "shuffle" ? gallerySeed : 0].join("\u0000");
@@ -649,12 +663,12 @@
     renderPage();
   }
 
-  // Shows the current page of `filtered` in the grid, after clamping the page number to what exists.
+  // Shows the current page of `galleryCards` in the grid, after clamping the page number to what exists.
   function renderPage() {
-    const pages = Math.max(1, Math.ceil(filtered.length / perPage));
+    const pages = Math.max(1, Math.ceil(galleryCards.length / perPage));
     state.page = Math.min(Math.max(1, state.page), pages);
     pageStart = (state.page - 1) * perPage;
-    grid.setData(filtered.slice(pageStart, pageStart + perPage));
+    grid.setData(galleryCards.slice(pageStart, pageStart + perPage));
     renderPager(pages);
   }
 
@@ -730,12 +744,13 @@
     + ' stroke-linejoin="round"><path fill="none" d="M1.5 14.5V4.25L4.25 1.5H14.5v10.25l-2.75 2.75z"/>'
     + '<path fill="none" d="M1.5 4.5h10v10M14.5 1.5l-3 3"/></svg>';
 
-  // The site icon's speech bubble. These artists' gallery pages have their own line; everywhere else shows the usual one.
+  // The site icon's speech bubble. These artists' gallery pages and the Museum have their own line; everywhere else shows the usual one.
   const ARTIST_QUOTES = {
     topovn: "You are viewing the artworks from the creator of this site himself, Potter",
     yunayuispink: "Thank you Yunayu 🩷",
     redteneri: "The one who started it all",
   };
+  const MUSEUM_QUOTE = "It belongs in a museum, Potter";
   const QUOTE_MS = 4000; // the bubble's own fade-out waits 2s more
   // Greetings that stand in for the usual line, by the visitor's own date.
   function holidayQuote(now = new Date()) {
@@ -750,7 +765,7 @@
   function renderQuote() {
     const handle = state.view === "gallery" ? resolveHandle(state.artist.toLowerCase()) : "";
     const artist = Object.hasOwn(ARTIST_QUOTES, handle) ? handle : "";
-    const line = artist ? ARTIST_QUOTES[artist] : usualQuote;
+    const line = artist ? ARTIST_QUOTES[artist] : state.view === "hall-of-fame" ? MUSEUM_QUOTE : usualQuote;
     if (line === quote) return;
     quote = line;
     $("#brand-quote").textContent = line;
@@ -1544,7 +1559,7 @@
   // ---------- Clips on cards ----------
   // Short clips play, muted and looping, on every card in sight. The video lies over the card's picture, which stays for
   // the viewer to fly from, and shows once it runs; where the browser won't play it, the picture remains.
-  const LOOP_UNDER = 16; // seconds, so clips of up to 15 play; longer clips show as pictures, also in Home's wall
+  const LOOP_UNDER = 16; // seconds, so clips of up to 15 play; longer clips show as pictures, also in Home's wall and the Museum
   const loopsOnCard = (it) => it.k === "anim" && VIDEO_EXTS.has(it.x) && it.s < LOOP_UNDER;
   // The badge of a clip that waits to be opened; one that plays on its card needs none.
   const clipBadge = (it) => (it.k !== "anim" || (loopsOnCard(it) && !reduceMotion.matches) ? null : badge(it.x === "gif" ? "GIF" : "Video", true));
@@ -1606,11 +1621,13 @@
   }
 
   // `rowLimit` turns the rows a list fills into the rows shown; `onMeasure` hears how many works that leaves out.
-  function makeVirtualGrid({ container, isActive, onOpen, rowLimit = (total) => total, onMeasure }) {
+  // With `rowHeight` the cards keep their pictures' shapes, in rows near that height that fill the width; without it they
+  // are all alike.
+  function makeVirtualGrid({ container, isActive, onOpen, rowLimit = (total) => total, onMeasure, rowHeight }) {
     const cards = new Map(); // item index -> element
     const cardPool = [];
     let list = [];
-    let rows = []; // [{y, h, start, end}]
+    let rows = []; // [{y, h, start, end, cells: [{x, w}]}]
     let cols = 1;
     let cellW = 0;
     let cellH = 0;
@@ -1622,6 +1639,7 @@
     function measure() {
       const width = container.clientWidth;
       gap = width < 640 ? 8 : 12;
+      if (rowHeight) return measureShapes(width);
       const minCell = width < 640 ? 150 : 210;
       cols = Math.max(2, Math.floor((width + gap) / (minCell + gap)));
       cellW = (width - gap * (cols - 1)) / cols;
@@ -1630,11 +1648,47 @@
       let y = 0;
       const shown = Math.min(list.length, rowLimit(Math.ceil(list.length / cols)) * cols);
       for (let i = 0; i < shown; i += cols) {
-        rows.push({ y, h: cellH, start: i, end: Math.min(list.length, i + cols) });
+        const end = Math.min(list.length, i + cols);
+        rows.push({ y, h: cellH, start: i, end, cells: Array.from({ length: end - i }, (_, k) => ({ x: k * (cellW + gap), w: cellW })) });
         y += cellH + gap;
       }
       container.style.height = Math.max(0, y - gap) + "px";
       onMeasure?.(list.length - shown);
+    }
+
+    function measureShapes(width) {
+      cellH = rowHeight();
+      const widest = Math.max(1, width / (cellH * 0.6)); // only shapes beyond this and half as wide as tall are cropped
+      const heightOf = (shapes) => (width - gap * (shapes.length - 1)) / shapes.reduce((sum, s) => sum + s, 0);
+      const filled = []; // [{h, shapes}]
+      let shapes = [];
+      const close = (h) => {
+        filled.push({ h, shapes });
+        shapes = [];
+      };
+      for (const it of list) {
+        const shape = Math.min(Math.max(it.w / it.h || 1, 0.5), widest);
+        // A row ends before this work when that leaves it nearer the height asked for than taking the work in would.
+        if (shapes.length && heightOf(shapes) * heightOf([...shapes, shape]) < cellH * cellH) close(heightOf(shapes));
+        shapes.push(shape);
+        if (heightOf(shapes) <= cellH) close(heightOf(shapes));
+      }
+      if (shapes.length) close(cellH); // the last row keeps its height and may end early
+      rows = [];
+      let y = 0;
+      let start = 0;
+      for (const { h, shapes } of filled.slice(0, rowLimit(filled.length))) {
+        let x = 0;
+        const cells = shapes.map((shape) => {
+          const cell = { x, w: shape * h };
+          x += cell.w + gap;
+          return cell;
+        });
+        rows.push({ y, h, start, end: (start += shapes.length), cells });
+        y += h + gap;
+      }
+      container.style.height = Math.max(0, y - gap) + "px";
+      onMeasure?.(list.length - start);
     }
 
     function makeCard() {
@@ -1659,7 +1713,7 @@
       return node;
     }
 
-    function fillCard(node, index, x, y) {
+    function fillCard(node, index, { x, w }, { y, h }) {
       const it = list[index];
       node.dataset.index = index;
       const hit = node.firstChild;
@@ -1684,8 +1738,8 @@
       if (waiting) badges.append(waiting);
       if (it.l) badges.append(badge("Lost tweet", false, "badge-lost"));
       if (it.z) badges.append(badge("X", false, "badge-hidden")); // owner's local view only (tools/serve.py)
-      node.style.width = cellW + "px";
-      node.style.height = cellH + "px";
+      node.style.width = w + "px";
+      node.style.height = h + "px";
       node.style.transform = `translate(${x}px, ${y}px)`;
     }
 
@@ -1717,18 +1771,18 @@
       const wantCards = new Map();
       for (let r = firstRowAt(from); r < rows.length && rows[r].y <= to; r++) {
         const row = rows[r];
-        for (let i = row.start; i < row.end; i++) wantCards.set(i, [(i - row.start) * (cellW + gap), row.y]);
+        for (let i = row.start; i < row.end; i++) wantCards.set(i, [row.cells[i - row.start], row]);
       }
       for (const [k, n] of cards) if (!wantCards.has(k)) (n.remove(), cardPool.push(n), cards.delete(k));
       const frag = document.createDocumentFragment();
-      for (const [i, [x, y]] of wantCards) {
+      for (const [i, [cell, row]] of wantCards) {
         let n = cards.get(i);
         if (!n) {
           n = cardPool.pop() || makeCard();
           cards.set(i, n);
           frag.append(n);
         }
-        fillCard(n, i, x, y);
+        fillCard(n, i, cell, row);
       }
       container.append(frag);
     }
@@ -1747,18 +1801,13 @@
     function relayout() {
       if (!isActive()) return;
       measure();
-      recycleAll();
       render();
     }
 
-    function rowYOfIndex(index) {
-      const row = rows.find((r) => index >= r.start && index < r.end);
-      return row ? row.y : 0;
-    }
-
     function scrollToIndex(index) {
-      const y = pageTop() + rowYOfIndex(index);
-      if (y < window.scrollY + 70 || y + cellH > window.scrollY + window.innerHeight) window.scrollTo({ top: y - 90 });
+      const row = rows.find((r) => index >= r.start && index < r.end) || { y: 0, h: 0 };
+      const y = pageTop() + row.y;
+      if (y < window.scrollY + 70 || y + row.h > window.scrollY + window.innerHeight) window.scrollTo({ top: y - 90 });
     }
 
     function focusIndex(index) {
@@ -1772,16 +1821,40 @@
     return { setData, schedule, relayout, scrollToIndex, focusIndex, shows };
   }
 
+  // The size sliders over Gallery, Shuffle, On This Day and Artists, each kept for the next visit.
+  function sizeSlider(input, key, apply) {
+    try {
+      input.value = localStorage.getItem(key) || 100;
+    } catch { }
+    input.addEventListener("input", () => {
+      try {
+        localStorage.setItem(key, input.value);
+      } catch { }
+      apply();
+    });
+    return input;
+  }
+  const gallerySize = sizeSlider($("#gallery-size"), "gallerySize", () => grid.relayout());
+  const shuffleSize = sizeSlider($("#shuffle-size"), "shuffleSize", () => shuffleGrid.relayout());
+  const daySize = sizeSlider($("#day-size"), "daySize", () => dayShown.forEach((m) => m.grid.relayout()));
+  const artRowHeight = (slider) => ((phone.matches ? 170 : 220) * slider.value) / 100;
+  const sizeArtists = () => el.artists.style.setProperty("--artist-w", ((phone.matches ? 115 : 165) * artistSize.value) / 100 + "px");
+  const artistSize = sizeSlider($("#artist-size"), "artistSize", sizeArtists);
+  phone.addEventListener("change", sizeArtists);
+  sizeArtists();
+
   // The gallery grid holds one page; the viewer steps through every filtered work, across pages.
   const grid = makeVirtualGrid({
     container: el.grid,
     isActive: () => state.view === "gallery",
-    onOpen: (i, list, btn) => openViewer(pageStart + i, filtered, btn),
+    onOpen: (i, list, btn) => openViewer(pageStart + i, galleryCards, btn),
+    rowHeight: () => artRowHeight(gallerySize),
   });
   const shuffleGrid = makeVirtualGrid({
     container: el.shuffleGrid,
     isActive: () => state.view === "shuffle",
     onOpen: (i, list, btn) => openViewer(i, list, btn),
+    rowHeight: () => artRowHeight(shuffleSize),
   });
 
   // The week picker: Monday-to-Sunday weeks of the date posted on Twitter, newest first.
@@ -1817,7 +1890,8 @@
     const inRest = linked && picks.slice(SHUFFLE_PHONE_SIZE).some((it) => it === linked || (it.t && it.t === linked.t));
     shuffleList = picks
       .slice(0, phone.matches && !inRest ? SHUFFLE_PHONE_SIZE : SHUFFLE_SIZE)
-      .sort((a, b) => randomRank(a, seed) - randomRank(b, seed) || (a.f < b.f ? -1 : 1));
+      .sort((a, b) => randomRank(a, seed) - randomRank(b, seed) || (a.f < b.f ? -1 : 1))
+      .map(asCard);
     tweetLists.add(shuffleList);
     const n = shuffleList.length;
     $("#shuffle-count").textContent = `Showing ${plural(n, "shuffled artwork", "shuffled artworks")} from ${plural(n, "unique artist", "unique artists")}`;
@@ -2033,6 +2107,7 @@
       onOpen: (i, list, btn) => openViewer(m.start + i, dayList, btn),
       rowLimit: (total) => rowsToShow(total, m.opened),
       onMeasure: (left) => (more.hidden = !left),
+      rowHeight: () => artRowHeight(daySize),
     });
     const more = moreButton(() => {
       m.opened++;
@@ -2118,7 +2193,7 @@
       if (posted.getDate() !== day || posted < ON_THIS_DAY_FROM) continue;
       const month = localMonth(posted);
       if (!byMonth.has(month)) byMonth.set(month, []);
-      byMonth.get(month).push(it);
+      byMonth.get(month).push(asCard(it));
     }
     const months = [...byMonth.keys()].sort().reverse();
     dayShown = months.map(dayMonth);
@@ -2324,7 +2399,7 @@
     const srcs = it.e ? [it.e.thumb, it.e.full] : [thumbUrl(it)];
     const fits = (n) => (n._item === it || srcs.includes(n.getAttribute("src"))) && n.complete && n.naturalWidth && onScreen(n.getBoundingClientRect());
     if (img) return fits(img) ? img : null;
-    return [...document.querySelectorAll("main img")].find(fits) || null;
+    return [...document.querySelectorAll("main img")].find(fits) || null; // the Museum's stand-in names its work itself
   }
 
   // The card's rounded corners, which clip its picture from a parent.
@@ -2434,9 +2509,16 @@
       viewerReturnFocus = null;
       return;
     }
+    if (state.view === "hall-of-fame" && viewerBase === museumList && museum) {
+      leaveViewerEntry();
+      museum.goTo(viewerIndex); // opened by a link: the visitor arrives at the work
+      placeMuseumSpot(viewerIndex);
+      viewerReturnFocus = null;
+      return;
+    }
     const day = state.view === "onthisday" && viewerBase === dayList ? daySlot(viewerIndex) : null;
     const g =
-      state.view === "gallery" && viewerBase === filtered ? grid
+      state.view === "gallery" && viewerBase === galleryCards ? grid
         : state.view === "shuffle" && viewerBase === shuffleList ? shuffleGrid
           : state.view === "heatmap" && viewerBase === placeList ? placeGrid
             : day ? day.grid
@@ -2646,7 +2728,7 @@
       const b = tag.badge(it);
       if (b) el.viewerTags.append(b);
     }
-    el.viewerTags.append(badge(it.x.toUpperCase(), false));
+    if (!it._whole) el.viewerTags.append(badge(it.x.toUpperCase(), false));
     if (it.l) el.viewerTags.append(badge("Lost tweet", false, "badge-lost"));
     if (it.z) el.viewerTags.append(badge("X", false, "badge-hidden"));
 
@@ -2662,8 +2744,8 @@
       (it.t || it.y) && ["Posted", fmtPosted(it)],
       ["Added", fmtDate(it.d), true],
       it.t && ["Tweet ID", it.t, true],
-      it.t && ["Image", `#${it.i} in tweet`, true],
-      ["File", it._fn, true],
+      it.t && !it._whole && ["Image", `#${it.i} in tweet`, true],
+      !it._whole && ["File", it._fn, true],
       RATING_NAMES[it.r] && ["Danbooru rating", RATING_NAMES[it.r]],
     ].filter(Boolean));
 
@@ -2676,7 +2758,7 @@
       if (it.l) setLabel(el.viewerTweet, "View Artist Profile on Twitter ↗", "Profile ↗");
       else setLabel(el.viewerTweet, "View post on Twitter ↗", "Tweet ↗");
     }
-    el.viewerDownload.hidden = !canDownload(it);
+    el.viewerDownload.hidden = Boolean(it._whole) || !canDownload(it); // the pieces are the artist's files
     if (!el.viewerDownload.hidden) {
       el.viewerDownload.href = mediaUrl(it);
       el.viewerDownload.download = it.f;
@@ -2698,14 +2780,15 @@
   }
 
   // A dot under the picture for each image of a tweet with more than one, or each page of a bare or early comic, the shown one lit.
-  function renderPages(it, pages = (it.t && tweetPages.get(it.t)) || []) {
+  function renderPages(it, pages = viewerPages(it)) {
     const many = pages.length > 1;
+    const images = pages.filter((p) => !p._whole);
     el.viewerPages.hidden = !many;
     el.viewerPages.parentElement.classList.toggle("paged", many);
     if (many) el.viewerPages.setAttribute("aria-label", `Page ${pages.indexOf(it) + 1} of ${pages.length}`);
     // Under the heading, which image of the work this is.
-    el.viewerImageNo.hidden = !many;
-    if (many) el.viewerImageNo.textContent = `Image ${numberFmt.format(pages.indexOf(it) + 1)} of ${numberFmt.format(pages.length)}`;
+    el.viewerImageNo.hidden = !many || Boolean(it._whole);
+    if (many) el.viewerImageNo.textContent = `Image ${numberFmt.format(images.indexOf(it) + 1)} of ${numberFmt.format(images.length)}`;
     const hadFocus = el.viewerPages.contains(document.activeElement);
     shownPages = many ? pages : [];
     el.viewerPages.replaceChildren(
@@ -2746,8 +2829,15 @@
   // A tweet's images, when the viewer steps through them as one: on a list holding one card per tweet, or for
   // a comic anywhere. None otherwise.
   function bundledPages(it) {
+    const pages = viewerPages(it);
+    return tweetLists.has(viewerBase) || pages[0]?._whole || isComicTweet(pages) ? pages : [];
+  }
+
+  // A tweet's images as the viewer pages through them, after the whole picture where the list shows one.
+  function viewerPages(it) {
     const pages = (it?.t && tweetPages.get(it.t)) || [];
-    return tweetLists.has(viewerBase) || isComicTweet(pages) ? pages : [];
+    const whole = pages.length > 0 && pages.map((p) => wholes.get(p.f)).find((w) => w && viewerBase.includes(w));
+    return whole ? [whole, ...pages] : pages;
   }
 
   // A bundled tweet's slot: where its first card sits in the list.
@@ -2792,7 +2882,7 @@
   // Where a work's file sits in a list: its own slot, or on a list of tweets its tweet's slot. -1 when absent.
   function slotOf(list, file) {
     const i = list.findIndex((it) => it.f === file);
-    if (i >= 0 || !tweetLists.has(list)) return i;
+    if (i >= 0 || !(tweetLists.has(list) || pieceOf.has(file))) return i;
     const t = itemByFile.get(file)?.t;
     return t ? list.findIndex((it) => it.t === t) : -1;
   }
@@ -2887,8 +2977,8 @@
       showGallery(all);
     }
     // The close handler scrolls back to this work in the new list.
-    viewerList = viewerBase = filtered;
-    viewerIndex = filtered.indexOf(it);
+    viewerList = viewerBase = galleryCards;
+    viewerIndex = slotOf(galleryCards, it.f);
     closeViewer(); // the new view has its own entry, so closing keeps it
   }
   // "All N works" means all of them.
@@ -4484,7 +4574,8 @@
   // Filters and orders the artists, then shows the first page.
   function renderArtists() {
     const q = el.artistQ.value.trim().toLowerCase().replace(/^@/, "");
-    let list = [...artistStats.values()];
+    const listed = [...artistStats.values()].filter(inLookup);
+    let list = listed;
     if (q) list = list.filter((a) => a.key.includes(q) || a.formers.some((old) => old.includes(q)));
     const range = FOLLOWER_RANGES[el.artistFollowers.value];
     if (range) list = list.filter((a) => a.followers != null && a.followers >= range[0] && a.followers < range[1]);
@@ -4508,7 +4599,7 @@
                 ? artistRank(a.key, artistSeed) - artistRank(b.key, artistSeed) || (a.key < b.key ? -1 : 1)
                 : b.count - a.count || (a.key < b.key ? -1 : 1)
     );
-    el.artistCount.textContent = plural(list.length === artistStats.size ? totalArtists() : list.length, "artist", "artists");
+    el.artistCount.textContent = plural(list.length === listed.length ? totalArtists() - (artistStats.size - listed.length) : list.length, "artist", "artists");
     artistList = list;
     artistPage = 1;
     renderArtistPage();
@@ -4536,6 +4627,12 @@
     return pic;
   }
 
+  const shortFmt = new Intl.NumberFormat("en", { notation: "compact", maximumSignificantDigits: 2 }); // 9.1K, 420K
+  const STAT_ICONS = {
+    followers: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+    works: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>',
+    likes: '<path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7Z"/>',
+  };
   function artistRow(a) {
     const li = document.createElement("li");
     const btn = document.createElement("button");
@@ -4547,31 +4644,26 @@
     img.decoding = "async";
     img.className = "artist-cover";
     img.src = thumbUrl(a.cover);
-    const text = document.createElement("span");
-    text.className = "artist-text";
     const name = document.createElement("span");
     name.className = "artist-name";
-    name.textContent = "@" + a.handle;
-    text.append(name);
-    if (a.followers != null) {
-      const fo = document.createElement("span");
-      fo.className = "artist-followers";
-      fo.textContent = `${fmtLikes(a.followers)} ${a.followers === 1 ? "follower" : "followers"}`;
-      text.append(fo);
-    }
+    name.textContent = name.title = "@" + a.handle;
     const who = document.createElement("span");
     who.className = "artist-who";
-    who.append(profilePicture(a.key), text);
+    who.append(profilePicture(a.key), name);
     const stats = document.createElement("span");
     stats.className = "artist-stats";
-    const count = document.createElement("span");
-    count.textContent = plural(a.count, "work", "works");
-    stats.append(count);
-    if (a.likes > 0) {
-      const likes = document.createElement("span");
-      likes.textContent = `♥ ${totalFmt.format(a.likes)}`;
-      stats.append(likes);
-    }
+    const stat = (icon, text, label) => {
+      const s = document.createElement("span");
+      s.title = label;
+      s.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>`;
+      s.append(text);
+      stats.append(s);
+    };
+    if (a.followers != null) stat(STAT_ICONS.followers, shortFmt.format(a.followers), "Followers");
+    stat(STAT_ICONS.works, numberFmt.format(a.count), "Works");
+    if (a.likes > 0) stat(STAT_ICONS.likes, shortFmt.format(a.likes), "Likes");
+    btn.setAttribute("aria-label", [`@${a.handle}`, a.followers != null && plural(a.followers, "follower", "followers"),
+      plural(a.count, "work", "works"), a.likes > 0 && plural(a.likes, "like", "likes")].filter(Boolean).join(", "));
     btn.append(img, who, stats);
     btn.addEventListener("click", () => openArtist(a));
     li.append(btn);
@@ -4649,6 +4741,7 @@
   // let sparkFrame = 0;
   //
   // function sparkle(x, y) {
+  //   if (state.view === "hall-of-fame") return;
   //   sparkCanvas.width = innerWidth;
   //   sparkCanvas.height = innerHeight;
   //   for (let i = 0; i < 36; i++) {
@@ -4678,6 +4771,178 @@
   //   }
   //   if (sparks.length) sparkFrame = requestAnimationFrame(drawSparks);
   // }
+
+  // ---------- Museum ----------
+  // The works of data/museum.json (tools/build_museum.py), each artist's most liked and a few more, hung in a 3D corridor. The walk
+  // starts at the last of them and ends before the most liked. museum.js and three.js load when the page first opens.
+  let museum = null;
+  let museumList = []; // in walking order
+  let museumLoops = new Set(); // files of the videos, which play in their frames
+  let museumCuts = new Set(); // those with a short moment of their own for the wall
+  let museumPages = {}; // file -> the files of its post's other pictures
+  let museumRequest = null;
+  let museumAt = 0; // how far along its scroll the walk was last left, 0 to 1
+  const scrollRoom = () => document.documentElement.scrollHeight - document.documentElement.clientHeight; // innerHeight is off while a phone turns
+  window.addEventListener("scroll", () => {
+    if (state.view === "hall-of-fame" && scrollRoom() > 0) museumAt = window.scrollY / scrollRoom();
+  }, { passive: true });
+  // Upright, a phone cuts the side walls off, so the hall waits behind a request to turn it (.museum-turn has the same query).
+  const uprightPhone = matchMedia("(orientation: portrait) and (pointer: coarse)");
+  const returnToMuseum = () => {
+    barTurn = null;
+    topbar.classList.remove("recalled");
+    window.scrollTo({ top: museumAt * scrollRoom(), behavior: "instant" });
+  };
+  // On the walk the top bar is away; a clear scroll back recalls it, and scrolling on sends it off again.
+  let barTurn = null; // the scroll position the visitor last turned round at; null after a jump
+  let lastWalkY = 0;
+  window.addEventListener("scroll", () => {
+    if (state.view !== "hall-of-fame") return;
+    const y = window.scrollY, recalled = topbar.classList.contains("recalled");
+    const jumped = barTurn === null || Math.abs(y - lastWalkY) > window.innerHeight / 2; // to another work
+    lastWalkY = y;
+    if (jumped) barTurn = y;
+    else barTurn = recalled ? Math.min(barTurn, y) : Math.max(barTurn, y);
+    if (!jumped && Math.abs(y - barTurn) <= (recalled ? 8 : 120)) return;
+    topbar.classList.toggle("recalled", !jumped && !recalled);
+    barTurn = y;
+  }, { passive: true });
+  // A mouse at the top of the walk brings the bar down, until it leaves the bar and its open menu.
+  const pointAtBar = (on) => {
+    if (on === topbar.classList.contains("pointed")) return;
+    topbar.classList.toggle("pointed", on);
+    if (!on) setMoreMenu(false);
+  };
+  window.addEventListener("pointermove", (e) => {
+    if (e.pointerType !== "mouse") return;
+    pointAtBar(state.view === "hall-of-fame" && (e.clientY < topbar.offsetHeight || topbar.contains(e.target)));
+  }, { passive: true });
+  document.documentElement.addEventListener("pointerleave", () => pointAtBar(false));
+  uprightPhone.addEventListener("change", () => { // turned, the walk is another length on the page
+    if (state.view === "hall-of-fame") returnToMuseum();
+  });
+  let museumStarted = false;
+  const museumPicture = (it) => "museum/" + encodeURIComponent(it.f) + ".webp";
+  const museumGrid = makeVirtualGrid({
+    container: $("#museum-grid"),
+    isActive: () => state.view === "hall-of-fame" && !$("#museum-grid").hidden,
+    onOpen: (i, list, btn) => openViewer(i, list, btn),
+  });
+
+  function loadMuseum() {
+    museumRequest ||= fetch(dataUrl("data/museum.json"))
+      .then((res) => {
+        if (!res.ok) throw new Error(res.status + " " + res.statusText);
+        return res.json();
+      })
+      .then(({ works, loops = [], cuts = [], pages = {} }) => {
+        museumPages = pages;
+        museumLoops = new Set(loops);
+        museumCuts = new Set(cuts);
+        museumList = works.map((f) => itemByFile.get(f)).filter(Boolean).reverse();
+        tweetLists.add(museumList);
+        return museumList;
+      })
+      .catch((err) => {
+        console.error(err);
+        museumRequest = null;
+        return [];
+      });
+    return museumRequest;
+  }
+
+  // Lays the work's picture, unseen, over its frame, for a viewer opened by a link to fly it back to.
+  function placeMuseumSpot(index) {
+    const box = $("#museum-spot");
+    const { img, left, top, width, height } = museum.spot(index);
+    box.replaceChildren();
+    if (!img) return box;
+    img._item = museumList[index];
+    Object.assign(box.style, { left: left + "px", top: top + "px", width: width + "px", height: height + "px" });
+    box.append(img);
+    return box;
+  }
+
+  async function openMuseum() {
+    if (museumStarted || !items.length) return;
+    museumStarted = true;
+    const loading = $("#museum-loading");
+    const bar = loading.querySelector(".museum-bar");
+    const progress = (share) => {
+      bar.firstElementChild.style.transform = `scaleX(${share})`;
+      bar.setAttribute("aria-valuenow", Math.round(share * 100));
+    };
+    loading.hidden = false;
+    progress(0.05);
+    const list = await loadMuseum();
+    if (!list.length) {
+      museumStarted = false;
+      loading.hidden = true;
+      return;
+    }
+    const section = $("#museum-walk"); // an element named as the address's #hall-of-fame would draw the browser to its top
+    section.style.setProperty("--works", list.length);
+    try {
+      const { startMuseum } = await import("./museum.js?v=20261229-06");
+      progress(0.15);
+      museum = await startMuseum({
+        canvas: $("#museum-canvas"),
+        inSight: loading,
+        section,
+        works: list.map((it) => ({
+          w: it.w,
+          h: it.h,
+          label: "@" + it.a,
+          urls: [museumPicture(it), thumbUrl(it)],
+          loop: museumLoops.has(it.f) ? "museum/" + encodeURIComponent(it.f) + ".mp4" : "",
+          wallLoop: museumCuts.has(it.f) ? "museum/" + encodeURIComponent(it.f) + ".wall.mp4" : "",
+          inHand: it.s >= LOOP_UNDER && !museumCuts.has(it.f), // a longer video waits to be held
+          pages: (museumPages[it.f] || []).map((f) => itemByFile.get(f)).filter(Boolean)
+            .map((p) => ({ w: p.w, h: p.h, urls: [museumPicture(p), thumbUrl(p)] })),
+        })),
+        calm: reduceMotion,
+        dark: currentTheme() === "dark",
+        isPaused: () => el.viewer.open || uprightPhone.matches,
+        onHold: (held) => {
+          document.documentElement.classList.toggle("museum-holding", held);
+        },
+        onPage: (page, count) => {
+          $("#museum-page").hidden = count < 2;
+          $("#museum-page").textContent = `${page} / ${count}`;
+        },
+        onEnd: (ended) => section.classList.toggle("ended", ended),
+        onProgress: (share) => progress(0.15 + share * 0.85),
+      });
+      museum.setTheme(currentTheme() === "dark"); // it may have changed meanwhile
+    } catch (err) {
+      console.error(err);
+      section.hidden = true;
+      $("#museum-grid").hidden = false;
+      museumGrid.setData(list);
+      return;
+    }
+    // The works as buttons, out of sight, so the Tab key walks from one to the next and Enter takes it off the wall.
+    $("#museum-names").replaceChildren(...list.map((it, i) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = cardLabel(it);
+      b.addEventListener("focus", () => museum.goTo(i));
+      b.addEventListener("click", () => museum.toggle(i));
+      return b;
+    }));
+    $("#museum-canvas").classList.add("ready");
+  }
+
+  // Back to the start of the walk, through a moment of dark.
+  $("#museum-restart").addEventListener("click", async () => {
+    const canvas = $("#museum-canvas");
+    const fade = (from, to) => canvas.animate({ opacity: [from, to] }, { duration: reduceMotion.matches ? 0 : 350, fill: "forwards" });
+    const out = fade(1, 0);
+    await out.finished;
+    if (state.view === "hall-of-fame") museum.goTo(-1);
+    await fade(0, 1).finished;
+    canvas.getAnimations().forEach((a) => a.cancel());
+  });
 
   // ---------- Emotes ----------
   // One block per artist, all on the page, each with its own credit line, download button and pages, and a button per
@@ -5082,7 +5347,6 @@
   let placeList = []; // those on the page
   const DOT_SIZE = 3.5; // the radius of a small country's dot, on the whole map
   const PLACE_ARTISTS = 10; // the most liked artists of a place, shown above its works
-  const heatPhone = window.matchMedia("(max-width: 640px)"); // the map zooms to a picked region here only
   let heatWorld = null; // the shapes' file: its size and the regions' zooms
   let heatZoom = ""; // the region the map is zoomed to
   let heatZoomFrame = 0;
@@ -5117,31 +5381,36 @@
     });
   }
 
+  // A country's flag and name, or a region's name; a few countries have no flag.
+  function flagName(place) {
+    if (!place.flag) return [place.name];
+    const flag = new Image(20, 15);
+    flag.className = "heat-flag";
+    flag.alt = "";
+    flag.loading = "lazy";
+    flag.src = `flags/${place.flag}.webp`;
+    return [flag, place.name];
+  }
+
+  // The place, then what is counted.
+  function placeLabel(place, count) {
+    const n = document.createElement("span");
+    n.className = "heat-count";
+    n.textContent = numberFmt.format(count);
+    return [...flagName(place), n];
+  }
+
   function placeButton(place, className) {
     const b = document.createElement("button");
     b.type = "button";
     b.className = className;
     b.dataset.place = place.name;
-    const count = document.createElement("span");
-    count.textContent = numberFmt.format(heatCount(place));
-    b.append(place.name, count);
+    b.append(...placeLabel(place, heatCount(place)));
     return b;
   }
 
-  function drawHeatmap(world, locations) {
-    const names = new Map(); // every name X may use, lowercased -> the country's name here
-    for (const c of world.countries) for (const n of [c.n, ...(c.x || [])]) names.set(n.toLowerCase(), c.n);
-    const places = new Map();
-    for (const it of items) {
-      const based = locations[it._al];
-      if (typeof based !== "string" || COMIC_DUBBERS.has(it._al)) continue;
-      const country = names.get(based.toLowerCase());
-      const name = country || based;
-      if (!places.has(name)) places.set(name, { name, country: !!country, works: [], artists: new Set() });
-      places.get(name).works.push(it);
-      places.get(name).artists.add(it._al);
-    }
-
+  // A map of the world whose countries with works can be shaded, noting each country's and region's shapes in areas.
+  function worldMap(world, places, areas) {
     const svg = svgEl("svg", { viewBox: `0 0 ${world.w} ${world.h}`, "aria-hidden": "true" });
     const dots = [];
     for (const c of world.countries) {
@@ -5153,12 +5422,40 @@
         shapes.push(svgEl("circle", { ...land, cx: c.c[0], cy: c.c[1], r: DOT_SIZE }));
         dots.push(shapes[1]);
       }
-      for (const area of [c.n, ...c.r]) placeAreas.set(area, [...(placeAreas.get(area) || []), ...shapes]);
+      for (const area of [c.n, ...c.r]) areas.set(area, [...(areas.get(area) || []), ...shapes]);
     }
     svg.append(...dots); // above every country
-    $("#heat-map").prepend(svg);
+    return svg;
+  }
+
+  const heatShade = (steps, count) => `heat-${steps.findLastIndex((min) => count >= min) + 1}`;
+
+  function heatLegend(steps) {
+    return steps.map((min, i) => {
+      const li = document.createElement("li");
+      li.className = `heat-${i + 1}`;
+      li.textContent = i + 1 < steps.length ? min : `${min}+`; // under the start of its shade
+      return li;
+    });
+  }
+
+  function drawHeatmap(world, locations) {
+    const names = new Map(); // every name X may use, lowercased -> the country's name here
+    for (const c of world.countries) for (const n of [c.n, ...(c.x || [])]) names.set(n.toLowerCase(), c);
+    const places = new Map();
+    for (const it of items) {
+      const based = locations[it._al];
+      if (typeof based !== "string" || COMIC_DUBBERS.has(it._al)) continue;
+      const country = names.get(based.toLowerCase());
+      const name = country?.n || based;
+      if (!places.has(name)) places.set(name, { name, country: !!country, flag: country?.f, works: [], artists: new Set() });
+      places.get(name).works.push(it);
+      places.get(name).artists.add(it._al);
+    }
+    $("#heat-map").prepend(worldMap(world, places, placeAreas));
     heatWorld = world;
     heatPlaces = places;
+    drawFilm();
   }
 
   // Shades the map and orders the places by what the page counts, unless they already are.
@@ -5169,18 +5466,14 @@
     for (const b of $("#heat-by").children) b.setAttribute("aria-pressed", String(b.value === state.heatBy));
     const steps = HEAT_STEPS[state.heatBy];
     for (const n of document.querySelectorAll("#heat-map svg [data-place]")) {
-      const count = heatCount(heatPlaces.get(n.dataset.place));
-      n.setAttribute("class", `heat-${steps.findLastIndex((min) => count >= min) + 1}`);
+      n.setAttribute("class", heatShade(steps, heatCount(heatPlaces.get(n.dataset.place))));
     }
-    $("#heat-legend").replaceChildren(...steps.map((min, i) => {
-      const li = document.createElement("li");
-      li.className = `heat-${i + 1}`;
-      li.textContent = i + 1 < steps.length ? min : `${min}+`; // under the start of its shade
-      return li;
-    }));
+    $("#heat-legend").replaceChildren(...heatLegend(steps));
     const ranked = [...heatPlaces.values()].sort((a, b) => heatCount(b) - heatCount(a) || nameCollator.compare(a.name, b.name));
-    $("#heat-countries").replaceChildren(...ranked.filter((p) => p.country).map((p) => {
+    const countries = ranked.filter((p) => p.country);
+    $("#heat-countries").replaceChildren(...countries.map((p) => {
       const li = document.createElement("li");
+      li.style.setProperty("--share", heatCount(p) / heatCount(countries[0]));
       li.append(placeButton(p, "heat-row"));
       return li;
     }));
@@ -5196,7 +5489,7 @@
   // Moves the map to a region, or back to the world without one. The picture keeps its shape, so the page doesn't move.
   function zoomMap(region = "") {
     const { w, h, zoom } = heatWorld;
-    heatZoom = heatPhone.matches && zoom[region] ? region : "";
+    heatZoom = zoom[region] ? region : "";
     $("#heat-world").hidden = !heatZoom;
     let to = [0, 0, w, h];
     if (heatZoom) {
@@ -5220,7 +5513,6 @@
     step(start);
   }
   $("#heat-world").addEventListener("click", () => zoomMap());
-  heatPhone.addEventListener("change", () => heatWorld && zoomMap());
 
   // The place's artists with the most likes in all; each opens their works in the Gallery.
   function renderPlaceArtists(place) {
@@ -5294,7 +5586,7 @@
     state.place = name;
     renderPlace();
     writeUrl(undefined, true);
-    if (heatPhone.matches && !heatPlaces.get(name).country) return zoomMap(name); // stays at the map, to pick a country
+    if (!heatPlaces.get(name).country) return zoomMap(name); // stays at the map, to pick a country
     $("#place").scrollIntoView({ behavior: reduceMotion.matches ? "auto" : "smooth" });
   });
 
@@ -5319,16 +5611,135 @@
     const place = e.pointerType === "touch" ? null : heatPlaces?.get(e.target.closest("[data-place]")?.dataset.place);
     tip.hidden = !place;
     if (!place) return;
-    tip.querySelector("strong").textContent = place.name;
+    const name = tip.querySelector("strong");
+    if (name.textContent !== place.name) name.replaceChildren(...flagName(place));
     tip.querySelector(".heat-tip-works").textContent = numberFmt.format(place.works.length);
     tip.querySelector(".heat-tip-artists").textContent = numberFmt.format(place.artists.size);
     const box = e.currentTarget.getBoundingClientRect();
     const x = e.clientX - box.left;
     const left = x + 16 + tip.offsetWidth > box.width ? x - 16 - tip.offsetWidth : x + 16;
     tip.style.left = `${Math.max(0, left)}px`;
-    tip.style.top = `${Math.min(e.clientY - box.top + 16, box.height - tip.offsetHeight)}px`;
+    tip.style.top = `${Math.max(0, Math.min(e.clientY - box.top + 16, box.height - tip.offsetHeight))}px`;
   });
   $("#heat-map").addEventListener("pointerleave", () => ($("#heat-tip").hidden = true));
+
+  // The film under the heatmap: a second map that plays Malfoid's first weeks by the hour, on the site's clock. It counts the
+  // works posted up to the hour it shows, earlier ones from its first hour on.
+  const FILM_FROM = Date.parse("2026-09-21T00:00+10:00");
+  const FILM_LAST = (Date.parse("2026-11-01T00:00+11:00") - FILM_FROM) / 36e5 - 1;
+  const FILM_HOUR_MS = 22; // how long an hour lasts
+  const FILM_GLOW_MS = 900; // a country's glow, which ends before the next one starts, so none flickers
+  const FILM_RANK_MS = 150; // how often the list is put in order while it plays
+  const filmHourFmt = new Intl.DateTimeFormat("en-US", { timeZone: TIMEZONE, month: "short", day: "numeric", hour: "numeric" });
+  let filmCountries = []; // {name, totals: works by each hour, shapes, row, glowed}
+  let filmHour = 0;
+  let filmFrame = 0; // the animation frame while it plays
+  let filmRanked = 0; // when the list was last put in order
+
+  function drawFilm() {
+    const areas = new Map();
+    $("#film-map").append(worldMap(heatWorld, heatPlaces, areas));
+    filmCountries = [...heatPlaces.values()].filter((p) => p.country).map((place) => {
+      const totals = new Array(FILM_LAST + 1).fill(0);
+      for (const it of place.works) {
+        const hour = Math.max(0, Math.floor(((it.p || it.d) - FILM_FROM) / 36e5));
+        if (hour <= FILM_LAST) totals[hour]++;
+      }
+      for (let h = 1; h <= FILM_LAST; h++) totals[h] += totals[h - 1];
+      const row = document.createElement("li");
+      row.className = "heat-row";
+      row.append(...placeLabel(place, 0));
+      return { name: place.name, totals, shapes: areas.get(place.name), row, glowed: 0 };
+    });
+    $("#film-legend").append(...heatLegend(HEAT_STEPS.works));
+    $("#film-hour").max = FILM_LAST;
+    showFilmHour(0);
+  }
+
+  function showFilmHour(hour) {
+    filmHour = hour;
+    for (const c of filmCountries) {
+      const shade = heatShade(HEAT_STEPS.works, c.totals[hour]);
+      if (!c.shapes[0].classList.contains(shade)) for (const n of c.shapes) n.setAttribute("class", shade);
+    }
+    const label = filmHourFmt.format(FILM_FROM + hour * 36e5);
+    const slider = $("#film-hour");
+    slider.value = hour;
+    slider.setAttribute("aria-valuetext", label);
+    slider.style.setProperty("--at", hour / FILM_LAST);
+    $("#film-date").textContent = label;
+    if (!filmFrame || performance.now() - filmRanked > FILM_RANK_MS) rankFilm();
+  }
+
+  // Counts the countries and puts their list in order; while the film plays, the rows slide to their new ranks.
+  function rankFilm() {
+    filmRanked = performance.now();
+    const count = (c) => c.totals[filmHour];
+    const ranked = [...filmCountries].sort((a, b) => count(b) - count(a) || nameCollator.compare(a.name, b.name));
+    const moving = filmFrame && !reduceMotion.matches ? ranked.filter((c) => !c.row.hidden) : [];
+    const before = moving.map((c) => c.row.getBoundingClientRect().top);
+    for (const c of ranked) {
+      c.row.style.setProperty("--share", count(c) / count(ranked[0]));
+      c.row.lastChild.textContent = numberFmt.format(count(c));
+      c.row.hidden = !count(c);
+    }
+    const list = $("#film-countries");
+    if (ranked.some((c, i) => list.children[i] !== c.row)) list.append(...ranked.map((c) => c.row));
+    for (const c of moving) for (const a of c.row.getAnimations()) a.cancel();
+    const slides = moving.map((c, i) => before[i] - c.row.getBoundingClientRect().top);
+    moving.forEach((c, i) => {
+      if (slides[i]) c.row.animate({ transform: [`translateY(${slides[i]}px)`, "none"] }, { duration: 300, easing: "ease-out" });
+    });
+  }
+
+  // Lights up the countries with works posted after one hour, up to another.
+  function glowFilm(after, upTo) {
+    if (reduceMotion.matches) return;
+    const now = performance.now();
+    for (const c of filmCountries) {
+      if (c.totals[after] === c.totals[upTo] || now - c.glowed < FILM_GLOW_MS) continue;
+      c.glowed = now;
+      for (const n of c.shapes) n.animate({ fill: ["var(--text)", getComputedStyle(n).fill] }, { duration: FILM_GLOW_MS, easing: "ease-out" });
+    }
+  }
+
+  function stopFilm() {
+    if (!filmFrame) return;
+    cancelAnimationFrame(filmFrame);
+    filmFrame = 0;
+    $("#film-play").setAttribute("aria-label", "Play");
+    rankFilm();
+  }
+
+  // Plays from the hour it shows, or from the start once it has ended.
+  function playFilm() {
+    const from = filmHour === FILM_LAST ? 0 : filmHour;
+    showFilmHour(from);
+    const start = performance.now();
+    const step = (now) => {
+      if (state.view !== "heatmap") return stopFilm();
+      const before = filmHour;
+      const hour = Math.min(FILM_LAST, from + Math.max(0, Math.floor((now - start) / FILM_HOUR_MS)));
+      if (hour !== before) {
+        showFilmHour(hour);
+        glowFilm(before, hour);
+      }
+      if (hour === FILM_LAST) return stopFilm();
+      filmFrame = requestAnimationFrame(step);
+    };
+    filmFrame = requestAnimationFrame(step);
+    $("#film-play").setAttribute("aria-label", "Pause");
+  }
+
+  $("#film-play").addEventListener("click", () => {
+    if (filmFrame) stopFilm();
+    else if (filmCountries.length) playFilm();
+  });
+  $("#film-hour").addEventListener("input", (e) => {
+    const hour = +e.target.value; // read first: stopping leaves the film where it was
+    stopFilm();
+    if (filmCountries.length) showFilmHour(hour);
+  });
 
   // Home carries the stats line, whose "i" opens and closes its coverage note; the choice lasts for the browser tab's visit.
   // Every other page drops the line and shows its note outright. The main site's Gallery, Artists, Shuffle and On This Day have none.
@@ -5384,8 +5795,10 @@
       loadVocaloid();
       scheduleRail();
     }
+    if (state.view === "hall-of-fame") openMuseum();
     if (state.view === "heatmap") openHeatmap();
     else placeGrid.schedule();
+    museumGrid.schedule();
     if (state.view === "gallery") {
       grid.relayout();
       showKind();
@@ -5429,7 +5842,7 @@
     if (e.target === hallSoon && !inside) hallSoon.close();
   });
   function holdHall() {
-    if (adminView || location.hash !== "#hall-of-fame") return false;
+    if (adminView || state.view !== "hall-of-fame") return false;
     state.view = DEFAULT_VIEW;
     writeUrl();
     hallSoon.showModal();
@@ -5464,14 +5877,23 @@
     if (state.view === "shuffle") renderShuffle();
     if (state.view === "onthisday") renderOnThisDay();
     showView();
+    if (state.view === "hall-of-fame" && viewBefore !== "hall-of-fame") {
+      const at = museumAt;
+      returnToMuseum();
+      requestAnimationFrame(() => { // the browser's own idea of the place comes in between
+        museumAt = at;
+        returnToMuseum();
+      });
+    }
 
     const list =
       state.view === "shuffle" ? shuffleList
         : state.view === "onthisday" ? dayList
           : state.view === "timeline" ? tlView.list
-            : state.view === "heatmap" ? placeList
-              : state.view === "gallery" ? filtered
-                : null;
+            : state.view === "hall-of-fame" ? museumList
+              : state.view === "heatmap" ? placeList
+                : state.view === "gallery" ? galleryCards
+                  : null;
     const idx = work && list ? slotOf(list, work) : -1;
     if (idx >= 0) {
       if (state.view === "gallery") {
@@ -5503,9 +5925,11 @@
     a.addEventListener("click", (e) => {
       e.preventDefault();
       if (a.dataset.view === "hall-of-fame" && !adminView) return hallSoon.showModal();
+      const returning = a.dataset.view === "hall-of-fame" && state.view !== "hall-of-fame";
       enterView(a.dataset.view || DEFAULT_VIEW);
       writeUrl(undefined, true);
-      window.scrollTo({ top: 0 });
+      if (returning) returnToMuseum();
+      else window.scrollTo({ top: 0 });
     });
   }
 
@@ -5524,6 +5948,7 @@
       // Private mode or blocked storage: the choice just won't persist.
     }
     labelTheme();
+    museum?.setTheme(next === "dark");
   }
   // The new theme spreads out in a circle from the switch, where the browser can animate the change.
   themeBtn.addEventListener("click", () => {
@@ -5765,7 +6190,8 @@
     el.q.blur(); // closes the suggestions, and the box stays ready for the next search
     el.q.focus();
   });
-  attachSuggest(el.artistQ, el.artistSuggest, artistSuggestions, openArtist);
+  attachSuggest(el.artistQ, el.artistSuggest, (text) =>
+    artistSuggestions(text, Infinity).filter(inLookup).slice(0, SUGGEST_MAX), openArtist);
 
   el.likes.addEventListener("change", () => {
     state.likes = el.likes.value;
@@ -5978,6 +6404,8 @@
       e.preventDefault();
       (state.view === "artists" ? el.artistQ : el.q).focus();
     }
+    // A stray press would throw the visitor to an end of the walk.
+    if ((e.key === "Home" || e.key === "End") && state.view === "hall-of-fame") e.preventDefault();
   });
 
   // ---------- Boot ----------
@@ -6049,6 +6477,11 @@
       tweetPages.get(it.t).push(it);
     }
     for (const pages of tweetPages.values()) pages.sort((a, b) => a.i - b.i || byFile(a, b));
+    for (const it of items) {
+      if (!it.ps?.every((f) => itemByFile.has(f))) continue;
+      wholes.set(it.f, Object.assign(Object.create(it), { _whole: true, w: it.jw, h: it.jh }));
+      for (const f of it.ps.slice(1)) pieceOf.set(f, it.f);
+    }
     for (const tag of TAGS) tag.apply();
     if (data.releaseBase && isSafeUrl(data.releaseBase)) releaseBase = data.releaseBase;
     const followers = data.followers || {};
@@ -6066,13 +6499,14 @@
       const s = artistStats.get(it._al);
       if (!s) {
         const fo = followers[it._al] ?? null;
-        artistStats.set(it._al, { key: it._al, handle: it.a, count: 1, latest: it.d, cover: null, followers: fo, gone: gone.has(it._al), booru: booruTags[it._al] || "", formers: [], likes: 0, likedTweets: new Set() });
+        artistStats.set(it._al, { key: it._al, handle: it.a, count: 1, latest: it.d, cover: null, followers: fo, gone: gone.has(it._al), booru: booruTags[it._al] || "", formers: [], likes: 0, likedTweets: new Set(), hasVideo: false });
       }
       else {
         s.count++;
         if (it.d > s.latest) s.latest = it.d;
       }
       const stats = artistStats.get(it._al);
+      if (isVideo(it)) stats.hasVideo = true;
       if (it._ao && !stats.formers.includes(it._ao)) stats.formers.push(it._ao);
       // Total likes: images from one tweet share its count, so each tweet is counted once.
       if (it.v != null && it.t && !stats.likedTweets.has(it.t)) {
@@ -6112,8 +6546,9 @@
         state.view === "shuffle" ? shuffleList
           : state.view === "onthisday" ? dayList
             : state.view === "timeline" ? tlView.list
-              : state.view === "heatmap" ? await openHeatmap()
-                : filtered;
+              : state.view === "hall-of-fame" ? await loadMuseum()
+                : state.view === "heatmap" ? await openHeatmap()
+                  : galleryCards;
       const idx = slotOf(list, workParam);
       if (idx >= 0) {
         if (state.view === "gallery") {

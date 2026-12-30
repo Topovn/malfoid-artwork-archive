@@ -1,0 +1,197 @@
+#!/usr/bin/env python3
+"""Hang the Museum page: the most liked work of each artist (more for those in FRAMES), where it has MIN_LIKES likes or more.
+
+Reads the like counts in the manifests, so it runs after build_malfoid_gallery.py, and writes, for each copy of the site
+(see tools/site_paths.py):
+    data/museum.json      {"works": [filenames, most liked first], "loops": [the videos among them],
+                          "pages": {filename: [the other pictures of its post and those of MORE_PAGES, which a visitor turns to]}}
+    museum/<file>.webp    each work at a size that holds up on a wall seen from close by
+    museum/<file>.mp4     a small silent copy of each video, which plays over and over in its frame: the short ones on
+                          the wall, the others once a visitor holds them (docs/app.js decides)
+    museum/<file>.wall.mp4  the moment of a video in WALL_CUTS, for the wall ("cuts" in museum.json lists these videos)
+The full copy's list also has the hidden artists' works; only the pictures the public copy lacks are kept there, and
+tools/serve.py finds the rest in docs/. The H folder's works, lost tweets and the artists in LEFT_OUT never hang. Videos of LONG_VIDEO seconds
+or more are left out, as on the home shelves.
+
+3D pictures can only be drawn from the site's own files, so these can't come from the originals on GitHub Releases.
+A work whose original is missing keeps the picture it has, else the page shows its thumbnail.
+
+Usage:
+    python3 tools/build_museum.py
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+from collections import Counter
+from pathlib import Path
+
+from PIL import Image, ImageOps
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from build_malfoid_gallery import ANIMATED_EXTS, LOST_DIR, MAIN_SRC, VIDEO_EXTS, video_frame, video_seconds  # noqa: E402
+from site_paths import FULL_SITE, PUBLIC_SITE  # noqa: E402
+
+MIN_LIKES = 100_000
+LEFT_OUT = {"qiandaiyiyu", "yosio_re", "yujacha24", "zirraunlimited"}  # lowercase handles the owner keeps off the walls
+FRAMES = {"kurenaizv2": 5, "masoq095": 2, "vanillanighttt": 2}  # lowercase handle -> how many works the owner hangs; one for everyone else
+# Hung picture -> pictures of the artist's other posts the owner adds to its pages, after those of its own post.
+MORE_PAGES = {"yunayuispink-2106879066737627403-01.png": ["yunayuispink-2107018089489719625-01.png"]}
+# Picture that earned a frame -> the pictures of a corrected repost that hang there, the first on the wall and the others as
+# its only pages. The frame keeps its place by the first post's likes.
+STAND_INS = {"vanillanighttt-2107604688208339192-01.jpg": ["vanillanighttt-2108873856823992416-01.jpg",
+                                                           "vanillanighttt-2108873856823992416-02.jpg"]}
+# Video -> (first frame, frames) of the moment that plays over and over on the wall; the full video plays in the hand.
+# harikyon_DZS also posted this moment alone as a portrait GIF (2108913303313436735). The video opens with the same
+# drawings, so the cut comes from there and fits the video's frame.
+WALL_CUTS = {"harikyon_DZS-2108616639994331400-01.mp4": (4, 19)}
+CUT_ROUNDS = 10  # times the moment repeats in its file, so the player starts over less often
+LONG_VIDEO = 30  # seconds, as in docs/app.js
+MAX_SIDE = 2000  # a held picture fills a phone's or a 4K screen
+LOOP_SIDE = 960
+QUALITY = 82
+
+
+def museum_works(items: list[dict], stand_ins: dict[str, list[str]] = STAND_INS) -> list[str]:
+    """Filenames of the most liked work of each artist, or as many as FRAMES gives them, most liked first.
+
+    A tweet stands for its first image, or for the one in STAND_INS while that is on the site.
+    """
+    tweets: dict[str, dict] = {}
+    for it in items:
+        if (it.get("v") or 0) < MIN_LIKES or not it["t"] or it.get("j") or it.get("l"):
+            continue
+        if it.get("s", 0) >= LONG_VIDEO or it["a"].lower() in LEFT_OUT:
+            continue
+        if it["t"] not in tweets or it["i"] < tweets[it["t"]]["i"]:
+            tweets[it["t"]] = it
+    there = {it["f"] for it in items}
+    works: list[str] = []
+    hung: Counter[str] = Counter()
+    for it in sorted(tweets.values(), key=lambda it: (-it["v"], it["f"])):
+        artist = it["a"].lower()
+        if hung[artist] < FRAMES.get(artist, 1):
+            hung[artist] += 1
+            stand_in = stand_ins.get(it["f"], [it["f"]])[0]
+            works.append(stand_in if stand_in in there else it["f"])
+    return works
+
+
+def museum_pages(items: list[dict], works: list[str], extra: dict[str, list[str]] = MORE_PAGES,
+                 stand_ins: dict[str, list[str]] = STAND_INS) -> dict[str, list[str]]:
+    """The other still pictures of each hung picture's tweet, in order, then its extra ones. A video hangs alone.
+
+    A stand-in brings only the pictures listed with it.
+    """
+    def still(it: dict) -> bool:
+        return it["x"].lower() not in ANIMATED_EXTS and "j" not in it
+
+    hung = {it["t"]: it["f"] for it in items if it["f"] in set(works) and it.get("t") and still(it)}
+    pages: dict[str, list[str]] = {}
+    for it in sorted(items, key=lambda it: it.get("i") or 0):
+        first = hung.get(it.get("t"))
+        if first and it["f"] != first and still(it):
+            pages.setdefault(first, []).append(it["f"])
+    there = {it["f"] for it in items}
+    for first, *more in stand_ins.values():
+        pages[first] = [f for f in more if f in there]
+    for first, more in extra.items():
+        if more := [f for f in more if f in there]:
+            pages.setdefault(first, []).extend(more)
+    return {f: pages[f] for f in works if pages.get(f)}
+
+
+def make_picture(src: Path, dst: Path) -> None:
+    if src.suffix.lower().lstrip(".") in VIDEO_EXTS:
+        with tempfile.TemporaryDirectory() as tmp:
+            source = video_frame(str(src), Path(tmp) / "frame.png", video_seconds(str(src)))
+    else:
+        source = Image.open(src)
+    with source as im:
+        im = ImageOps.exif_transpose(im)
+        im = im.convert("RGBA" if im.mode in ("RGBA", "LA", "P") else "RGB")
+        if im.mode == "RGBA":
+            im = Image.alpha_composite(Image.new("RGBA", im.size, "white"), im).convert("RGB")
+        im.thumbnail((MAX_SIDE, MAX_SIDE), Image.LANCZOS)
+        tmp_file = dst.with_name(dst.name + ".tmp")
+        im.save(tmp_file, "WEBP", quality=QUALITY, method=6)
+    os.replace(tmp_file, dst)
+
+
+def make_loop(src: Path, dst: Path, cut: tuple[int, int] | None = None) -> None:
+    tmp_file = dst.with_name(dst.name + ".tmp")
+    size = f"scale='min({LOOP_SIDE},iw)':'min({LOOP_SIDE},ih)':force_original_aspect_ratio=decrease:force_divisible_by=2"
+    if cut:
+        first, count = cut
+        size = f"trim=start_frame={first}:end_frame={first + count},setpts=PTS-STARTPTS,loop={CUT_ROUNDS - 1}:{count},{size}"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(src), "-an", "-vf", size, "-c:v", "libx264", "-crf", "23",
+                    "-preset", "slow", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-f", "mp4", str(tmp_file)], check=True)
+    os.replace(tmp_file, dst)
+
+
+def hang(folder: Path, works: list[str]) -> list[str]:
+    """Make the folder hold the pictures and loops of exactly these works, remaking those whose original changed.
+    Returns the works that loop."""
+    loops = []
+    folder.mkdir(parents=True, exist_ok=True)
+    for f in works:
+        dst = folder / f"{f}.webp"
+        src = next((p for p in (MAIN_SRC / f, MAIN_SRC / LOST_DIR / f) if p.is_file()), None)
+        if src is None:
+            if not dst.exists():
+                print(f"  {f}: the original isn't in {MAIN_SRC.name}/, so the Museum shows its thumbnail")
+        elif not dst.exists() or dst.stat().st_mtime < src.stat().st_mtime:
+            make_picture(src, dst)
+        if Path(f).suffix.lower().lstrip(".") not in ANIMATED_EXTS:
+            continue
+        loop = folder / f"{f}.mp4"
+        if src is not None and video_seconds(str(src)):
+            if not loop.exists() or loop.stat().st_mtime < src.stat().st_mtime:
+                make_loop(src, loop)
+            loops.append(f)
+        elif src is None and loop.exists():
+            loops.append(f)
+        cut = folder / f"{f}.wall.mp4"
+        if f in WALL_CUTS and src is not None and (not cut.exists() or cut.stat().st_mtime < src.stat().st_mtime):
+            make_loop(src, cut, WALL_CUTS[f])
+    wanted = {f"{f}.webp" for f in works} | {f"{f}.mp4" for f in loops} | {f"{f}.wall.mp4" for f in loops if f in WALL_CUTS}
+    for p in [*folder.glob("*.webp"), *folder.glob("*.mp4")]:
+        if p.name not in wanted:
+            p.unlink()
+    return loops
+
+
+def write_list(site: Path, works: list[str], loops: list[str], pages: dict[str, list[str]]) -> None:
+    cuts = [f for f in loops if f in WALL_CUTS]
+    (site / "data" / "museum.json").write_text(json.dumps({"works": works, "loops": loops, "cuts": cuts, "pages": pages}, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def read_items(site: Path) -> list[dict]:
+    return json.loads((site / "data" / "manifest.json").read_text(encoding="utf-8"))["items"]
+
+
+def main() -> int:
+    items = read_items(PUBLIC_SITE)
+    public = museum_works(items)
+    pages = museum_pages(items, public)
+    shown = [*public, *(f for more in pages.values() for f in more)]
+    loops = hang(PUBLIC_SITE / "museum", shown)
+    write_list(PUBLIC_SITE, public, loops, pages)
+    print(f"Hung {len(public)} works in the Museum, {len(pages)} of them with more pages.")
+    if (FULL_SITE / "data" / "manifest.json").exists():
+        items = read_items(FULL_SITE)
+        full = museum_works(items)
+        pages = museum_pages(items, full)
+        extra = [f for f in [*full, *(f for more in pages.values() for f in more)] if f not in set(shown)]
+        more = hang(FULL_SITE / "museum", extra)
+        write_list(FULL_SITE, full, [f for f in full if f in {*loops, *more}], pages)
+        print(f"The full copy hangs {len(set(full) - set(public))} works by hidden artists or hidden from visitors.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

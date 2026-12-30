@@ -45,6 +45,7 @@ from PIL import Image, ImageOps
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import detect_comics  # noqa: E402
 import detect_doodles  # noqa: E402
+import split_pictures  # noqa: E402
 import tag_index  # noqa: E402
 from caches import read_cache  # noqa: E402
 from fetch_tweets import SETTLE_DAYS  # noqa: E402
@@ -624,6 +625,9 @@ def main() -> int:
     add_young_ranks(items, young_tweets)
 
     public = [it for it in items if "z" not in it and "j" not in it]
+
+    if site == DEFAULT_SITE:
+        split_pictures.mark(items, public)  # pictures split across a tweet's images, joined by the owner
 
     def copy_totals(works: list[dict]) -> dict:
         return {"works": len(works), "posts": len({it["t"] or it["f"] for it in works}),

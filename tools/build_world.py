@@ -6,7 +6,7 @@ its path. Only needed again to change the shapes or the names below.
 
 The shapes are drawn in the Equal Earth projection, so countries keep their true relative sizes, on a map WIDTH wide.
 Each country has "n", its name on the page; "d", its SVG path; "r", the regions X may name that hold it;
-"x", the other names X gives it, if any; and "c", the point to mark with a dot, for countries too small to see.
+"x", the other names X gives it, if any; "f", the code of its flag (docs/flags/, see tools/build_flags.py); and "c", the point to mark with a dot, for countries too small to see.
 "zoom" holds the part of the map that shows each region, as [x, y, width, height].
 
 Usage:
@@ -52,6 +52,7 @@ OVERSEAS = {
     "Guadeloupe": ((-62, 15.8, -60.9, 16.6), ["Caribbean", "North America"]),
     "French Guiana": ((-55, 2, -51, 6), ["South America"]),
 }
+OVERSEAS_CODES = {"Réunion": "re", "Mayotte": "yt", "Martinique": "mq", "Guadeloupe": "gp", "French Guiana": "gf"}
 # X's regions -> the Natural Earth property that names their countries, and its value.
 REGIONS = {
     "Africa": ("REGION_UN", "Africa"), "Asia": ("REGION_UN", "Asia"), "Europe": ("REGION_UN", "Europe"),
@@ -148,18 +149,18 @@ def main() -> int:
     features = [f for f in features if f["properties"]["NAME_LONG"] not in LEFT_OUT]
     scale = WIDTH / (2 * project(180, 0)[0])
 
-    outlines = []  # (name, regions, polygons)
+    outlines = []  # (name, code, regions, polygons)
     for f in features:
         g, name = f["geometry"], f["properties"]["NAME_LONG"]
         polygons = [g["coordinates"]] if g["type"] == "Polygon" else g["coordinates"]
         if name == "France":
             polygons, parts = split_overseas(polygons)
-            outlines += [(part, OVERSEAS[part][1], own) for part, own in parts.items()]
-        outlines.append((name, regions(f["properties"]), polygons))
+            outlines += [(part, OVERSEAS_CODES[part], OVERSEAS[part][1], own) for part, own in parts.items()]
+        outlines.append((name, f["properties"]["ISO_A2_EH"].lower(), regions(f["properties"]), polygons))
 
     shapes = []
     top, bottom = math.inf, -math.inf
-    for name, within, polygons in outlines:
+    for name, code, within, polygons in outlines:
         rings = []
         for polygon in polygons:
             for ring in polygon:
@@ -169,16 +170,18 @@ def main() -> int:
         rings = [r for i, r in enumerate(rings) if i == 0 or r[0] >= MIN_RING]
         top = min(top, *(y for r in rings for _, y in r[2]))
         bottom = max(bottom, *(y for r in rings for _, y in r[2]))
-        shapes.append((name, within, rings))
+        shapes.append((name, code, within, rings))
 
     countries = []
-    for name, within, rings in shapes:
+    for name, code, within, rings in shapes:
         name = NAMES.get(name, name)
         path = ""
         for _, _, points in rings:
             line = [(round(x, 1), round(y - top, 1)) for x, y in simplify(points)]
             path += "M" + "L".join(f"{x:g},{y:g}" for x, y in line[:-1]) + "Z"
         country: dict = {"n": name, "d": path, "r": within}
+        if len(code) == 2:  # "-99" for the few without one
+            country["f"] = code
         if name in X_NAMES:
             country["x"] = X_NAMES[name]
         if rings[0][0] < DOT_UNDER:
