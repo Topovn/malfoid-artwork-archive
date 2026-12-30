@@ -1,13 +1,13 @@
 // The Heatmap page and its film.
 import {
   $, artistStats, COMIC_DUBBERS, items, nameCollator, numberFmt, state, TIMEZONE, tweetLead, tweetLists, WORK_ORDERS,
-} from "./state.js?v=20261231-21";
-import { makeVirtualGrid } from "./cards.js?v=20261231-21";
-import { profilePicture, reduceMotion } from "./ui.js?v=20261231-21";
-import { showGallery } from "./gallery.js?v=20261231-21";
-import { svgEl } from "./home-activity.js?v=20261231-21";
-import { writeUrl } from "./views.js?v=20261231-21";
-import { openViewer } from "./viewer.js?v=20261231-21";
+} from "./state.js?v=20261231-23";
+import { makeVirtualGrid } from "./cards.js?v=20261231-23";
+import { clamp, profilePicture, reduceMotion } from "./ui.js?v=20261231-23";
+import { showGallery } from "./gallery.js?v=20261231-23";
+import { svgEl } from "./home-activity.js?v=20261231-23";
+import { writeUrl } from "./views.js?v=20261231-23";
+import { openViewer } from "./viewer.js?v=20261231-23";
 
 // Artist like totals: three significant digits, so 1.06M and 1.03M don't both read "1M".
 const totalFmt = new Intl.NumberFormat("en-US", { notation: "compact", maximumSignificantDigits: 3, roundingMode: "trunc" });
@@ -26,8 +26,11 @@ export let placeList = []; // those on the page
 const DOT_SIZE = 3.5; // the radius of a small country's dot, on the whole map
 const PLACE_ARTISTS = 10; // the most liked artists of a place, shown above its works
 let heatWorld = null; // the shapes' file: its size and the regions' zooms
-let heatZoom = ""; // the region the map is zoomed to
-let heatZoomFrame = 0;
+let mapBox = null; // the part of the map in sight, [x, y, width, height] in its own units
+let mapTo = null; // where it is moving to, or is
+let mapFrame = 0;
+const MAP_ZOOM_MAX = 12;
+const MAP_DRAG_SLOP = 4; // pixels a press may move and still open the country under it
 const heatCount = (place) => (state.heatBy === "works" ? place.works.length : place.artists.size);
 export const placeGrid = makeVirtualGrid({
   container: $("#place-grid"),
@@ -132,6 +135,7 @@ function drawHeatmap(world, locations) {
   }
   $("#heat-map").prepend(worldMap(world, places, placeAreas));
   heatWorld = world;
+  moveMap([0, 0, world.w]);
   heatPlaces = places;
   drawFilm();
 }
@@ -164,32 +168,111 @@ function outlinePlace(className, name) {
   for (const n of placeAreas.get(name) || []) n.classList.add(className);
 }
 
-// Moves the map to a region, or back to the world without one. The picture keeps its shape, so the page doesn't move.
-function zoomMap(region = "") {
-  const { w, h, zoom } = heatWorld;
-  heatZoom = zoom[region] ? region : "";
-  $("#heat-world").hidden = !heatZoom;
-  let to = [0, 0, w, h];
-  if (heatZoom) {
-    const [x, y, rw, rh] = zoom[heatZoom];
-    const k = Math.max(rw / w, rh / h);
-    to = [x + (rw - w * k) / 2, y + (rh - h * k) / 2, w * k, h * k];
-  }
+// Moves the map to a part of the world in its own shape, so the page doesn't move, in that many milliseconds.
+function moveMap([x, y, width], ms = 0) {
+  const { w, h } = heatWorld;
+  const k = clamp(width / w, 1 / MAP_ZOOM_MAX, 1);
+  mapTo = [clamp(x, 0, w - w * k), clamp(y, 0, h - h * k), w * k, h * k];
+  $("#heat-world").hidden = k === 1;
+  $("#heat-map").classList.toggle("zoomed", k < 1);
   const svg = $("#heat-map svg");
-  const from = svg.getAttribute("viewBox").split(" ").map(Number);
+  const from = mapBox || mapTo;
+  const to = mapTo;
   const start = performance.now();
   const step = (now) => {
-    const t = reduceMotion.matches ? 1 : Math.min(1, Math.max(0, now - start) / 350);
-    const k = 1 - (1 - t) ** 3;
-    const box = from.map((v, i) => v + (to[i] - v) * k);
-    svg.setAttribute("viewBox", box.join(" "));
+    const t = !ms || reduceMotion.matches ? 1 : clamp((now - start) / ms, 0, 1);
+    mapBox = t === 1 ? to : from.map((v, i) => v + (to[i] - v) * (1 - (1 - t) ** 3));
+    svg.setAttribute("viewBox", mapBox.join(" "));
     // The dots grow slower than the map, so they stay easy to tap without covering their neighbors.
-    for (const dot of svg.querySelectorAll("circle")) dot.setAttribute("r", DOT_SIZE * Math.sqrt(box[2] / w));
-    if (t < 1) heatZoomFrame = requestAnimationFrame(step);
+    for (const dot of svg.querySelectorAll("circle")) dot.setAttribute("r", DOT_SIZE * Math.sqrt(mapBox[2] / w));
+    if (t < 1) mapFrame = requestAnimationFrame(step);
   };
-  cancelAnimationFrame(heatZoomFrame);
+  cancelAnimationFrame(mapFrame);
   step(start);
 }
+
+// Zooms the map to a region, or back to the world without one.
+function zoomMap(region = "") {
+  const { w, h, zoom } = heatWorld;
+  const [x, y, rw, rh] = zoom[region] || [0, 0, w, h];
+  const k = Math.max(rw / w, rh / h);
+  moveMap([x + (rw - w * k) / 2, y + (rh - h * k) / 2, w * k], 350);
+}
+
+// Brings what is under one point of the screen under another, with the map that many times closer.
+function gripMap(from, to, closer, ms) {
+  const box = $("#heat-map svg").getBoundingClientRect();
+  const [x, y, width] = mapTo;
+  const now = width / box.width; // map units to a pixel
+  const width2 = clamp(width / closer, heatWorld.w / MAP_ZOOM_MAX, heatWorld.w);
+  const then = width2 / box.width;
+  moveMap([x + (from.x - box.left) * now - (to.x - box.left) * then, y + (from.y - box.top) * now - (to.y - box.top) * then, width2], ms);
+}
+
+const mapZoomed = () => mapTo[2] < heatWorld.w;
+
+// Whether the middle of a country is on the zoomed map.
+function inSight(place) {
+  const b = placeAreas.get(place.name)[0].getBBox();
+  const [x, y, w, h] = mapTo;
+  const cx = b.x + b.width / 2;
+  const cy = b.y + b.height / 2;
+  return cx > x && cx < x + w && cy > y && cy < y + h;
+}
+
+// The wheel zooms the map where it points. A scroll of the page that runs over the map carries on, as does scrolling down on
+// the whole world; one that zoomed out to it ends there.
+let pageScrolled = 0;
+let mapWheeled = 0;
+window.addEventListener("scroll", () => (pageScrolled = performance.now()), { passive: true });
+$("#heat-map").addEventListener("wheel", (e) => {
+  if (!heatWorld) return;
+  const now = performance.now();
+  if (!e.ctrlKey && now - pageScrolled < 200 && now - mapWheeled > 200) return void (pageScrolled = now);
+  if (!e.ctrlKey && e.deltaY >= 0 && !mapZoomed() && now - mapWheeled > 200) return;
+  e.preventDefault();
+  mapWheeled = now;
+  $("#heat-tip").hidden = true;
+  const pixels = e.deltaY * [1, 16, 100][e.deltaMode];
+  const at = { x: e.clientX, y: e.clientY };
+  gripMap(at, at, Math.exp(clamp(-pixels, -120, 120) * (e.ctrlKey ? 0.01 : 0.0025)), 120); // ctrl: a trackpad's pinch, in small steps
+}, { passive: false });
+
+// A mouse or a finger drags the zoomed map, and two fingers pinch it.
+const grips = new Map(); // pointers on the map -> where they are
+let mapDragged = false; // since the last press, which then opens no country
+let gripStart = null;
+const gripShape = () => {
+  const [a, b = a] = grips.values();
+  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, spread: Math.hypot(a.x - b.x, a.y - b.y) };
+};
+$("#heat-map").addEventListener("pointerdown", (e) => {
+  if (!grips.size) mapDragged = false;
+  if (!e.target.closest("svg") || (e.pointerType === "mouse" && e.button) || grips.size === 2) return;
+  grips.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  gripStart = gripShape();
+});
+$("#heat-map").addEventListener("pointermove", (e) => {
+  if (!grips.has(e.pointerId)) return;
+  const from = gripShape();
+  grips.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  const to = gripShape();
+  if (grips.size === 1 && !mapZoomed()) return;
+  if (!mapDragged) {
+    if (grips.size === 1 && Math.hypot(to.x - gripStart.x, to.y - gripStart.y) < MAP_DRAG_SLOP) return;
+    mapDragged = true;
+    $("#heat-map").classList.add("dragging");
+  }
+  gripMap(from, to, from.spread && to.spread ? to.spread / from.spread : 1);
+});
+for (const type of ["pointerup", "pointercancel"]) {
+  window.addEventListener(type, (e) => {
+    if (grips.delete(e.pointerId) && !grips.size) $("#heat-map").classList.remove("dragging");
+  });
+}
+// Two fingers never scroll the page, which the browser may otherwise begin while they pinch.
+$("#heat-map").addEventListener("touchmove", (e) => e.touches.length > 1 && e.cancelable && e.preventDefault(), { passive: false });
+$("#heat-map").addEventListener("click", (e) => mapDragged && e.target.closest("svg") && e.stopPropagation(), true);
 $("#heat-world").addEventListener("click", () => zoomMap());
 
 // The place's artists with the most likes in all; each opens their works in the Gallery.
@@ -226,8 +309,8 @@ function rankPlaceWorks(works) {
   return [...best, ...rest];
 }
 
-// Shows the place the address names, or none.
-function renderPlace() {
+// Shows the place the address names, or none. One picked on the map leaves the map as it is.
+function renderPlace(onMap = false) {
   const place = heatPlaces.get(state.place);
   for (const b of document.querySelectorAll("#view-heatmap button[data-place]")) {
     b.setAttribute("aria-pressed", String(b.dataset.place === place?.name));
@@ -241,9 +324,9 @@ function renderPlace() {
   }
   if (shown === place.name && placeList.length) return placeGrid.relayout(); // back on the page: as it was left
   $("#place-title").textContent = place.name;
-  // A region zooms the map to it; a country keeps the zoom it is in.
+  // A region zooms the map to it; a country out of sight brings the world back.
   if (!place.country) zoomMap(place.name);
-  else if (heatZoom && !placeAreas.get(heatZoom).includes(placeAreas.get(place.name)[0])) zoomMap();
+  else if (!onMap && mapZoomed() && !inSight(place)) zoomMap();
   renderPlaceArtists(place);
   placeWorks = rankPlaceWorks(place.works);
   placeList = [];
@@ -262,7 +345,7 @@ $("#view-heatmap").addEventListener("click", (e) => {
   const name = e.target.closest("[data-place]")?.dataset.place;
   if (!name) return;
   state.place = name;
-  renderPlace();
+  renderPlace(!!e.target.closest("#heat-map"));
   writeUrl(undefined, true);
   if (!heatPlaces.get(name).country) return zoomMap(name); // stays at the map, to pick a country
   $("#place").scrollIntoView({ behavior: reduceMotion.matches ? "auto" : "smooth" });
@@ -286,7 +369,7 @@ $("#view-heatmap").addEventListener("pointerleave", () => outlinePlace("lit"));
 
 $("#heat-map").addEventListener("pointermove", (e) => {
   const tip = $("#heat-tip");
-  const place = e.pointerType === "touch" ? null : heatPlaces?.get(e.target.closest("[data-place]")?.dataset.place);
+  const place = e.pointerType === "touch" || grips.size ? null : heatPlaces?.get(e.target.closest("[data-place]")?.dataset.place);
   tip.hidden = !place;
   if (!place) return;
   const name = tip.querySelector("strong");

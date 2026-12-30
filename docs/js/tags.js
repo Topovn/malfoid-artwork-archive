@@ -1,10 +1,10 @@
 // The Gallery's Tags menu and the tags it reads.
 import {
   $, artistStats, dataUrl, el, items, numberFmt, plural, resolveHandle, state, totalWorks,
-} from "./state.js?v=20261231-21";
-import { activeFilterCount, applyFilters, clearFilters, filtered, lastFilterKey } from "./gallery.js?v=20261231-21";
-import { writeUrl } from "./views.js?v=20261231-21";
-import { renderViewerTags, viewerIndex, viewerList } from "./viewer.js?v=20261231-21";
+} from "./state.js?v=20261231-23";
+import { activeFilterCount, applyFilters, clearFilters, filtered, lastFilterKey } from "./gallery.js?v=20261231-23";
+import { writeUrl } from "./views.js?v=20261231-23";
+import { renderViewerTags, viewerIndex, viewerList } from "./viewer.js?v=20261231-23";
 
 // The Gallery's Tags menu and each work's tags, from data/tags.json (tools/tag_index.py): the WD EVA02 tags plus the
 // Danbooru post's tags. It is large, so it loads once the Gallery or the viewer first needs it, after the manifest.

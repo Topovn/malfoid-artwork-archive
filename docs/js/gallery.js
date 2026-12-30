@@ -3,16 +3,16 @@ import {
   $, artistStats, asCard, booruArtistUrl, el, foldSearch, FOLLOWER_RANGES, formerHandles, GEM_FILTERS, gemTweets,
   items, LIKE_RANGES, newSeed, numberFmt, ofKind, pieceOf, plural, PRE_REDTENERI, profileUrl, readPerPage,
   resolveHandle, ROLLING_RANGES, savePerPage, state, totalArtists, totalWorks, workOrder,
-} from "./state.js?v=20261231-21";
-import { artRowHeight, makeVirtualGrid } from "./cards.js?v=20261231-21";
-import { reduceMotion, renderPager, sizeSlider } from "./ui.js?v=20261231-21";
-import { showView, syncControls, writeUrl } from "./views.js?v=20261231-21";
-import { FLY_EASE, openViewer } from "./viewer.js?v=20261231-21";
-import { renderQuote } from "./quotes.js?v=20261231-21";
-import { openTagMenu, renderTagFilters, tagByName } from "./tags.js?v=20261231-21";
-import { searchTexts } from "./texts.js?v=20261231-21";
-import { DAY, dayKey, keyIso, keyMs, postedDay, postedMonths, shiftMonth } from "./dates.js?v=20261231-21";
-import { addSearchTags, attachSuggest, gallerySuggestions, typedFilters } from "./suggest.js?v=20261231-21";
+} from "./state.js?v=20261231-23";
+import { artRowHeight, makeVirtualGrid } from "./cards.js?v=20261231-23";
+import { reduceMotion, renderPager, sizeSlider } from "./ui.js?v=20261231-23";
+import { showView, syncControls, writeUrl } from "./views.js?v=20261231-23";
+import { FLY_EASE, openViewer } from "./viewer.js?v=20261231-23";
+import { renderQuote } from "./quotes.js?v=20261231-23";
+import { openTagMenu, renderTagFilters, tagByName } from "./tags.js?v=20261231-23";
+import { searchTexts } from "./texts.js?v=20261231-23";
+import { DAY, dayKey, keyIso, keyMs, postedDay, postedMonths, shiftMonth } from "./dates.js?v=20261231-23";
+import { addSearchTags, attachSuggest, gallerySuggestions, typedFilters } from "./suggest.js?v=20261231-23";
 
 const REDTENERI_DAY = "2026-09-23";
 export let filtered = [];

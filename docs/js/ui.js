@@ -1,5 +1,5 @@
 // Small pieces of interface several pages use: badges, page numbers, size sliders, Show more.
-import { $, avatarKeys, el, state } from "./state.js?v=20261231-21";
+import { $, avatarKeys, el, state } from "./state.js?v=20261231-23";
 
 // Rows a long month of On This Day starts with, and rows each Show more adds; the Timeline's last days start with twice as many.
 const MORE_ROWS = { first: 4, step: 10 };
@@ -110,6 +110,7 @@ export function sizeSlider(input, key, apply) {
 }
 
 export const onScreen = (r) => r.width > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
+export const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 export const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
 // An artist's X profile picture, or a blank circle when none could be fetched.

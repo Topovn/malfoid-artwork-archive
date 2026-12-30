@@ -3,34 +3,34 @@ import {
   adminView, artistStats, byFile, dataUrl, DEFAULT_VIEW, el, formerHandles, GEM_FILTERS, hiddenViews, isSafeUrl,
   isVideo, itemByFile, items, localFiles, pieceOf, PRE_REDTENERI, setAvatarKeys, setHiddenViews, setItems,
   setManifestTotals, setReleaseBase, state, tweetPages, wholes,
-} from "./state.js?v=20261231-21";
-import "./cards.js?v=20261231-21";
+} from "./state.js?v=20261231-23";
+import "./cards.js?v=20261231-23";
 import {
   buildGems, buildHomeWall, buildShelves, easeShelvesIn, homeTweets, renderPickShelf,
-} from "./home.js?v=20261231-21";
-import "./ui.js?v=20261231-21";
-import { pickCovers } from "./artists.js?v=20261231-21";
+} from "./home.js?v=20261231-23";
+import "./ui.js?v=20261231-23";
+import { pickCovers } from "./artists.js?v=20261231-23";
 import {
   applyFilters, buildDateOptions, galleryCards, grid, pageStart, perPage, renderPage,
-} from "./gallery.js?v=20261231-21";
-import { buildShuffleWeeks, renderShuffle, shuffleGrid, shuffleList } from "./shuffle.js?v=20261231-21";
-import { buildTimeline } from "./home-activity.js?v=20261231-21";
-import { dayList, daySlot, renderOnThisDay } from "./onthisday.js?v=20261231-21";
-import { buildTimelineView, loadEarly, timelineCard, tlView } from "./timeline.js?v=20261231-21";
-import { loadLocalMedia, loadSettings, setupAdminToggle, TAGS } from "./owner.js?v=20261231-21";
-import { holdHall, readUrl, renderHero, showView, syncControls, writeUrl } from "./views.js?v=20261231-21";
-import { openInSlot, slotOf } from "./viewer.js?v=20261231-21";
-import { openHeatmap } from "./heatmap.js?v=20261231-21";
-import "./quotes.js?v=20261231-21";
-import { needTags } from "./tags.js?v=20261231-21";
-import { loadPicks } from "./favorites.js?v=20261231-21";
-import { needTexts } from "./texts.js?v=20261231-21";
-import "./viewer-touch.js?v=20261231-21";
-import "./dates.js?v=20261231-21";
-import { loadMuseum } from "./museum.js?v=20261231-21";
-import "./emotes.js?v=20261231-21";
-import "./vocaloid.js?v=20261231-21";
-import "./suggest.js?v=20261231-21";
+} from "./gallery.js?v=20261231-23";
+import { buildShuffleWeeks, renderShuffle, shuffleGrid, shuffleList } from "./shuffle.js?v=20261231-23";
+import { buildTimeline } from "./home-activity.js?v=20261231-23";
+import { dayList, daySlot, renderOnThisDay } from "./onthisday.js?v=20261231-23";
+import { buildTimelineView, loadEarly, timelineCard, tlView } from "./timeline.js?v=20261231-23";
+import { loadLocalMedia, loadSettings, setupAdminToggle, TAGS } from "./owner.js?v=20261231-23";
+import { holdHall, readUrl, renderHero, showView, syncControls, writeUrl } from "./views.js?v=20261231-23";
+import { openInSlot, slotOf } from "./viewer.js?v=20261231-23";
+import { openHeatmap } from "./heatmap.js?v=20261231-23";
+import "./quotes.js?v=20261231-23";
+import { needTags } from "./tags.js?v=20261231-23";
+import { loadPicks } from "./favorites.js?v=20261231-23";
+import { needTexts } from "./texts.js?v=20261231-23";
+import "./viewer-touch.js?v=20261231-23";
+import "./dates.js?v=20261231-23";
+import { loadMuseum } from "./museum.js?v=20261231-23";
+import "./emotes.js?v=20261231-23";
+import "./vocaloid.js?v=20261231-23";
+import "./suggest.js?v=20261231-23";
 
 async function boot() {
   buildDateOptions();

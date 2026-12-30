@@ -1,10 +1,10 @@
 // Home's Archive Activity: the chart and numbers.
 import {
   $, items, manifestTotals, numberFmt, postedMs, state, TIMELINE_START, totalArtists, totalWorks,
-} from "./state.js?v=20261231-21";
-import { reduceMotion } from "./ui.js?v=20261231-21";
-import { ON_THIS_DAY_FROM, openDate } from "./onthisday.js?v=20261231-21";
-import { DAY, dayKey, fmtKey, keyIso, keyMs, mondayOf, shortDay, weekLabel } from "./dates.js?v=20261231-21";
+} from "./state.js?v=20261231-23";
+import { reduceMotion } from "./ui.js?v=20261231-23";
+import { ON_THIS_DAY_FROM, openDate } from "./onthisday.js?v=20261231-23";
+import { DAY, dayKey, fmtKey, keyIso, keyMs, mondayOf, shortDay, weekLabel } from "./dates.js?v=20261231-23";
 
 const CHART_FROM = "2026-09-21"; // the per-day chart starts here; earlier days are all but empty
 

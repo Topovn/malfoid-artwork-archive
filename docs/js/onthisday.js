@@ -1,9 +1,9 @@
 // The On This Day page.
-import { $, asCard, el, items, newSeed, state, tweetLists, tweetPages, workOrder } from "./state.js?v=20261231-21";
-import { artRowHeight, makeVirtualGrid } from "./cards.js?v=20261231-21";
-import { moreButton, reduceMotion, rowsToShow, sizeSlider } from "./ui.js?v=20261231-21";
-import { enterView, viewTitle, writeUrl } from "./views.js?v=20261231-21";
-import { openViewer } from "./viewer.js?v=20261231-21";
+import { $, asCard, el, items, newSeed, state, tweetLists, tweetPages, workOrder } from "./state.js?v=20261231-23";
+import { artRowHeight, makeVirtualGrid } from "./cards.js?v=20261231-23";
+import { moreButton, reduceMotion, rowsToShow, sizeSlider } from "./ui.js?v=20261231-23";
+import { enterView, viewTitle, writeUrl } from "./views.js?v=20261231-23";
+import { openViewer } from "./viewer.js?v=20261231-23";
 
 export const ON_THIS_DAY_FROM = new Date("2026-09-23T00:00+10:00"); // On This Day leaves out works posted before this moment, midnight in Sydney
 export let dayList = [];

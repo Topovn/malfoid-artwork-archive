@@ -33,6 +33,24 @@
   transition: fill 0.3s;
 }
 
+/* A finger scrolls the page over the whole world, and moves the map once it is zoomed. */
+#heat-map svg {
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#heat-map.zoomed svg {
+  cursor: grab;
+  touch-action: none;
+}
+
+#heat-map.dragging svg,
+#heat-map.dragging [data-place] {
+  cursor: grabbing;
+}
+
 .film-time {
   display: flex;
   align-items: center;

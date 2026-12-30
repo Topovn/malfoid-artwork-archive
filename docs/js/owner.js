@@ -2,12 +2,12 @@
 import {
   $, adminView, el, GEM_FILTERS, hiddenViews, items, localMedia, onLocalhost, PRE_REDTENERI, RATING_NAMES,
   setAdminView, setHiddenViews, setLocalFiles, setLocalMedia, state, VISITOR_VIEW_KEY, visitorView,
-} from "./state.js?v=20261231-21";
-import { badge } from "./ui.js?v=20261231-21";
-import { applyFilters } from "./gallery.js?v=20261231-21";
-import { homeNoteClosed, noteChoice, setHomeNoteClosed, showView } from "./views.js?v=20261231-21";
-import { viewerIndex, viewerList } from "./viewer.js?v=20261231-21";
-import { renderQuote, setUsualQuote } from "./quotes.js?v=20261231-21";
+} from "./state.js?v=20261231-23";
+import { badge } from "./ui.js?v=20261231-23";
+import { applyFilters } from "./gallery.js?v=20261231-23";
+import { homeNoteClosed, noteChoice, setHomeNoteClosed, showView } from "./views.js?v=20261231-23";
+import { viewerIndex, viewerList } from "./viewer.js?v=20261231-23";
+import { renderQuote, setUsualQuote } from "./quotes.js?v=20261231-23";
 
 const H_HIDDEN_VIEWS = ["timeline", "hall-of-fame", "emotes", "vocaloid"]; // left out while a folder holding __H.txt is read
 

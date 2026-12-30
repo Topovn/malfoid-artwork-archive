@@ -1,9 +1,9 @@
 // The suggestions under the Gallery's and Artists' search boxes.
-import { artistStats, foldSearch, numberFmt, resolveHandle, state } from "./state.js?v=20261231-21";
-import { profilePicture } from "./ui.js?v=20261231-21";
-import { searchTimer } from "./gallery.js?v=20261231-21";
-import { syncControls } from "./views.js?v=20261231-21";
-import { setTags, tagByName, tagList } from "./tags.js?v=20261231-21";
+import { artistStats, foldSearch, numberFmt, resolveHandle, state } from "./state.js?v=20261231-23";
+import { profilePicture } from "./ui.js?v=20261231-23";
+import { searchTimer } from "./gallery.js?v=20261231-23";
+import { syncControls } from "./views.js?v=20261231-23";
+import { setTags, tagByName, tagList } from "./tags.js?v=20261231-23";
 
 // Artist suggestions under the Gallery and Artist Lookup searches: handles (current or former) that start with, then
 // contain, the typed text, ignoring case, "_" and "."; artists with more works first.

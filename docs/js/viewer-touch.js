@@ -1,7 +1,7 @@
 // The viewer's touch gestures: zoom, swipe between pictures, pull to close.
-import { el, thumbUrl } from "./state.js?v=20261231-21";
-import { reduceMotion } from "./ui.js?v=20261231-21";
-import { closeViewer, onPicture, openInSlot, pictureSize, stepTarget, viewerBase } from "./viewer.js?v=20261231-21";
+import { el, thumbUrl } from "./state.js?v=20261231-23";
+import { clamp, reduceMotion } from "./ui.js?v=20261231-23";
+import { closeViewer, onPicture, openInSlot, pictureSize, stepTarget, viewerBase } from "./viewer.js?v=20261231-23";
 
 // Clicking the dark area around the media closes the viewer. A touch gesture that moved, and any tap
 // in the full-screen view, is handled by the gestures below instead.
@@ -35,7 +35,6 @@ export let tapTimer = 0;
 const viewerImg = () => el.viewerMedia.querySelector("img");
 const viewerClip = () => el.viewerMedia.querySelector("img, video");
 const isImmersive = () => el.viewer.classList.contains("immersive");
-const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 function setImmersive(on) {
   clearTimeout(tapTimer);

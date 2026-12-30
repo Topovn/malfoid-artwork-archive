@@ -1,5 +1,5 @@
 // Days, weeks and months of the date posted, on the site's clock.
-import { TIMELINE_START, TIMEZONE } from "./state.js?v=20261231-21";
+import { TIMELINE_START, TIMEZONE } from "./state.js?v=20261231-23";
 
 const dayKeyFmt = new Intl.DateTimeFormat("en-CA", { timeZone: TIMEZONE, year: "numeric", month: "2-digit", day: "2-digit" });
 export const dayKey = (ms) => dayKeyFmt.format(new Date(ms));
