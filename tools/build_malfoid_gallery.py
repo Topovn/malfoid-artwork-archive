@@ -60,7 +60,7 @@ DATA = REPO / "data"  # working caches (likes, followers, handles, releases); ne
 MAIN_SRC = HARVEST_ROOT / "Malfoid"
 AI_SRC = HARVEST_ROOT / "Malfoid AI"
 
-# Archive Activity counts days in this time zone from this date on, as docs/app.js does.
+# Archive Activity counts days in this time zone from this date on, as docs/js/home-activity.js does.
 ACTIVITY_TZ = ZoneInfo("Australia/Sydney")
 ACTIVITY_START = "2026-09-01"
 
@@ -295,7 +295,7 @@ def source_files(src: Path, h_src: Path | None) -> list[tuple[Path, bool, bool]]
 
 
 def activity_totals(items: list[dict]) -> dict:
-    """The Archive Activity headline numbers for these works, worked out as docs/app.js does from a manifest:
+    """The Archive Activity headline numbers for these works, worked out as docs/js/home-activity.js does from a manifest:
     artists first seen in the latest 7 days with posts, and works posted per day over those 7 days."""
     def day(ms: int) -> str:
         return datetime.fromtimestamp(ms / 1000, ACTIVITY_TZ).date().isoformat()

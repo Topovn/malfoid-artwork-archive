@@ -1,0 +1,365 @@
+.card img.ready {
+  opacity: 1;
+}
+
+.card-clip.ready {
+  opacity: 1;
+}
+
+/* Museum: a tall section whose scroll walks through the corridor, about a screen and a half per work. */
+main:has(#view-hall-of-fame:not([hidden])) {
+  max-width: none;
+  padding: 0;
+}
+
+.hero:has(~ #view-hall-of-fame:not([hidden])) {
+  padding: 0;
+}
+
+.hero:has(~ #view-hall-of-fame:not([hidden])) .hero-title-row,
+.museum-names {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.museum {
+  height: calc(100vh + var(--works, 0) * 120vh);
+  background: #0a0d0c;
+}
+
+.museum-stage {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.museum canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.8s;
+}
+
+.museum canvas.ready {
+  opacity: 1;
+}
+
+#museum-grid {
+  margin: 24px var(--gutter);
+}
+
+.museum-stage :is(.by-wheel, .by-touch) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.museum-stage .by-touch {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .museum-stage .by-wheel {
+    display: none;
+  }
+
+  .museum-stage .by-touch {
+    display: flex;
+  }
+}
+
+.museum-stage svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+.museum-wheel {
+  animation: museum-wheel 1.8s ease-in-out infinite;
+}
+
+@keyframes museum-wheel {
+  0% { transform: translateY(-1px); opacity: 0; }
+  30%, 60% { opacity: 1; }
+  100% { transform: translateY(6px); opacity: 0; }
+}
+
+.museum-loading {
+  position: absolute;
+  inset: 0 0 calc(100lvh - 100dvh);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  color: #b4bbb7;
+  pointer-events: none;
+  transition: opacity 0.5s;
+}
+
+.museum-stage .museum-loading p > span {
+  gap: 10px;
+}
+
+.museum-loading p {
+  margin: 0;
+  font-size: 18px;
+}
+
+.museum-loading .museum-tip {
+  font-size: 14px;
+}
+
+.museum-loading svg {
+  width: 32px;
+  height: 32px;
+}
+
+.museum-bar {
+  width: 200px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 14%);
+}
+
+.museum-bar span {
+  display: block;
+  height: 100%;
+  background: #c99a3a;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.3s ease-out;
+}
+
+/* The walk shows no scroll bar; the grid that stands in for it does. */
+html:has(#view-hall-of-fame:not([hidden]) > #museum-walk:not([hidden])) {
+  scrollbar-width: none;
+}
+
+/* The top bar lies over the start of the walk and leaves once the visitor sets off or takes a work in hand.
+   Scrolling back (.recalled, set in js/museum.js), a mouse at the top (.pointed) or the keyboard returns it. */
+html:has(#view-hall-of-fame:not([hidden]) > #museum-walk:not([hidden])) .topbar {
+  position: fixed;
+  inset: 0 0 auto;
+  margin: 0;
+  transition: transform 0.25s ease, opacity 0.25s ease;
+}
+
+/* An upright phone keeps it, as its page can't scroll back to the start. */
+@media not all and (orientation: portrait) and (pointer: coarse) {
+  html:has(#view-hall-of-fame:not([hidden]) > #museum-walk:not([hidden])) .topbar:is(.compact:not(.recalled, .pointed), .museum-holding *):not(:has(:focus-visible)) {
+    transform: translateY(-100%);
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+/* An upright phone cuts the side walls off, so it is asked to turn before the hall opens (uprightPhone in js/museum.js has the same query). */
+.museum-turn {
+  display: none;
+}
+
+@media (orientation: portrait) and (pointer: coarse) {
+  html:has(#view-hall-of-fame:not([hidden]) > #museum-walk:not([hidden])) {
+    overflow: hidden;
+  }
+
+  .museum-turn {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 28px;
+    padding: 0 var(--gutter) calc(100lvh - 100dvh);
+    background: #0a0d0c;
+    color: #e6ddd0;
+    text-align: center;
+  }
+
+  .museum-turn p {
+    margin: 0;
+    font-size: 18px;
+  }
+
+  .museum-stage .museum-turn svg {
+    width: 96px;
+    height: 96px;
+    stroke: #b4bbb7;
+    stroke-width: 1.5;
+    animation: museum-turn 2.8s ease-in-out infinite;
+  }
+}
+
+@keyframes museum-turn {
+  0%, 20% { transform: rotate(0); }
+  50%, 85% { transform: rotate(-90deg); }
+  100% { transform: rotate(0); }
+}
+
+/* A work in the hand holds the visitor still. */
+.museum-holding {
+  overflow: hidden;
+}
+
+.museum-holding .museum canvas {
+  touch-action: pinch-zoom; /* a swipe turns the pages */
+}
+
+/* The words wait in the middle while the room loads, then in the corner. */
+.museum canvas.ready ~ .museum-loading,
+.museum canvas:not(.ready) ~ .museum-legend,
+.museum-holding .museum-legend,
+.museum.ended .museum-legend {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .museum-wheel,
+  .museum-stage .museum-turn svg {
+    animation: none;
+  }
+
+  .museum-stage .museum-turn svg {
+    transform: rotate(-90deg);
+  }
+}
+
+.museum-legend,
+.museum-page,
+.museum-end-tip,
+.museum-restart {
+  position: absolute;
+  right: 24px;
+  bottom: calc(24px + 100lvh - 100dvh); /* clear of a phone's address bar */
+  margin: 0;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 55%);
+  color: #b4bbb7;
+  font-size: 14px;
+}
+
+.museum-legend {
+  pointer-events: none;
+}
+
+/* Which of the held work's pages shows. */
+.museum-page {
+  right: 50%;
+  transform: translateX(50%);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.museum-holding .museum-page {
+  opacity: 1;
+}
+
+/* At the last work, a tip above the way back to the first. */
+.museum-end-tip {
+  right: 50%;
+  bottom: calc(80px + 100lvh - 100dvh);
+  transform: translateX(50%);
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.4s, visibility 0.4s;
+}
+
+.museum-restart {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  right: 50%;
+  transform: translateX(50%);
+  padding: 8px 16px;
+  border: 0;
+  font-family: inherit;
+  font-size: 16px;
+  cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.4s, visibility 0.4s, color 0.15s;
+}
+
+html:not(.museum-holding) .museum.ended .museum-end-tip,
+html:not(.museum-holding) .museum.ended .museum-restart {
+  opacity: 1;
+  visibility: visible;
+}
+
+.museum-restart:hover {
+  color: #fff;
+}
+
+.museum-spot {
+  position: fixed;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.museum-spot img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+main:has(#view-hall-of-fame:not([hidden])) + .footer {
+  display: none;
+}
+
+.shelf-empty {
+  margin: 0;
+  padding: 32px 0;
+  color: var(--muted);
+}
+
+#fame-track .shelf-card {
+  flex-basis: 340px;
+}
+
+.rank {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  min-width: 30px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 62%);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 26px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.rank-top {
+  background: var(--gold-bright);
+  color: var(--gold-ink);
+}
+
+@media (max-width: 640px) {
+
+  #fame-track .shelf-card {
+    flex-basis: 255px;
+  }
+}

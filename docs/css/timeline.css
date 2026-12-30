@@ -1,0 +1,190 @@
+/* Timeline view: a rail down the left with a red line that follows the scroll */
+.tl {
+  position: relative;
+  margin-top: 20px;
+  padding-left: 40px;
+}
+
+.tl-rail {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 11px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--border);
+}
+
+.tl-progress {
+  width: 100%;
+  height: 0;
+  border-radius: inherit;
+  background: var(--tl-red);
+}
+
+.tl-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tl-entry {
+  position: relative;
+  padding-bottom: 36px;
+}
+
+.tl-entry:last-child {
+  padding-bottom: 8px;
+}
+
+.tl-dot {
+  position: absolute;
+  top: 7px;
+  left: -34px;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--border);
+  border-radius: 50%;
+  background: var(--bg);
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.tl-entry.reached .tl-dot {
+  border-color: var(--tl-red);
+  background: var(--tl-red);
+}
+
+.tl-date {
+  margin: 0 0 12px;
+  font-size: 18px;
+  line-height: 26px;
+  letter-spacing: -0.005em;
+}
+
+.tl-marker {
+  padding-bottom: 20px;
+}
+
+.tl-marker .tl-date,
+.tl-year .tl-date {
+  font-size: 28px;
+  line-height: 26px;
+  letter-spacing: -0.02em;
+}
+
+.tl-marker .tl-dot,
+.tl-year .tl-dot {
+  top: 5px;
+  left: -36px;
+  width: 16px;
+  height: 16px;
+}
+
+.tl-works {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 12px;
+}
+
+.tl-card {
+  position: relative;
+  aspect-ratio: 4 / 5;
+  contain: layout paint;
+}
+
+.tl-year .tl-works,
+.tl-big .tl-works {
+  grid-template-columns: repeat(auto-fill, minmax(200px, 260px));
+  align-items: start;
+}
+
+/* Early art: natural shape (aspect-ratio set from its size), uncropped, with tall screenshots capped and letterboxed */
+.tl-card-early {
+  max-height: 480px;
+}
+
+.tl-card-early img {
+  object-fit: contain;
+  object-position: center;
+}
+
+.tl-comic {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.tl-comic+.tl-works,
+.tl-works+.tl-comic,
+.tl-comic+.tl-comic {
+  margin-top: 12px;
+}
+
+@media (max-width: 640px) {
+  .tl {
+    padding-left: 30px;
+  }
+
+  .tl-rail {
+    left: 7px;
+  }
+
+  .tl-dot {
+    left: -28px;
+  }
+
+  .tl-marker .tl-dot,
+  .tl-year .tl-dot {
+    left: -30px;
+  }
+
+  .tl-marker .tl-date,
+  .tl-year .tl-date {
+    font-size: 24px;
+  }
+
+  .tl-date {
+    font-size: 16px;
+  }
+
+  .tl-works,
+  .tl-year .tl-works,
+  .tl-big .tl-works {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+
+  .tl-card-early {
+    max-height: 340px;
+  }
+
+  .tl-comic {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+  }
+}
+
+.tl-stop.reached::before {
+  border-color: var(--tl-red);
+  background: var(--tl-red);
+}
+
+.tl-stop:not(.reached):hover::before {
+  border-color: var(--tl-red);
+}
+
+.tl-jump+.tl {
+  margin-top: 16px;
+}
+
+.tl-entry {
+  scroll-margin-top: 128px;
+}
+
+@media (max-width: 640px) {
+
+  .tl-entry {
+    scroll-margin-top: 124px;
+  }
+}

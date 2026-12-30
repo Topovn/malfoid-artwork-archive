@@ -7,7 +7,7 @@ only listed until the owner decides. Decisions are kept in data/split_pictures.j
   - apart: lists of file names that only look like pieces, never listed again.
 
 Each joined picture is made from the originals into docs/joined/<first piece>.webp. Its first piece carries "jw" and "jh"
-(the picture's size) and "ps" (the pieces' file names) in the manifests, which docs/app.js reads.
+(the picture's size) and "ps" (the pieces' file names) in the manifests, which the site reads.
 Only works visitors can see are ever looked at or joined.
 
 Usage:

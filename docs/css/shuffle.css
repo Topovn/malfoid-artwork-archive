@@ -1,0 +1,28 @@
+/* On its own page, Shuffle is the main button. */
+:is(#shuffle-btn, #shuffle-again) {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+:is(#shuffle-btn, #shuffle-again):hover {
+  background: color-mix(in srgb, var(--accent) 88%, var(--text));
+}
+
+#shuffle-again {
+  display: block;
+  margin: 24px auto 0;
+  padding: 0 24px;
+}
+
+.shelf-link {
+  color: var(--accent);
+  font-weight: 600;
+  font-size: 15px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.shelf-link:hover {
+  text-decoration: underline;
+}

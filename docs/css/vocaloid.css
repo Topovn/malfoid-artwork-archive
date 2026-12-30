@@ -1,0 +1,243 @@
+/* Vocaloid: one cell per day, four across, the drawing on white paper above its day, title and song links */
+.voc-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: start; /* a day with its songs out doesn't stretch its row */
+  gap: 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.voc-extra {
+  margin-top: 48px;
+}
+
+.voc-extra h2 {
+  margin: 0 0 16px;
+  font-size: 24px;
+}
+
+.voc-day {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+/* Every drawing shows whole in the same 4:3 frame of white paper; a day without one shows its number there */
+.voc-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  border-radius: calc(var(--radius) - 4px);
+  overflow: hidden;
+  background: #fff;
+  color: #9a9a9a;
+  font-size: 32px;
+  font-weight: 600;
+}
+
+a.voc-art {
+  cursor: zoom-in;
+}
+
+.voc-art img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: auto;
+  margin: auto;
+}
+
+.voc-art .voc-tall {
+  width: auto;
+  height: 100%;
+}
+
+.voc-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.voc-no {
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.voc-post {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 15px;
+  text-decoration: none;
+}
+
+.voc-post:hover {
+  color: var(--accent);
+}
+
+.voc-title {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.3;
+}
+
+.voc-songs {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.voc-song {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.voc-song-thumb {
+  aspect-ratio: 16 / 9;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--surface-2);
+}
+
+.voc-song-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.2s;
+}
+
+/* Day 19's pixiv work: its whole picture over its text, no taller together than a title and three songs */
+.voc-wide .voc-song {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.voc-wide .voc-song-thumb {
+  justify-self: center;
+  width: 100%;
+  max-width: 290px;
+}
+
+.voc-song:hover .voc-song-thumb img {
+  transform: scale(1.04);
+}
+
+.voc-song-label {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.voc-song-title {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+.voc-song:hover .voc-song-title {
+  color: var(--accent);
+}
+
+#vocaloid-coverage:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.voc-spoiler-btn {
+  height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--accent);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.voc-spoiler-btn:hover,
+.voc-spoiler-btn[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* Spoilers: each day's title and songs stay out until its Reveal song, or Show Spoiler for them all */
+.voc-spoiler {
+  display: none;
+  gap: 8px;
+}
+
+.spoilers-shown .voc-spoiler,
+.voc-head:has(.voc-reveal[aria-expanded="true"]) + .voc-spoiler {
+  display: grid;
+}
+
+.voc-reveal {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.voc-reveal:hover {
+  text-decoration: underline;
+}
+
+.spoilers-shown .voc-reveal {
+  display: none;
+}
+
+@media (max-width: 1100px) {
+  .voc-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .voc-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+}
+
+/* One to a row on a phone: the line art is too faint to read any smaller. */
+@media (max-width: 480px) {
+  .voc-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Vocaloid's strip of days */
+.voc-jump {
+  margin-bottom: 16px;
+}
+
+.voc-day {
+  scroll-margin-top: 124px;
+}

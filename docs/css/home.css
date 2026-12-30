@@ -1,0 +1,874 @@
+.home-wall {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--wall-h);
+  padding-top: 85px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  opacity: 0;
+  transition: opacity 0.8s;
+  mask-image: linear-gradient(#000 72%, transparent 98%);
+}
+
+.home-wall.ready {
+  opacity: 1;
+}
+
+.home-wall-row {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  width: max-content;
+  animation: wall-drift 190s linear infinite;
+}
+
+.home-wall-row:nth-child(2) {
+  animation-duration: 220s;
+  animation-direction: reverse;
+}
+
+.home-wall.still .home-wall-row {
+  animation-play-state: paused;
+}
+
+.home-wall-row :is(img, video) {
+  flex: none;
+  display: block;
+  width: auto;
+  height: 100%;
+  margin-right: 12px;
+  border-radius: var(--radius);
+  object-fit: cover;
+}
+
+@keyframes wall-drift {
+  to {
+    transform: translateX(calc(-100% / 3));
+  }
+}
+
+/* The title straddles the foot of the wall, which starts at the top of the page, 73px above main. */
+.home-wall:not([hidden], .empty) ~ main .hero {
+  padding-top: calc(var(--wall-h) - 73px - 52px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .home-wall-row {
+    animation: none;
+  }
+}
+
+/* Home: shelves */
+.shelf {
+  margin: 12px 0 44px;
+}
+
+.shelf-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+
+.shelf-head h2 {
+  margin: 0;
+  font-size: 26px;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+.shelf-head h2 a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.shelf-head h2 a::after {
+  content: " →";
+  color: var(--accent);
+  font-weight: 600;
+  transition: margin 0.15s;
+}
+
+.shelf-head h2 a:hover {
+  color: var(--accent);
+}
+
+/* Gold marks the honoured: the Hall of Fame and each chart's top three. */
+#hall-of-fame .shelf-head h2 a::after {
+  color: var(--gold);
+}
+
+#hall-of-fame .shelf-head h2 a:hover {
+  color: var(--gold);
+}
+
+.shelf-head h2 a:hover::after {
+  margin-left: 4px;
+}
+
+.shelf-sub {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+/* My contributions: request/result pairs, two per row on wide screens. */
+/* Waits for the shelves above it: before they fill, it would be on screen and load its pictures first. */
+#hall-of-fame:has(.shelf-track:empty) ~ .my-ideas {
+  display: none;
+}
+
+.my-ideas {
+  margin: 12px 0 44px;
+}
+
+.ideas-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 24px;
+  margin-top: 16px;
+}
+
+.ideas-note {
+  margin: 28px 0 0;
+  color: var(--muted);
+  font-size: 15px;
+  text-align: center;
+}
+
+.ideas-note a:hover {
+  color: var(--accent);
+}
+
+.idea-pair {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  min-width: 0;
+}
+
+.idea-pair figure {
+  margin: 0;
+}
+
+.idea-pair figcaption {
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.idea-pair figcaption a {
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.idea-pair figcaption a:hover {
+  text-decoration: underline;
+}
+
+/* The idea tweet and the art tweet share the pair's width equally, so both pairs fit one row. */
+.idea-tweet {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 300px;
+}
+
+.idea-tweet blockquote {
+  margin: 0;
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.idea-tweet-author {
+  margin: 0 0 8px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.idea-tweet-author span {
+  margin-left: 4px;
+  color: var(--muted);
+}
+
+.idea-tweet-text {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.idea-tweet-media {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.idea-arrow {
+  flex: none;
+  color: var(--accent);
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.idea-art-link {
+  display: block;
+  margin-top: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--surface-2);
+}
+
+.idea-art-link img {
+  display: block;
+  width: 100%;
+  height: auto;
+  transition: transform 0.2s;
+}
+
+.idea-art-link:hover img {
+  transform: scale(1.03);
+}
+
+@media (max-width: 1200px) {
+
+  /* tablets: both pairs still share a row, with tighter spacing and text */
+  .idea-pair {
+    gap: 10px;
+  }
+
+  .idea-tweet blockquote {
+    padding: 12px 14px;
+  }
+
+  .idea-tweet-text {
+    font-size: 14px;
+  }
+
+  .idea-pair figcaption {
+    font-size: 13px;
+  }
+
+  .idea-arrow {
+    font-size: 20px;
+  }
+}
+
+@media (max-width: 900px) {
+
+  /* stack the two pairs when they no longer fit side by side */
+  .ideas-grid {
+    grid-template-columns: 1fr;
+    gap: 32px;
+  }
+
+  .idea-pair {
+    gap: 16px;
+    justify-content: flex-start;
+  }
+
+  .idea-tweet-text {
+    font-size: 16px;
+  }
+
+  .idea-pair figcaption {
+    font-size: 14px;
+  }
+}
+
+@media (max-width: 700px) {
+
+  /* phone: idea -> result per line, with smaller images to fit */
+  .ideas-grid {
+    gap: 24px;
+  }
+
+  .idea-pair {
+    gap: 10px;
+    justify-content: space-between;
+  }
+
+  .idea-tweet {
+    max-width: none;
+  }
+
+  .idea-tweet blockquote {
+    padding: 10px 12px;
+  }
+
+  .idea-tweet-text {
+    font-size: 14px;
+  }
+
+  .idea-arrow {
+    font-size: 20px;
+  }
+}
+
+.shelf-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.shelf-btn,
+.shelf-shuffle,
+.shelf-visit {
+  height: 40px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.shelf-btn {
+  width: 40px;
+  font-size: 22px;
+  line-height: 1;
+}
+
+.shelf-shuffle,
+.shelf-visit {
+  padding: 0 14px;
+  color: var(--accent);
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.shelf-visit {
+  display: flex;
+  align-items: center;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.shelf-btn:hover,
+.shelf-shuffle:hover,
+.shelf-visit:hover {
+  border-color: var(--accent);
+}
+
+.shelf-controls .select select {
+  height: 40px;
+  min-width: 0;
+  border-radius: 8px;
+}
+
+:is(#view-shuffle, #view-onthisday, #view-heatmap) > .shelf-head {
+  align-items: center;
+}
+
+.shelf-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+  border-color: var(--border);
+}
+
+.shelf-track {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  overflow-y: hidden; /* cards easing in from below would bring up a vertical bar */
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  padding-bottom: 10px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+.shelf-track.dealing {
+  scroll-snap-type: none; /* snapping would scroll the row after its moving cards */
+}
+
+.shelf-track.waiting .shelf-card {
+  opacity: 0;
+}
+
+/* Home: Archive Activity */
+.timeline {
+  margin: 8px 0 0;
+  padding-top: 32px;
+  border-top: 1px solid var(--border);
+}
+
+.timeline-take {
+  max-width: 760px;
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 16px;
+}
+
+.timeline-take b {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 20px 0 16px;
+}
+
+.tile,
+.panel {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 16px 18px;
+}
+
+.tile-label {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.tile-num {
+  font-size: 30px;
+  font-weight: 750;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+.tile-unit {
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--muted);
+  letter-spacing: 0;
+}
+
+.tile-sub {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.panel {
+  padding: 18px 20px;
+  margin-bottom: 16px;
+}
+
+.panel-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.panel-bar h3 {
+  margin: 0;
+  font-size: 17px;
+}
+
+.seg-small {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+
+.seg-small button {
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.seg-small button[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 12%);
+}
+
+.chart-note {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.legend {
+  display: flex;
+  gap: 18px;
+  margin: 12px 0 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sw-bar {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--series-bar);
+}
+
+.sw-line {
+  width: 16px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--series-line);
+}
+
+.chart {
+  position: relative;
+  height: 300px;
+}
+
+.chart svg {
+  display: block;
+}
+
+.chart .scale {
+  position: absolute;
+  inset: 0;
+}
+
+.chart-scroll {
+  position: absolute;
+  inset: 0 0 -14px; /* room under the dates for the scrollbar */
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  touch-action: manipulation; /* two quick taps open a day instead of zooming */
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+@media (max-width: 640px), (pointer: coarse) {
+  .chart-scroll {
+    scrollbar-width: none;
+  }
+}
+
+.chart .grid line {
+  stroke: var(--grid);
+  stroke-width: 1;
+}
+
+.chart .axis text {
+  fill: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart .bar {
+  fill: var(--series-bar);
+}
+
+.chart .peak-label {
+  fill: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart svg.opens-day {
+  cursor: pointer;
+}
+
+.chart .bar.dim {
+  opacity: 0.45;
+}
+
+.chart .avg {
+  fill: none;
+  stroke: var(--series-line);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.chart .cross {
+  stroke: var(--muted);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.chart .dot {
+  fill: var(--series-line);
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+
+.tooltip {
+  position: absolute;
+  z-index: 2;
+  min-width: 160px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  font-size: 13px;
+  pointer-events: none;
+}
+
+.tooltip strong {
+  display: block;
+  margin-bottom: 4px;
+}
+
+.tooltip div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--muted);
+}
+
+.tooltip div span:last-child {
+  color: var(--text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.tooltip i {
+  display: inline-block;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+
+.note {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.tablewrap {
+  overflow-x: auto;
+  margin-top: 12px;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.table th,
+.table td {
+  padding: 9px 12px;
+  text-align: right;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--border);
+}
+
+.table th:first-child,
+.table td:first-child {
+  text-align: left;
+}
+
+.table th {
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 13px;
+}
+
+/* Header plus 8 rows of 38px; the rest scrolls inside. Row lines are inset shadows so
+   rows stay exactly 38px at any zoom, where a 1px border can render fractional. */
+#per-week-table .tablewrap {
+  max-height: calc(38px * 9);
+  overflow-y: auto;
+}
+
+#per-week-table .table th,
+#per-week-table .table td {
+  line-height: 20px;
+  border-bottom: 0;
+  box-shadow: inset 0 -1px 0 var(--border);
+}
+
+#per-week-table .table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+}
+
+.table tbody tr:hover {
+  background: var(--surface-2);
+}
+
+@media (max-width: 900px) {
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .shelf {
+    margin-bottom: 32px;
+  }
+
+  .shelf-head h2 {
+    font-size: 21px;
+  }
+
+  .shelf-sub {
+    font-size: 14px;
+  }
+
+  .shelf-btn {
+    display: none;
+  }
+
+  .shelf-track {
+    gap: 8px;
+    margin: 0 calc(var(--gutter) * -1);
+    padding: 0 var(--gutter) 10px;
+    scroll-padding: 0 var(--gutter);
+  }
+
+  .tile {
+    padding: 12px 14px;
+  }
+
+  .tile-num {
+    font-size: 24px;
+  }
+
+  .panel {
+    padding: 14px;
+  }
+
+  .chart {
+    height: 220px;
+  }
+
+  .timeline .shelf-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  :is(#view-shuffle, #view-onthisday, #view-heatmap) > .shelf-head {
+    flex-direction: column;
+    align-items: stretch;
+    padding-top: 2px;
+  }
+
+  :is(#view-shuffle, #view-onthisday) > .shelf-head .shelf-controls {
+    align-items: flex-end;
+  }
+
+  :is(#view-shuffle, #view-onthisday) > .shelf-head .shelf-controls .field-inline {
+    flex: 1;
+  }
+
+  :is(#view-shuffle, #view-onthisday) > .shelf-head .shelf-controls .select select {
+    width: 100%;
+  }
+}
+
+/* Shuffle's and On This Day's line, size slider and other controls share a row, or two where they don't fit. */
+:is(#view-shuffle, #view-onthisday) > .shelf-head {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+}
+
+#view-onthisday > .shelf-head {
+  margin-bottom: 24px;
+}
+
+@media (min-width: 641px) {
+  :is(#view-shuffle, #view-onthisday) > .shelf-head > :first-child {
+    flex: 1 0 auto;
+  }
+}
+
+/* Too narrow for one row: the line takes the first, and the slider ends the second. */
+@media (min-width: 641px) and (max-width: 1320px) {
+  :is(#view-shuffle, #view-onthisday) > .shelf-head > :first-child {
+    flex-basis: 100%;
+  }
+
+  :is(#view-shuffle, #view-onthisday) > .shelf-head .size-slider {
+    order: 1;
+  }
+}
+
+/* On a phone the months scroll sideways beside the order, and the slider has the row over the pictures. */
+@media (max-width: 640px) {
+  :is(#view-shuffle, #view-onthisday) > .shelf-head {
+    gap: 12px 8px;
+  }
+
+  #view-shuffle > .shelf-head {
+    flex-wrap: nowrap;
+    align-items: stretch;
+  }
+
+  :is(#view-shuffle, #view-onthisday) > .shelf-head .size-slider {
+    order: 1;
+  }
+
+  #view-onthisday > .shelf-head .shelf-sub {
+    flex-basis: 100%;
+  }
+
+  #view-onthisday > .shelf-head .size-slider {
+    flex-basis: 100%;
+    justify-content: flex-end;
+    margin-bottom: -12px;
+  }
+
+  #view-onthisday > .shelf-head {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  #view-onthisday .shelf-controls .field-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  #view-onthisday > .shelf-head .shelf-controls .select select {
+    width: 128px;
+  }
+}
+
+/* Heatmap (admin view) */
+/* As tall as the row of controls on Shuffle and On This Day, so the line sits where theirs do. */
+#view-heatmap > .shelf-head {
+  min-height: 40px;
+}

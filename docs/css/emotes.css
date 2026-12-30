@@ -1,0 +1,389 @@
+/* Emotes */
+.emotes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.emote {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.emote:hover {
+  border-color: var(--accent);
+}
+
+.emote img,
+.emote-stage img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.emote img {
+  padding: 8px 8px 0;
+  object-position: bottom;
+}
+
+/* the art is cut flat at the bottom, so it sits on the edge */
+.emote .emote-anim,
+.emote-stage .emote-anim {
+  opacity: 0;
+}
+
+.is-playing .emote-anim {
+  opacity: 1;
+}
+
+.is-playing img:not(.emote-anim) {
+  visibility: hidden;
+}
+
+/* The box holds only the emote; the close button, arrows and Download sit outside it, on the backdrop. */
+.emote-viewer {
+  --emote-step: 72px;
+  width: min(700px, calc(100vw - 16px));
+  max-width: none;
+  max-height: calc(100dvh - 16px);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  overflow: visible;
+}
+
+.emote-viewer[open] {
+  display: grid;
+  grid-template-columns: var(--emote-step) minmax(0, 1fr) var(--emote-step);
+  gap: 12px 8px;
+}
+
+.emote-card {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.emote-viewer::backdrop {
+  background: rgb(0 0 0 / 70%);
+}
+
+.emote-viewer:focus {
+  outline: none;
+}
+
+.emote-close {
+  grid-column: 3;
+  justify-self: center;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: rgb(255 255 255 / 75%);
+  /* on the dark backdrop in both themes */
+  cursor: pointer;
+}
+
+.emote-close svg {
+  width: 32px;
+  height: 32px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.25;
+  stroke-linecap: round;
+}
+
+.emote-close:hover {
+  color: #fff;
+}
+
+/* The arrows fill the height beside the box, so the whole side is a target. */
+.emote-step {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: rgb(255 255 255 / 75%);
+  /* on the dark backdrop in both themes */
+  cursor: pointer;
+}
+
+.emote-step svg {
+  width: 56px;
+  height: 56px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.emote-step:hover {
+  color: #fff;
+}
+
+.emote-stage {
+  position: relative;
+  width: min(100%, calc(100dvh - 200px));
+  aspect-ratio: 1;
+  margin: 0 auto;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.emote-stage img {
+  -webkit-user-drag: none;
+}
+
+.emote-viewer .emote-download {
+  grid-column: 2;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.emote-viewer .emote-download:hover {
+  filter: brightness(1.08);
+}
+
+/* The theme switch closes the More menu; on is dark, and the knob carries the sun or the moon. */
+.nav-menu-theme {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 4px;
+  padding: 10px 10px 6px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.theme-switch {
+  position: relative;
+  flex: none;
+  width: 46px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--border);
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.theme-switch:hover {
+  border-color: var(--accent);
+}
+
+.theme-switch[aria-checked="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.theme-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 25%);
+  transition: transform 0.15s ease;
+}
+
+.theme-switch[aria-checked="true"] .theme-knob {
+  transform: translateX(20px);
+  color: var(--accent);
+}
+
+.theme-knob svg {
+  grid-area: 1 / 1;
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.theme-switch[aria-checked="true"] .sun,
+.theme-switch[aria-checked="false"] .moon {
+  display: none;
+}
+#view-emotes:not(:has(.emotes)) {
+  animation-play-state: paused;
+}
+
+@media (max-width: 640px) {
+
+  .emotes {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .emote img {
+    padding: 4px 4px 0;
+  }
+
+  .emote-viewer {
+    --emote-step: 36px;
+    width: calc(100vw - 8px);
+    gap: 12px 4px;
+  }
+
+  .emote-card {
+    padding: 12px;
+  }
+
+  .emote-step svg {
+    width: 36px;
+    height: 36px;
+  }
+}
+
+/* The Emotes page: one block per artist with its name and download button on one row, its credit line, its emotes and its pages */
+.emote-set {
+  scroll-margin-top: 88px;
+}
+
+/* Lands with its divider tucked under the shrunk top bar, so the credit line sits just below the bar */
+.emote-set + .emote-set {
+  margin-top: 32px;
+  padding-top: 28px;
+  border-top: 1px solid var(--border);
+  scroll-margin-top: 56px;
+}
+
+.emote-set-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+.emote-set-head h2 {
+  margin: 0;
+  font-size: 26px;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+.emote-credit {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+/* No room for the button beside the name: it goes under the credit line. */
+@media (max-width: 640px) {
+  .emote-set-head h2 {
+    flex-basis: 100%;
+    font-size: 21px;
+  }
+
+  .emote-zip {
+    order: 1;
+  }
+
+  .emote-set:first-child {
+    margin-top: 16px;
+  }
+}
+
+.emote-set > .emotes {
+  margin-top: 16px;
+}
+
+/* Each artist's download button on the Emotes page */
+.emote-zip {
+  height: 40px;
+  padding: 0 16px 0 14px;
+  text-decoration: none;
+}
+
+.emote-zip[hidden] {
+  display: none;
+}
+
+.emote-zip svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.zip-confirm {
+  width: min(360px, calc(100vw - 32px));
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+
+.zip-confirm::backdrop {
+  background: rgb(0 0 0 / 60%);
+}
+
+.zip-confirm h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.zip-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 24px;
+}
+
+.zip-confirm-actions > * {
+  height: 40px;
+}
+
+.zip-confirm-go {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 20px;
+  border-radius: 4px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.zip-confirm-go:hover {
+  filter: brightness(1.08);
+}

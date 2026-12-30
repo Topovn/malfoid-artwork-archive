@@ -1,11 +1,11 @@
-// The Museum: a stone corridor hung with works, walked by scrolling. app.js loads this file when the page first opens.
+// The Museum: a stone corridor hung with works, walked by scrolling. museum.js loads this file when the page first opens.
 // The section is as tall as the walk is long and its canvas stays in view; how far it is scrolled sets the visitor's place.
 import {
   ACESFilmicToneMapping, AdditiveBlending, AmbientLight, BackSide, BoxGeometry, BufferAttribute, BufferGeometry,
   CanvasTexture, Color, CylinderGeometry, DoubleSide, ExtrudeGeometry, Fog, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial,
   MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, PMREMGenerator, PointLight, Points, Raycaster, RepeatWrapping,
   Scene, ShaderMaterial, Shape, SRGBColorSpace, Texture, Vector2, Vector3, VideoTexture, WebGLRenderer,
-} from "./vendor/three.js?v=20261226-02";
+} from "../vendor/three.js?v=20261226-02";
 
 const START = 5; // where the walk begins; it goes towards negative z
 const HALF = 3, SPRING = 3.5, GAP = 5.5, EYE = 2.05; // half width, wall height, spacing between works, eye height

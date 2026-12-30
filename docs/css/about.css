@@ -1,0 +1,364 @@
+/* Malfoidverse */
+.sites {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sites-head {
+  margin: 0 0 14px;
+  font-size: 26px;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+.sites+.sites-head {
+  margin-top: 44px;
+}
+
+.site {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  height: 100%;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.site:hover {
+  border-color: var(--accent);
+}
+
+.sites-partners .site:hover {
+  border-color: var(--gold);
+}
+
+.site img,
+.site-blank {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1200 / 630;
+  margin-bottom: 6px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: var(--surface-2);
+}
+
+.site-blank {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  padding: 16px 24px;
+}
+
+.site-blank-name {
+  color: var(--accent);
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.site-blank-tagline {
+  color: var(--text);
+  font-size: 15px;
+}
+
+.site-title,
+.site-brief {
+  padding: 0 4px;
+}
+
+.site-title::after {
+  content: "\00a0\2197";
+  color: var(--muted);
+}
+
+.site-name {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.site-by,
+.site-brief {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.site-brief {
+  padding-bottom: 2px;
+  line-height: 1.4;
+}
+
+/* About */
+.about {
+  line-height: 1.6;
+}
+
+.about h2 {
+  margin: 40px 0 10px;
+  font-size: 26px;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+.about p,
+.about ol,
+.about ul {
+  margin: 0;
+}
+
+.about ol,
+.about ul {
+  padding-left: 1.3em;
+}
+
+.about li+li {
+  margin-top: 6px;
+}
+
+.about a {
+  color: var(--accent);
+}
+
+.about code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--surface-2);
+  font-size: 0.9em;
+}
+
+.about h3 {
+  margin: 24px 0 8px;
+  font-size: 19px;
+  line-height: 1.3;
+}
+
+.about-dev summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 40px 0 0;
+  cursor: pointer;
+  list-style: none;
+}
+
+.about-dev summary::-webkit-details-marker {
+  display: none;
+}
+
+.about-dev summary::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: translateY(-3px) rotate(45deg);
+  transition: transform 0.15s;
+}
+
+.about-dev[open] summary::after {
+  transform: translateY(2px) rotate(-135deg);
+}
+
+.about-dev summary h2 {
+  margin: 0;
+}
+
+.about-dev summary:hover h2 {
+  color: var(--accent);
+}
+
+.about .about-kofi {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  margin: 0 0 10px;
+  padding: 0 18px 0 14px;
+  border: 1.5px solid color-mix(in srgb, var(--gold) 55%, transparent);
+  border-radius: 999px;
+  color: var(--gold);
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+
+.about .about-kofi:hover {
+  border-color: var(--gold);
+  background: color-mix(in srgb, var(--gold) 12%, transparent);
+}
+
+.about .about-kofi-note {
+  margin: 0 0 24px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.about-kofi svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.about-facts {
+  margin: 0;
+  border-top: 1px solid var(--border);
+}
+
+.about-facts div {
+  display: grid;
+  grid-template-columns: 200px 1fr;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.about-facts dt {
+  color: var(--muted);
+}
+
+.about-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Others has four sites: one row of four, or two of two. */
+.sites-others {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+/* Books and Reddit share a row, their cards the size of Others'. */
+.sites-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 44px 16px;
+  margin-top: 44px;
+}
+
+/* Both blocks' cards are as tall as the row. */
+.sites-row > div {
+  display: grid;
+  grid-template-rows: auto 1fr;
+}
+
+.sites-books {
+  grid-column: span 2;
+}
+
+.sites-books .sites {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.sites-row > :last-child .sites {
+  grid-template-columns: 100%;
+}
+
+@media (max-width: 1100px) {
+  .sites-others,
+  .sites-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  .sites {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .sites {
+    grid-template-columns: 100%;
+    gap: 10px;
+  }
+
+  #partners-title {
+    margin-top: 16px;
+  }
+
+  .sites-row {
+    display: block;
+    margin-top: 28px;
+  }
+
+  .sites-books .sites {
+    grid-template-columns: 100%;
+  }
+
+  .sites-books + div {
+    margin-top: 28px;
+  }
+
+  .sites + .sites-head {
+    margin-top: 28px;
+  }
+
+  /* A row per site: its picture, then its name over its line. */
+  .site {
+    display: grid;
+    grid-template-columns: 124px minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    gap: 2px 10px;
+    padding: 8px;
+  }
+
+  .site img,
+  .site-blank {
+    grid-row: 1 / 3;
+    align-self: center;
+    margin: 0;
+    border-radius: 6px;
+  }
+
+  .site-blank {
+    padding: 8px;
+  }
+
+  .site-blank-name {
+    font-size: 18px;
+  }
+
+  .site-blank-tagline {
+    display: none;
+  }
+
+  .site-title {
+    align-self: end;
+    line-height: 1.3;
+  }
+
+  .site-title,
+  .site-brief {
+    padding: 0;
+  }
+
+  .site-brief {
+    font-size: 13px;
+  }
+
+  .sites-head {
+    font-size: 21px;
+  }
+
+  .about h2 {
+    font-size: 21px;
+  }
+
+  .about-facts div {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+}

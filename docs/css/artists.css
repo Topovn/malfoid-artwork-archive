@@ -1,0 +1,114 @@
+/* Artists */
+.artists {
+  --gap: 12px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  /* As wide as the size slider asks (js/artists.js), and never fewer than two to a row. */
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--artist-w, 165px), (100% - var(--gap)) / 2), 1fr));
+  gap: var(--gap);
+}
+
+.artist {
+  container-type: inline-size;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  cursor: pointer;
+  text-align: left;
+}
+
+.artist:hover {
+  border-color: var(--accent);
+}
+
+.artist-cover {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  object-position: center 20%;
+  background: var(--surface-2);
+  transition: transform 0.35s ease;
+}
+
+.artist:hover .artist-cover {
+  transform: scale(1.03);
+}
+
+.artist-who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px 5px;
+}
+
+.artist-who .suggest-pic {
+  flex: none;
+  width: 28px;
+  height: 28px;
+}
+
+.artist-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.artist-stats {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 0 10px 10px;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.artist-stats > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.artist-stats svg {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* No room for all three: followers go. */
+@container (max-width: 145px) {
+  .artist-stats > span:first-child:nth-last-child(3) {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+
+  .artists {
+    --gap: 8px;
+  }
+}
+
+/* Only two artist cards fit to a row at any size, so there is nothing to choose. */
+@media (max-width: 358px) {
+  .size-slider:has(#artist-size) {
+    display: none;
+  }
+}

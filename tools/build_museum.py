@@ -7,7 +7,7 @@ Reads the like counts in the manifests, so it runs after build_malfoid_gallery.p
                           "pages": {filename: [the other pictures of its post and those of MORE_PAGES, which a visitor turns to]}}
     museum/<file>.webp    each work at a size that holds up on a wall seen from close by
     museum/<file>.mp4     a small silent copy of each video, which plays over and over in its frame: the short ones on
-                          the wall, the others once a visitor holds them (docs/app.js decides)
+                          the wall, the others once a visitor holds them (docs/js/museum.js decides)
     museum/<file>.wall.mp4  the moment of a video in WALL_CUTS, for the wall ("cuts" in museum.json lists these videos)
 The full copy's list also has the hidden artists' works; only the pictures the public copy lacks are kept there, and
 tools/serve.py finds the rest in docs/. The H folder's works, lost tweets and the artists in LEFT_OUT never hang. Videos of LONG_VIDEO seconds
@@ -50,7 +50,7 @@ STAND_INS = {"vanillanighttt-2107604688208339192-01.jpg": ["vanillanighttt-21088
 # drawings, so the cut comes from there and fits the video's frame.
 WALL_CUTS = {"harikyon_DZS-2108616639994331400-01.mp4": (4, 19)}
 CUT_ROUNDS = 10  # times the moment repeats in its file, so the player starts over less often
-LONG_VIDEO = 30  # seconds, as in docs/app.js
+LONG_VIDEO = 30  # seconds, as in docs/js/state.js
 MAX_SIDE = 2000  # a held picture fills a phone's or a 4K screen
 LOOP_SIDE = 960
 QUALITY = 82

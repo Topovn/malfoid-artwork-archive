@@ -1,0 +1,484 @@
+/* Virtualized grid */
+.grid {
+  position: relative;
+  contain: strict;
+}
+
+.card {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--surface-2);
+  contain: strict;
+  container-type: inline-size;
+}
+
+/* Too narrow for the handle, or a link, beside the likes. */
+@container (max-width: 120px) {
+  .card-likes {
+    display: none;
+  }
+}
+
+@container (max-width: 180px) {
+  .has-link .card-likes {
+    display: none;
+  }
+}
+
+/* The whole card opens the viewer; the heart sits beside it, so it is not a nested button. */
+.card-hit {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: none;
+  cursor: zoom-in;
+}
+
+.card-hit:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+}
+
+.card img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 20%;
+  transition: transform 0.35s ease, opacity 0.25s;
+  opacity: 0;
+}
+
+.card:hover img {
+  transform: scale(1.03);
+}
+
+/* A short clip playing over its card's picture (setClip in js/cards.js) */
+.card-clip {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 20%;
+  pointer-events: none;
+  opacity: 0;
+  transition: transform 0.35s ease, opacity 0.25s;
+}
+
+/* The viewer hides the picture while it flies */
+img[style*="hidden"] + .card-clip {
+  visibility: hidden;
+}
+
+:is(.card, .shelf-card):hover .card-clip {
+  transform: scale(1.03);
+}
+
+.card-meta {
+  position: absolute;
+  inset: auto 0 0 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 28px 10px 9px;
+  background: linear-gradient(to top, rgb(0 0 0 / 62%), transparent);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.card:hover .card-meta,
+.card:focus-within .card-meta {
+  opacity: 1;
+}
+
+.card-handle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.card-likes {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.92;
+}
+
+.badges {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  right: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  pointer-events: none;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 5px;
+  background: rgb(0 0 0 / 58%);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.badge-lost {
+  background: #b86e00;
+  margin-left: auto;
+}
+
+/* Works by hidden artists, which only the owner's local server shows. */
+.badge-hidden {
+  background: #a3324b;
+  margin-left: auto;
+}
+
+.badge-lost+.badge-hidden {
+  margin-left: 0;
+}
+
+.has-pick .badges {
+  right: 46px;
+}
+
+/* My Personal Pick hearts */
+.pick-btn,
+.pick-badge {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 50%);
+  color: #fff;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.pick-btn {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s, transform 0.15s, background 0.15s;
+}
+
+.pick-badge {
+  width: 26px;
+  height: 26px;
+  pointer-events: none;
+}
+
+.pick-btn svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.pick-badge svg {
+  width: 14px;
+  height: 14px;
+  fill: #ff5c7a;
+}
+
+.pick-btn[aria-pressed="true"] svg {
+  fill: #ff5c7a;
+  stroke: #ff5c7a;
+}
+
+.card:hover .pick-btn,
+.shelf-card:hover .pick-btn,
+.pick-btn:focus-visible,
+.pick-btn[aria-pressed="true"] {
+  opacity: 1;
+}
+
+.pick-btn:hover {
+  background: rgb(0 0 0 / 70%);
+  transform: scale(1.06);
+}
+
+.pick-btn:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+@media (hover: none) {
+  .pick-btn {
+    opacity: 1;
+  }
+}
+
+/* H marks: the owner's local view only (tools/serve.py), under the heart */
+.hmark-btn {
+  position: absolute;
+  top: 46px;
+  right: 6px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 50%);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  transition: opacity 0.15s, transform 0.15s, background 0.15s;
+}
+
+.hmark-btn[hidden] {
+  display: none;
+}
+
+.hmark-btn[aria-pressed="true"] {
+  background: #d6336c;
+}
+
+.card:hover .hmark-btn,
+.shelf-card:hover .hmark-btn,
+.hmark-btn:focus-visible,
+.hmark-btn[aria-pressed="true"] {
+  opacity: 1;
+}
+
+.hmark-btn:hover {
+  transform: scale(1.06);
+}
+
+.hmark-btn:not([aria-pressed="true"]):hover {
+  background: rgb(0 0 0 / 70%);
+}
+
+.hmark-btn:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+@media (hover: none) {
+  .hmark-btn {
+    opacity: 1;
+  }
+}
+
+/* Artist link (ARTIST_LINKS in js/state.js): a small pill under the handle, beside the open button so it is not nested */
+.card-link {
+  position: absolute;
+  left: 10px;
+  bottom: 9px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 55%);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.2s, visibility 0.2s, background 0.15s;
+}
+
+.card-link:hover {
+  background: rgb(219 39 119 / 88%);
+}
+
+.card-link:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.card:hover .card-link,
+.card:focus-within .card-link,
+.shelf-card .card-link {
+  opacity: 1;
+  visibility: visible;
+}
+
+.has-link .card-handle {
+  margin-bottom: 27px;
+}
+
+/* lifts only the handle above the pill */
+.has-link .card-likes {
+  line-height: 22px;
+}
+
+/* same box as the pill, so the hearts line up with it */
+.btn-pick,
+.btn-download,
+.btn-share {
+  gap: 8px;
+}
+
+.btn-pick svg,
+.btn-download svg,
+.btn-share svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.btn-pick[aria-pressed="true"] svg {
+  fill: #ff5c7a;
+  stroke: #ff5c7a;
+}
+
+.badge svg {
+  width: 9px;
+  height: 9px;
+  fill: currentColor;
+}
+
+@media (max-width: 640px) {
+
+  /* Too narrow for both side by side: X goes under Lost tweet. */
+  .badges:has(.badge-lost + .badge-hidden) {
+    flex-direction: column;
+    align-items: flex-end;
+  }
+
+  .card-meta {
+    opacity: 1;
+    font-size: 12px;
+    padding: 22px 8px 7px;
+  }
+
+  .card-link {
+    opacity: 1;
+    visibility: visible;
+    left: 8px;
+    bottom: 7px;
+  }
+}
+
+@media (hover: none) {
+  .card-meta {
+    opacity: 1;
+  }
+
+  .card-link {
+    opacity: 1;
+    visibility: visible;
+  }
+}
+
+/* Shuffles (dealGrid and burstRow in js/cards.js): a card's back lies over its face, mirrored since it shows once the card is turned. */
+.card-back {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border: 1px solid var(--gold-bright);
+  border-radius: inherit;
+  background: url("../icons/icon-192.png") center / 34% no-repeat, repeating-linear-gradient(45deg, #7d1216 0 10px, #5f0c10 10px 20px);
+  opacity: 0;
+  transform: scaleX(-1);
+}
+
+:root[data-theme="dark"] .card-back {
+  background: url("../icons/icon-192.png") center / 34% no-repeat, repeating-linear-gradient(45deg, #14503d 0 10px, #0c3427 10px 20px);
+}
+
+.card-back::before {
+  content: "";
+  position: absolute;
+  inset: 9px;
+  border: 1px solid var(--gold-bright);
+  border-radius: 6px;
+}
+
+.dealing {
+  pointer-events: none;
+}
+
+.grid.dealing {
+  contain: size layout style; /* cards may fly past the grid's edges */
+  perspective: 1600px;
+}
+
+.shelf-card {
+  position: relative;
+  flex: 0 0 270px;
+  aspect-ratio: 4 / 5;
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--surface-2);
+  scroll-snap-align: start;
+}
+
+.shelf-card img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 20%;
+  transition: transform 0.35s ease;
+}
+
+.shelf-card:hover img {
+  transform: scale(1.03);
+}
+
+.shelf-card .card-meta {
+  opacity: 1;
+  padding: 36px 10px 9px;
+}
+
+@media (max-width: 640px) {
+
+  .shelf-card {
+    flex-basis: 200px;
+  }
+}

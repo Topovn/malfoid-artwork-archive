@@ -1,0 +1,375 @@
+.heat {
+  --heat-0: var(--surface-2);
+  --heat-1: color-mix(in oklab, var(--accent) 22%, var(--surface-2));
+  --heat-2: color-mix(in oklab, var(--accent) 42%, var(--surface-2));
+  --heat-3: color-mix(in oklab, var(--accent) 62%, var(--surface-2));
+  --heat-4: color-mix(in oklab, var(--accent) 82%, var(--surface-2));
+  --heat-5: var(--accent);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 32px;
+  margin-bottom: 44px;
+}
+
+.heat-map {
+  position: relative;
+}
+
+.heat-map svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.heat-map path,
+.heat-map circle {
+  stroke: var(--bg);
+  stroke-width: 0.5;
+  vector-effect: non-scaling-stroke; /* as thin when the map is zoomed */
+}
+
+.heat-map [data-place] {
+  cursor: pointer;
+  transition: fill 0.3s;
+}
+
+.film-time {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.film-play {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink);
+  cursor: pointer;
+}
+
+.film-play svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+}
+
+.film-play[aria-label="Play"] .icon-pause,
+.film-play[aria-label="Pause"] .icon-play {
+  display: none;
+}
+
+.film-hour {
+  --at: 1;
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  margin: 0;
+  appearance: none;
+  background: linear-gradient(to right, var(--accent) calc(var(--at) * 100%), var(--surface-2) 0) center / 100% 4px no-repeat;
+  cursor: pointer;
+}
+
+.film-hour::-webkit-slider-thumb {
+  width: 16px;
+  height: 16px;
+  appearance: none;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.film-hour::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.film-date {
+  flex: none;
+  width: 100px; /* the widest date, so the slider keeps its length */
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.heat-map [data-place]:hover,
+.heat-map .lit,
+.heat-map .picked {
+  stroke: var(--text);
+  stroke-width: 1.2;
+}
+
+.heat-0 { fill: var(--heat-0); --shade: var(--heat-0); }
+.heat-1 { fill: var(--heat-1); --shade: var(--heat-1); }
+.heat-2 { fill: var(--heat-2); --shade: var(--heat-2); }
+.heat-3 { fill: var(--heat-3); --shade: var(--heat-3); }
+.heat-4 { fill: var(--heat-4); --shade: var(--heat-4); }
+.heat-5 { fill: var(--heat-5); --shade: var(--heat-5); }
+
+.heat-legend,
+.heat-regions {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.heat-legend {
+  max-width: 320px;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.heat-legend li {
+  flex: 1;
+}
+
+.heat-legend li::before {
+  content: "";
+  display: block;
+  height: 10px;
+  margin-bottom: 4px;
+  background: var(--shade);
+}
+
+.heat-legend li:first-child::before {
+  border-radius: 5px 0 0 5px;
+}
+
+.heat-legend li:last-child::before {
+  border-radius: 0 5px 5px 0;
+}
+
+.heat-regions {
+  gap: 8px;
+}
+
+.heat-region,
+.heat-row {
+  border: 1px solid transparent;
+  background: none;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.heat-region {
+  padding: 5px 12px;
+  border-color: var(--border);
+  border-radius: 999px;
+}
+
+.heat-region .heat-count {
+  margin-left: 8px;
+}
+
+.heat-count {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.heat-countries {
+  /* As tall as the map's column, whatever its own length. */
+  height: 0;
+  min-height: 100%;
+  margin: 0;
+  padding: 0 0 36px; /* the last row clears the fade */
+  overflow-y: auto;
+  list-style: none;
+  scrollbar-width: none;
+  mask-image: linear-gradient(#000 calc(100% - 40px), transparent); /* more below */
+}
+
+.heat-row {
+  position: relative;
+  z-index: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 10px;
+  border-radius: 6px;
+  text-align: left;
+}
+
+.heat-row .heat-count {
+  margin-left: auto;
+}
+
+#heat-tip strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.heat-flag {
+  flex: none;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgb(127 127 127 / 35%); /* the edge of a white flag */
+}
+
+/* Its count beside the first row's. */
+.heat-row::before {
+  content: "";
+  position: absolute;
+  inset: 1px 0;
+  z-index: -1;
+  width: calc(var(--share) * 100%);
+  border-radius: 5px;
+  background: color-mix(in oklab, var(--accent) 24%, transparent);
+  transition: width 0.3s;
+}
+
+.heat-region:hover,
+button.heat-row:hover {
+  background: var(--surface-2);
+}
+
+.heat-region[aria-pressed="true"] {
+  background: var(--accent-soft);
+}
+
+.heat-row[aria-pressed="true"] {
+  border-color: var(--accent);
+}
+
+:is(.heat-region, .heat-row)[aria-pressed="true"] .heat-count {
+  color: inherit;
+}
+
+.film {
+  margin-top: 64px;
+  padding-top: 48px;
+  border-top: 1px solid var(--border);
+}
+
+/* The film is only watched. */
+.film-map svg,
+.film-countries .heat-row {
+  cursor: default;
+}
+
+.film-map svg {
+  pointer-events: none;
+}
+
+.film-countries .heat-row[hidden] {
+  display: none;
+}
+
+.heat-countries :focus-visible {
+  outline-offset: -2px;
+}
+
+.place {
+  margin-bottom: 44px;
+  scroll-margin-top: 84px;
+}
+
+.place-artists {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.place-artist {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px 4px 4px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 14px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.place-artist:hover {
+  background: var(--surface-2);
+}
+
+.place-artist .suggest-pic {
+  width: 28px;
+  height: 28px;
+}
+
+.place-artist-likes {
+  color: var(--muted);
+}
+
+.heat-world {
+  position: absolute;
+  top: 8px;
+  right: 0;
+  z-index: 1;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 13px;
+}
+
+.place-more {
+  display: block;
+  margin: 24px auto 0;
+}
+
+@media (max-width: 900px) {
+  .heat {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+
+  .heat-countries {
+    height: 264px;
+    min-height: 0;
+  }
+}
+
+/* On a phone the regions, and a place's artists, are one row that scrolls sideways, out to the screen's edges. */
+@media (max-width: 640px) {
+  #heat-by {
+    align-self: flex-start;
+  }
+
+  .heat-map .lit,
+  .heat-map .picked {
+    stroke-width: 0.8;
+  }
+
+  .heat-regions,
+  .place-artists {
+    flex-wrap: nowrap;
+    gap: 6px;
+    margin-inline: calc(-1 * var(--gutter));
+    padding-inline: var(--gutter);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .place-artist {
+    flex: none;
+  }
+
+  .heat-region {
+    flex: none;
+    padding: 4px 10px;
+    font-size: 13px;
+  }
+
+  .heat-region .heat-count {
+    margin-left: 6px;
+  }
+}

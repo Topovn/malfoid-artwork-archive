@@ -1,0 +1,139 @@
+/* On This Day's calendar button and its day picker, which drops from it like the More menu. */
+/* Centred on the title's ink (0.64em down its first line, measured in the title font), parentheses and "y" included. */
+.day-pick {
+  --size: max(36px, 0.9em);
+  position: relative;
+  flex: none;
+  margin-top: calc(0.64em - var(--size) / 2);
+}
+
+.day-pick[hidden] {
+  display: none;
+}
+
+.day-pick-btn {
+  display: grid;
+  place-items: center;
+  width: var(--size);
+  height: var(--size);
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: inherit;
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s;
+}
+
+.day-pick-btn svg {
+  width: max(18px, 0.46em);
+  height: max(18px, 0.46em);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.day-pick-btn:hover,
+.day-pick-btn[aria-expanded="true"] {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.day-pick-btn.picked {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.day-pick-menu {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 8px);
+  left: 0; /* opens to the right, shifted back by setDayPick in js/onthisday.js where the screen ends first */
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+  transform-origin: top left;
+  transition: opacity 0.15s cubic-bezier(0.2, 0, 0, 1), transform 0.18s cubic-bezier(0.2, 0, 0, 1);
+}
+
+@starting-style {
+  .day-pick-menu {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+}
+
+.day-pick-menu[hidden] {
+  display: none;
+}
+
+.day-pick-days {
+  display: grid;
+  grid-template-columns: repeat(7, 36px);
+  gap: 4px;
+}
+
+.day-pick-days button,
+.day-pick-today {
+  height: 36px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.day-pick-days button:hover,
+.day-pick-today:hover {
+  background: var(--accent-soft);
+}
+
+.day-pick-days button.today {
+  border-color: var(--border);
+}
+
+.day-pick-days button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--bg);
+  font-weight: 600;
+}
+
+.day-pick-today {
+  border-color: var(--border);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.hero-meta {
+  margin: 10px 0 0;
+  color: var(--muted);
+}
+
+.hero-meta .nowrap {
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+
+  .hero-meta {
+    font-size: 14px;
+    margin-top: 6px;
+  }
+}
+
+#day-months > .shelf {
+  scroll-margin-top: 88px;
+}
