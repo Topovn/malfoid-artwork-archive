@@ -95,6 +95,26 @@ class MediaIndexTest(TempDirTest):
         touch(self.root / "later" / "d.jpg")
         self.assertEqual(index.names(), ["a.jpg", "b.jpg", "d.jpg"])
 
+    def test_names_follow_a_removed_and_a_renamed_file(self):
+        gone = touch(self.root / "sub" / "a.jpg")
+        old = touch(self.root / "sub" / "b.jpg")
+        index = MediaIndex(self.root)
+        gone.unlink()
+        new = old.rename(old.with_name("c.jpg"))
+        self.assertEqual(index.names(), ["c.jpg"])
+        self.assertEqual(index.find("c.jpg"), new)
+        self.assertIsNone(index.find("a.jpg"))
+
+    def test_an_unchanged_folder_is_not_scanned_again(self):
+        touch(self.root / "sub" / "a.jpg")
+        index = MediaIndex(self.root)
+        with mock.patch.object(index, "_scan", side_effect=index._scan) as scan:
+            index.names()
+            scan.assert_not_called()
+            touch(self.root / "sub" / "b.jpg")
+            self.assertEqual(index.names(), ["a.jpg", "b.jpg"])
+            scan.assert_called_once()
+
     def test_miss_rescans_at_most_every_30s(self):
         now = [0.0]
         index = MediaIndex(self.root, clock=lambda: now[0])

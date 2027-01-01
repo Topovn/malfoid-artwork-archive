@@ -2,10 +2,10 @@
 import {
   $, artistRank, artistStats, byFile, el, FOLLOWER_RANGES, items, newSeed, numberFmt, ofKind, plural, readPerPage,
   savePerPage, sortLikes, thumbUrl, totalArtists,
-} from "./state.js?v=20261231-23";
-import { phone, profilePicture, renderPager, sizeSlider } from "./ui.js?v=20261231-23";
-import { scrollToResults, showGallery } from "./gallery.js?v=20261231-23";
-import { artistSuggestions, attachSuggest, SUGGEST_MAX } from "./suggest.js?v=20261231-23";
+} from "./state.js?v=20270101-24";
+import { phone, profilePicture, renderPager, sizeSlider } from "./ui.js?v=20270101-24";
+import { scrollToResults, showGallery } from "./gallery.js?v=20270101-24";
+import { artistSuggestions, attachSuggest, SUGGEST_MAX } from "./suggest.js?v=20270101-24";
 
 // Artist Lookup leaves out every artist with a work in Videos except these; their works stay everywhere else.
 const LOOKUP_VIDEO_ARTISTS = new Set(["xrail_gun", "bagwalking31478", "yunayuispink", "darktrusts"]);
@@ -15,15 +15,19 @@ const MIN_ARTIST_WORKS = { comic: 2, anim: 1 };
 export let artistPerPage = readPerPage("artistPerPage");
 // Whether Artist Lookup lists the artist, given their artistStats entry.
 const inLookup = (s) => !s.hasVideo || LOOKUP_VIDEO_ARTISTS.has(s.key);
-let artistSeed = newSeed();
+// The covers, and the order Random opens in, hold for DRAW_HOURS and change at the same moment for everyone, so the
+// browser and GitHub's cache still have the pictures. Picking Random, or coming back to the page, deals a new order.
+const DRAW_HOURS = 6;
+const draw = 1 + Math.floor(Date.now() / (DRAW_HOURS * 3_600_000));
+let artistSeed = draw;
 export const setArtistSeed = (v) => (artistSeed = v);
-const sizeArtists = () => el.artists.style.setProperty("--artist-w", ((phone.matches ? 115 : 165) * artistSize.value) / 100 + "px");
+const sizeArtists = () => el.artists.style.setProperty("--artist-w", ((phone.matches ? 115 : 165) * artistSize.value) / 1600 + "rem");
 const artistSize = sizeSlider($("#artist-size"), "artistSize", sizeArtists);
 phone.addEventListener("change", sizeArtists);
 sizeArtists();
 
-// Each artist's card shows one of their most liked works, drawn afresh on every load: from the top 10 with more than
-// 20 works, else the top 5. A tweet counts once, by its first still image; animations stand in only without stills.
+// Each artist's card shows one of their most liked works: from the top 10 with more than 20 works, else the top 5. A
+// tweet counts once, by its first still image; animations stand in only without stills.
 export function pickCovers() {
   const works = new Map();
   for (const it of items) {
@@ -37,7 +41,7 @@ export function pickCovers() {
       .sort((a, b) => (sortLikes(b) ?? -1) - (sortLikes(a) ?? -1) || a.i - b.i || byFile(a, b))
       .filter((it) => !it.t || (!seen.has(it.t) && seen.add(it.t)))
       .slice(0, all.length > 20 ? 10 : 5);
-    artistStats.get(key).cover = top[Math.floor(Math.random() * top.length)];
+    artistStats.get(key).cover = top[artistRank(key, draw) % top.length];
   }
 }
 

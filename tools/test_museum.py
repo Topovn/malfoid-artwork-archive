@@ -3,9 +3,10 @@
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from build_museum import MIN_LIKES, museum_pages, museum_works  # noqa: E402
+from build_museum import FRAMES, MIN_LIKES, MORE_PAGES, museum_pages, museum_works  # noqa: E402
 
 
 def work(artist, tweet, likes, i=1, **more):
@@ -19,8 +20,14 @@ class MuseumWorksTest(unittest.TestCase):
         self.assertEqual(museum_works(items), ["Cat-4-01.jpg", "ann-2-01.jpg", "Bob-3-01.jpg"])
 
     def test_the_owner_gives_some_artists_more_frames(self):
-        items = [work("masoq095", str(n), n) for n in (1, 2, 3)] + [work("masoq095", "3", 3, i=2), work("Ann", "4", 2)]
-        self.assertEqual(museum_works(items), ["masoq095-3-01.jpg", "Ann-4-01.jpg", "masoq095-2-01.jpg"])
+        items = [work("Bob", str(n), n) for n in (1, 2, 3)] + [work("Bob", "3", 3, i=2), work("Ann", "4", 2)]
+        with mock.patch.dict(FRAMES, {"bob": 2}):
+            self.assertEqual(museum_works(items), ["Bob-3-01.jpg", "Ann-4-01.jpg", "Bob-2-01.jpg"])
+
+    def test_a_picture_the_owner_adds_to_pages_takes_no_frame(self):
+        items = [work("Ann", str(n), n) for n in (1, 2, 3)]
+        with mock.patch.dict(FRAMES, {"ann": 2}), mock.patch.dict(MORE_PAGES, {"Ann-3-01.jpg": ["Ann-2-01.jpg"]}):
+            self.assertEqual(museum_works(items), ["Ann-3-01.jpg", "Ann-1-01.jpg"])
 
     def test_a_tweet_stands_for_its_first_image(self):
         self.assertEqual(museum_works([work("Ann", "1", 50, i=2), work("Ann", "1", 50, i=1)]), ["Ann-1-01.jpg"])

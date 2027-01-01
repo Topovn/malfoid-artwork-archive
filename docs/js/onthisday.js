@@ -1,11 +1,12 @@
 // The On This Day page.
-import { $, asCard, el, items, newSeed, state, tweetLists, tweetPages, workOrder } from "./state.js?v=20261231-23";
-import { artRowHeight, makeVirtualGrid } from "./cards.js?v=20261231-23";
-import { moreButton, reduceMotion, rowsToShow, sizeSlider } from "./ui.js?v=20261231-23";
-import { enterView, viewTitle, writeUrl } from "./views.js?v=20261231-23";
-import { openViewer } from "./viewer.js?v=20261231-23";
+import { $, asCard, el, items, newSeed, state, tweetLists, tweetPages, workOrder } from "./state.js?v=20270101-24";
+import { makeVirtualGrid } from "./cards.js?v=20270101-24";
+import { moreButton, reduceMotion, rowsToShow, sizeSlider } from "./ui.js?v=20270101-24";
+import { DAY, keyIso, keyMs, postedDay, shiftMonth, thisMonth } from "./dates.js?v=20270101-24";
+import { enterView, viewTitle, writeUrl } from "./views.js?v=20270101-24";
+import { openViewer } from "./viewer.js?v=20270101-24";
 
-export const ON_THIS_DAY_FROM = new Date("2026-09-23T00:00+10:00"); // On This Day leaves out works posted before this moment, midnight in Sydney
+export const ON_THIS_DAY_FROM = "2026-09-22"; // On This Day leaves out works posted before this day
 export let dayList = [];
 let daySeed = newSeed();
 export const setDaySeed = (v) => (daySeed = v);
@@ -26,16 +27,16 @@ function fillJumpTabs(nav, targets) {
   );
 }
 
-// Works posted on today's day of the month (or the day picked by the calendar button) since ON_THIS_DAY_FROM, by the
-// visitor's own clock, one shelf per month, newest first. One card per tweet, as in Shuffle; the Order applies inside every month, and the viewer steps through them all.
+// Works posted on today's day of the month (or the day picked by the calendar button) since ON_THIS_DAY_FROM,
+// one shelf per month, newest first. One card per tweet, as in Shuffle; the Order applies inside every month, and the viewer steps through them all.
 el.daySort.append(...[...el.sort.options].map((o) => o.cloneNode(true)));
-const dayMonthName = new Intl.DateTimeFormat("en-GB", { month: "short", year: "numeric" }); // "Sept 2026"
-const dayHeadName = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" }); // "24 Sept 2026"
-const localMonth = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+const dayMonthName = new Intl.DateTimeFormat("en-GB", { month: "short", year: "numeric", timeZone: "UTC" }); // "Sept 2026"
+const dayHeadName = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }); // "24 Sept 2026"
+const today = () => new Date().getUTCDate();
 const dayMonths = new Map(); // "YYYY-MM" -> {section, name, title, grid, start, size, opened}, kept so each month's grid is made once
 export let dayShown = []; // the months on the page, top to bottom
 export let dayDate = new Date(); // the latest date, up to today, with the day of the month the page shows; named in its title
-export const dayTitleFmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" }); // "20 Dec"
+export const dayTitleFmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }); // "20 Dec"
 let dayTimer = 0;
 let dayDealt = ""; // the day and order on the page; its months stay as far open as they were until these change
 
@@ -46,7 +47,7 @@ function dayMonth(key) {
   const head = document.createElement("div");
   head.className = "shelf-head";
   const title = document.createElement("h2");
-  const name = dayMonthName.format(new Date(+key.slice(0, 4), +key.slice(5) - 1, 1));
+  const name = dayMonthName.format(keyMs(`${key}-01`));
   head.append(title);
   const box = document.createElement("div");
   box.className = "grid";
@@ -57,7 +58,7 @@ function dayMonth(key) {
     onOpen: (i, list, btn) => openViewer(m.start + i, dayList, btn),
     rowLimit: (total) => rowsToShow(total, m.opened),
     onMeasure: (left) => (more.hidden = !left),
-    rowHeight: () => artRowHeight(daySize),
+    sizeSlider: daySize,
   });
   const more = moreButton(() => {
     m.opened++;
@@ -104,7 +105,7 @@ export function setDayPick(open) {
 }
 
 // Today's day is kept as 0, so the page moves on with the calendar.
-const setDay = (day) => (state.day = day === new Date().getDate() ? 0 : day);
+const setDay = (day) => (state.day = day === today() ? 0 : day);
 
 // The page at one date ("YYYY-MM-DD"): its day of the month, scrolled to its month.
 export function openDate(key) {
@@ -125,23 +126,26 @@ function pickDay(day) {
 }
 
 export function renderOnThisDay() {
-  const now = new Date();
-  const day = state.day || now.getDate();
+  const day = state.day || today();
+  const dd = String(day).padStart(2, "0");
   // Step back from this month to the latest one that has had this day already.
-  dayDate = new Date(now.getFullYear(), now.getMonth(), day);
-  for (let back = 1; dayDate > now || dayDate.getDate() !== day; back++) dayDate = new Date(now.getFullYear(), now.getMonth() - back, day);
+  let latest = thisMonth();
+  const hasDay = () => keyIso(keyMs(`${latest}-01`) + (day - 1) * DAY).startsWith(latest);
+  if (day > today()) latest = shiftMonth(latest, -1);
+  while (!hasDay()) latest = shiftMonth(latest, -1);
+  dayDate = new Date(`${latest}-${dd}`);
   if (state.view === "onthisday") $("#hero-title").textContent = viewTitle("onthisday");
   for (const b of el.dayPickDays.children) {
     b.setAttribute("aria-pressed", String(Number(b.dataset.day) === day));
-    b.classList.toggle("today", Number(b.dataset.day) === now.getDate());
+    b.classList.toggle("today", Number(b.dataset.day) === today());
   }
   el.dayPickBtn.classList.toggle("picked", state.day > 0);
   const byMonth = new Map();
   for (const it of items.slice().sort(workOrder(state.daySort, daySeed))) {
     if (!it.p || (it.t && tweetPages.get(it.t)[0] !== it)) continue;
-    const posted = new Date(it.p);
-    if (posted.getDate() !== day || posted < ON_THIS_DAY_FROM) continue;
-    const month = localMonth(posted);
+    const posted = postedDay(it);
+    if (posted.slice(8) !== dd || posted < ON_THIS_DAY_FROM) continue;
+    const month = posted.slice(0, 7);
     if (!byMonth.has(month)) byMonth.set(month, []);
     byMonth.get(month).push(asCard(it));
   }
@@ -156,17 +160,15 @@ export function renderOnThisDay() {
   months.forEach((month, i) => {
     const list = byMonth.get(month);
     Object.assign(dayShown[i], { start: dayList.length, size: list.length });
-    dayShown[i].title.textContent = dayHeadName.format(new Date(+month.slice(0, 4), +month.slice(5) - 1, day));
+    dayShown[i].title.textContent = dayHeadName.format(keyMs(`${month}-${dd}`));
     dayList.push(...list);
     dayShown[i].grid.setData(list);
   });
   tweetLists.add(dayList);
   el.dayEmpty.hidden = dayList.length > 0;
-  // Deal the next day's works at local midnight.
+  // Deal the next day's works at midnight.
   clearTimeout(dayTimer);
-  const midnight = new Date(now);
-  midnight.setHours(24, 0, 0, 0);
-  dayTimer = setTimeout(renderOnThisDay, midnight - Date.now());
+  dayTimer = setTimeout(renderOnThisDay, DAY - (Date.now() % DAY));
 }
 el.daySort.addEventListener("change", () => {
   state.daySort = el.daySort.value;
@@ -179,7 +181,7 @@ el.dayPickDays.addEventListener("click", (e) => {
   const b = e.target.closest("button[data-day]");
   if (b) pickDay(Number(b.dataset.day));
 });
-$("#day-pick-today").addEventListener("click", () => pickDay(new Date().getDate()));
+$("#day-pick-today").addEventListener("click", () => pickDay(today()));
 document.addEventListener("pointerdown", (e) => e.target.closest(".day-pick") || setDayPick(false));
 el.dayPick.addEventListener("keydown", (e) => {
   if (e.key !== "Escape" || el.dayPickMenu.hidden) return;

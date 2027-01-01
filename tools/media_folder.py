@@ -59,34 +59,57 @@ class MediaIndex:
         self.clock = clock
         self.files = 0
         self.duplicates = 0
-        self._by_name: dict[str, Path] = {}
+        self._by_name: dict[str, str] = {}
+        self._names: list[str] = []
+        self._folders: dict[str, int] = {}  # every folder scanned -> when its list of files last changed
         self._lock = threading.Lock()
         self._scan()
 
     def _scan(self) -> None:
-        by_name: dict[str, Path] = {}
+        by_name: dict[str, str] = {}
+        folders: dict[str, int] = {}
         files = duplicates = 0
-        for folder, dirnames, filenames in os.walk(self.root):
-            dirnames[:] = sorted(d for d in dirnames if not d.startswith("."))
-            for name in sorted(filenames):
-                if name.startswith("."):
+        waiting = [str(self.root)]
+        while waiting:
+            folder = waiting.pop()
+            try:
+                changed = os.stat(folder).st_mtime_ns  # before listing, so a file landing meanwhile shows as a change
+                with os.scandir(folder) as listing:
+                    entries = sorted((e for e in listing if not e.name.startswith(".")), key=lambda e: e.name)
+            except OSError:  # gone or unreadable
+                continue
+            folders[folder] = changed
+            waiting += [e.path for e in reversed(entries) if e.is_dir(follow_symlinks=False)]
+            for entry in entries:
+                if entry.is_dir():
                     continue
-                path = (Path(folder) / name).resolve()
-                if not path.is_relative_to(self.root):
-                    continue
+                name, path = entry.name, entry.path
+                if entry.is_symlink():  # the only ones that can lead elsewhere; resolving every file is slow
+                    path = os.path.realpath(path)
+                    if not Path(path).is_relative_to(self.root):
+                        continue
                 files += 1
                 if name in by_name:
                     duplicates += 1
                 else:
                     by_name[name] = path
         self._by_name, self.files, self.duplicates = by_name, files, duplicates
+        self._names, self._folders = sorted(by_name), folders
         self._scanned = self.clock()
 
     def names(self) -> list[str]:
-        """The names of every file in the folder, freshly scanned (once per page load, and a scan is fast)."""
+        """The names of every file in the folder, as it is now. Every page load asks, so the folder is only scanned again
+        when a file was added, removed or renamed, which changes the date of the folder holding it."""
         with self._lock:
-            self._scan()
-            return sorted(self._by_name)
+            if self._changed():
+                self._scan()
+            return self._names
+
+    def _changed(self) -> bool:
+        try:
+            return not self._folders or any(os.stat(f).st_mtime_ns != at for f, at in self._folders.items())
+        except OSError:  # a folder is gone
+            return True
 
     def find(self, rel: str) -> Path | None:
         """The file for media/<rel>: that exact path under root, else the file of that name anywhere under it."""
@@ -101,10 +124,10 @@ class MediaIndex:
         name = PurePosixPath(rel).name
         with self._lock:
             found = self._by_name.get(name)
-            if (found is None or not found.is_file()) and self.clock() - self._scanned >= self.rescan_after:
+            if (found is None or not os.path.isfile(found)) and self.clock() - self._scanned >= self.rescan_after:
                 self._scan()
                 found = self._by_name.get(name)
-        return found if found is not None and found.is_file() else None
+        return Path(found) if found is not None and os.path.isfile(found) else None
 
 
 def _read_saved(saved: Path) -> dict[str, str]:

@@ -40,6 +40,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from manifest import read_items  # noqa: E402
 from fetch_followers import HANDLE_RE, MANIFESTS, WORKERS, fetch_profile  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -166,7 +167,7 @@ def main() -> int:
     handles: dict[str, str] = {}
     for m in MANIFESTS:
         if m.exists():
-            for it in json.loads(m.read_text())["items"]:
+            for it in read_items(m):
                 if HANDLE_RE.match(it["a"]):
                     handles.setdefault(it["a"].lower(), it["a"])
     cache = load(BIOS)

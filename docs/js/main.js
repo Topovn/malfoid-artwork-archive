@@ -1,36 +1,34 @@
 // Starts the site: loads the works, builds the pages and opens the one the address names.
 import {
-  adminView, artistStats, byFile, dataUrl, DEFAULT_VIEW, el, formerHandles, GEM_FILTERS, hiddenViews, isSafeUrl,
+  adminView, artistStats, byFile, dataUrl, DEFAULT_VIEW, el, formerHandles, fullWork, GEM_FILTERS, hiddenViews, isSafeUrl,
   isVideo, itemByFile, items, localFiles, pieceOf, PRE_REDTENERI, setAvatarKeys, setHiddenViews, setItems,
   setManifestTotals, setReleaseBase, state, tweetPages, wholes,
-} from "./state.js?v=20261231-23";
-import "./cards.js?v=20261231-23";
+} from "./state.js?v=20270101-24";
+import "./cards.js?v=20270101-24";
+import "./home.js?v=20270101-24";
+import "./ui.js?v=20270101-24";
+import { pickCovers } from "./artists.js?v=20270101-24";
 import {
-  buildGems, buildHomeWall, buildShelves, easeShelvesIn, homeTweets, renderPickShelf,
-} from "./home.js?v=20261231-23";
-import "./ui.js?v=20261231-23";
-import { pickCovers } from "./artists.js?v=20261231-23";
-import {
-  applyFilters, buildDateOptions, galleryCards, grid, pageStart, perPage, renderPage,
-} from "./gallery.js?v=20261231-23";
-import { buildShuffleWeeks, renderShuffle, shuffleGrid, shuffleList } from "./shuffle.js?v=20261231-23";
-import { buildTimeline } from "./home-activity.js?v=20261231-23";
-import { dayList, daySlot, renderOnThisDay } from "./onthisday.js?v=20261231-23";
-import { buildTimelineView, loadEarly, timelineCard, tlView } from "./timeline.js?v=20261231-23";
-import { loadLocalMedia, loadSettings, setupAdminToggle, TAGS } from "./owner.js?v=20261231-23";
-import { holdHall, readUrl, renderHero, showView, syncControls, writeUrl } from "./views.js?v=20261231-23";
-import { openInSlot, slotOf } from "./viewer.js?v=20261231-23";
-import { openHeatmap } from "./heatmap.js?v=20261231-23";
-import "./quotes.js?v=20261231-23";
-import { needTags } from "./tags.js?v=20261231-23";
-import { loadPicks } from "./favorites.js?v=20261231-23";
-import { needTexts } from "./texts.js?v=20261231-23";
-import "./viewer-touch.js?v=20261231-23";
-import "./dates.js?v=20261231-23";
-import { loadMuseum } from "./museum.js?v=20261231-23";
-import "./emotes.js?v=20261231-23";
-import "./vocaloid.js?v=20261231-23";
-import "./suggest.js?v=20261231-23";
+  buildDateOptions, galleryCards, grid, pageStart, perPage, renderPage,
+} from "./gallery.js?v=20270101-24";
+import { shuffleGrid, shuffleList } from "./shuffle.js?v=20270101-24";
+import "./home-activity.js?v=20270101-24";
+import { dayList, daySlot } from "./onthisday.js?v=20270101-24";
+import { loadEarly, timelineCard, tlView } from "./timeline.js?v=20270101-24";
+import { loadLocalMedia, loadSettings, setupAdminToggle, TAGS } from "./owner.js?v=20270101-24";
+import { buildPage, readUrl, renderHero, setWorksReady, showView, syncControls, writeUrl } from "./views.js?v=20270101-24";
+import { openInSlot, slotOf } from "./viewer.js?v=20270101-24";
+import { openHeatmap } from "./heatmap.js?v=20270101-24";
+import { openQuote } from "./quotes.js?v=20270101-24";
+import { needTags } from "./tags.js?v=20270101-24";
+import { loadPicks } from "./favorites.js?v=20270101-24";
+import { needTexts } from "./texts.js?v=20270101-24";
+import "./viewer-touch.js?v=20270101-24";
+import "./dates.js?v=20270101-24";
+import { loadMuseum } from "./museum.js?v=20270101-24";
+import "./emotes.js?v=20270101-24";
+import "./vocaloid.js?v=20270101-24";
+import "./suggest.js?v=20270101-24";
 
 async function boot() {
   buildDateOptions();
@@ -47,7 +45,7 @@ async function boot() {
       state.view = DEFAULT_VIEW;
       showView();
     }
-    if (holdHall()) showView();
+    openQuote(); // the line is settled by now
     if (!adminView && Object.hasOwn(GEM_FILTERS, state.likes)) el.likes.value = state.likes = ""; // admin-only filters
     if (!adminView && state.date === PRE_REDTENERI) el.date.value = state.date = "";
     if (!res.ok) throw new Error(res.status + " " + res.statusText);
@@ -60,7 +58,7 @@ async function boot() {
   }
 
   // With a folder, the works found in it show, the private H folder's ("j") included; without one, all but those.
-  setItems(data.items.filter((it) => (localFiles ? localFiles.has(it.f) : !it.j)));
+  setItems(data.items.map(fullWork).filter((it) => (localFiles ? localFiles.has(it.f) : !it.j)));
   const t = data.totals;
   // The site's numbers count the main folder's works only: when all of them are shown, the manifest's totals stand
   // (an H folder work that is also in the main folder doesn't change them); otherwise count the works shown.
@@ -120,25 +118,14 @@ async function boot() {
     if (state.tags.length || state.notTags.length) await tagsReady; // a linked tag search, rather than every work first
   }
 
-  const tweets = homeTweets();
-  buildGems(tweets); // before the gallery filters: a link may open the Lost Gems or Overlooked Gems filter
-  buildHomeWall();
-  renderPickShelf();
-  buildShelves(tweets);
-  easeShelvesIn();
-  // Home paints, and its pictures start loading, before the other pages are built.
-  if (state.view === "home") await new Promise((done) => setTimeout(done));
-  applyFilters();
-  buildShuffleWeeks();
-  renderShuffle();
-  renderOnThisDay();
-  buildTimeline();
-  buildTimelineView();
+  setWorksReady();
   showView();
   // Rewrite the address with the settled state: a clamped page, a generated Shuffle seed, dropped junk params.
   writeUrl();
 
   if (workParam) {
+    // A link to a work with no list of its own page behind it steps through the Gallery's.
+    if (!["shuffle", "onthisday", "timeline", "hall-of-fame", "heatmap"].includes(state.view)) buildPage("gallery");
     const list =
       state.view === "shuffle" ? shuffleList
         : state.view === "onthisday" ? dayList

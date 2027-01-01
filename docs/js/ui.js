@@ -1,5 +1,5 @@
 // Small pieces of interface several pages use: badges, page numbers, size sliders, Show more.
-import { $, avatarKeys, el, state } from "./state.js?v=20261231-23";
+import { $, avatarKeys, el, state } from "./state.js?v=20270101-24";
 
 // Rows a long month of On This Day starts with, and rows each Show more adds; the Timeline's last days start with twice as many.
 const MORE_ROWS = { first: 4, step: 10 };
@@ -77,6 +77,8 @@ export function openOnClick(a, open) {
 }
 
 export const phone = window.matchMedia("(max-width: 640px)");
+// Design pixels as screen pixels, at the page's scale (the root font size in css/base.css).
+export const scaled = (n) => (n * parseFloat(getComputedStyle(document.documentElement).fontSize)) / 16;
 // How many of `total` rows show after `opened` presses of Show more, starting with `times` the usual rows; a single row
 // is never held back.
 export function rowsToShow(total, opened, times = 1) {

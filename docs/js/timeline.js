@@ -1,11 +1,11 @@
 // The Timeline page.
-import { $, byFile, dataUrl, fmtLikes, isSafeUrl, items, postedMs, state, thumbUrl } from "./state.js?v=20261231-23";
-import { cardLabel, clipBadge, makeHit, setArtistLink, setClip, workHref } from "./cards.js?v=20261231-23";
-import { badge, moreButton, reduceMotion, rowsToShow } from "./ui.js?v=20261231-23";
-import { earlyAlt, openViewer } from "./viewer.js?v=20261231-23";
-import { makePick, setPick } from "./favorites.js?v=20261231-23";
-import { dayKey, keyMs } from "./dates.js?v=20261231-23";
-import { updateVocaloidStrip } from "./vocaloid.js?v=20261231-23";
+import { $, byFile, dataUrl, fmtLikes, isSafeUrl, items, postedMs, state, thumbUrl } from "./state.js?v=20270101-24";
+import { cardLabel, clipBadge, makeHit, setArtistLink, setClip, workHref } from "./cards.js?v=20270101-24";
+import { badge, moreButton, reduceMotion, rowsToShow, scaled } from "./ui.js?v=20270101-24";
+import { earlyAlt, openViewer } from "./viewer.js?v=20270101-24";
+import { makePick, setPick } from "./favorites.js?v=20270101-24";
+import { keyIso, keyMs } from "./dates.js?v=20270101-24";
+import { updateVocaloidStrip } from "./vocaloid.js?v=20270101-24";
 
 const TIMELINE_VIEW_END = "2026-10-01"; // the Timeline tab covers the early days, before the October wave
 const TIMELINE_MORE_FROM = "2026-09-28"; // days from this on, when the works poured in, end in Show more; all others show whole
@@ -124,18 +124,18 @@ function tlCard(it, index) {
 }
 
 export function buildTimelineView() {
-  // Each work's day ("YYYY-MM-DD"), or "" when only its year is known.
+  // Each work's day in UTC ("YYYY-MM-DD"), or "" when only its year is known.
   const order = new Map(earlyItems.map((it, i) => [it, i]));
   const info = new Map();
   const key = (it) => {
     let k = info.get(it);
     if (k) return k;
     if (it._early) {
-      const day = it.p ? dayKey(it.p) : it.d;
+      const day = it.p ? keyIso(it.p) : it.d;
       k = { year: day ? day.slice(0, 4) : String(it.e.year), day, ms: it.p || (it.d ? keyMs(it.d) : 0) };
     } else {
       const ms = postedMs(it) || it.d;
-      k = it.p || !it.y ? { year: dayKey(ms).slice(0, 4), day: dayKey(ms), ms } : { year: String(it.y), day: "", ms };
+      k = it.p || !it.y ? { year: keyIso(ms).slice(0, 4), day: keyIso(ms), ms } : { year: String(it.y), day: "", ms };
     }
     info.set(it, k);
     return k;
@@ -355,6 +355,6 @@ export function focusTimelineCard(index) {
   const card = timelineCard(index);
   if (!card) return;
   const r = card.getBoundingClientRect();
-  if (r.top < 120 || r.bottom > window.innerHeight) card.scrollIntoView({ block: "center" });
+  if (r.top < scaled(120) || r.bottom > window.innerHeight) card.scrollIntoView({ block: "center" });
   card.firstChild.focus({ preventScroll: true });
 }

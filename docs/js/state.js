@@ -18,7 +18,7 @@ export const linkFor = (it) => WORK_LINKS[it.f] || ARTIST_LINKS[it._al];
 // The Posted filter's rolling ranges, as [newest, oldest] days ago with today as day 1.
 // Last 30 days starts where Last 7 days ends, so the two never share a work (nor do their home shelves).
 export const ROLLING_RANGES = { "7d": [1, 7], "30d": [8, 30] };
-// The Posted filter's admin-only range: every tweet before the day (on the site's clock) of REDTENERI's first post.
+// The Posted filter's admin-only range: every tweet before REDTENERI's first post.
 export const PRE_REDTENERI = "preredteneri";
 const LONG_VIDEO = 30; // videos this many seconds or longer count as Videos (see isVideo)
 const VIDEO_ARTISTS = new Set(["alessandro49472"]); // every work by these artists counts as Videos
@@ -45,7 +45,6 @@ const ANIMATION_WORKS = new Set([ // long works that still count as Animations
   "SickMayo-2136172069264162844-01.mp4",
   "Sigma94405961-2109739812215194093-01.mp4",
 ]);
-export const TIMEZONE = "Australia/Sydney"; // days on the timeline, as in the original dashboard
 export const TIMELINE_START = "2026-09-01";
 export const VIDEO_EXTS = new Set(["mp4", "mov", "webm"]);
 
@@ -127,7 +126,7 @@ export const VIEWS = ["home", "shuffle", "onthisday", "gallery", "timeline", "ar
 export const DEFAULT_VIEW = VIEWS[0]; // shown at the bare address
 export let hiddenViews = []; // set by loadLocalMedia; their addresses open Home
 export const setHiddenViews = (v) => (hiddenViews = v);
-export const state = { q: "", artist: "", likes: "", date: "", followers: "", rating: "", kind: "", tags: [], notTags: [], notArtists: [], sort: "shuffle", daySort: "liked", day: 0, seed: 0, week: "", page: 1, emotePages: {}, place: "", heatBy: "artists", view: DEFAULT_VIEW };
+export const state = { q: "", artist: "", likes: "", date: "", followers: "", rating: "", kind: "", tags: [], notTags: [], notArtists: [], sort: "shuffle", daySort: "liked", day: 0, seed: 0, week: "", page: 1, emotePages: {}, place: "", heatBy: "artists", heatTab: "map", view: DEFAULT_VIEW };
 const PER_PAGE_OPTIONS = [50, 100, 150, 200];
 const DEFAULT_PER_PAGE = 50;
 // Gallery "Likes" filter: at least the first number and fewer than the second. Works without a count match none.
@@ -156,6 +155,18 @@ export const FOLLOWER_RANGES = {
 // Danbooru ratings ("r"), for the viewer's rating row and the gallery's rating filter.
 export const RATING_NAMES = { g: "General", s: "Sensitive", q: "Questionable", e: "Explicit" }; // the owner's server may add more
 export let items = [];
+// The manifest leaves out what a work's file name says, and a tweet's own ID its posting time (tools/manifest.py, which
+// has the same rules): this fills it back in. What the manifest does give wins.
+const FILE_NAME_RE = /^(.+)-(\d{15,20})-(\d{1,3})\.[^.]+$/;
+const TWITTER_EPOCH_MS = 1288834974657n;
+export function fullWork(it) {
+  const [, a, t, i] = FILE_NAME_RE.exec(it.f) || [];
+  const full = { x: it.f.slice(it.f.lastIndexOf(".") + 1).toLowerCase(), k: "art", ...(t && { a, t, i: Number(i) }), ...it };
+  if (it.p == null) full.p = full.t ? Number((BigInt(full.t) >> 22n) + TWITTER_EPOCH_MS) : 0;
+  if (it.u && !it.u.includes("/")) full.u = `${it.u}/${it.f}`;
+  if (it.d < 1e11) full.d = it.d * 1000; // in seconds
+  return full;
+}
 export const setItems = (v) => (items = v);
 // The copy's totals ("totals"): the published manifest counts only the works visitors see, the owner's full copy
 // (tools/serve.py) counts every work, hidden artists included; without it they are counted from the works here.
@@ -194,7 +205,7 @@ export const tweetLists = new WeakSet(); // home shelves holding one card per tw
 
 export const numberFmt = new Intl.NumberFormat("en-US", { useGrouping: false }); // plain digits: 6165
 const compactFmt = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1, roundingMode: "trunc" }); // 1950 reads 1.9K, never "2K" for an under-2000 work
-const dateFmt = new Intl.DateTimeFormat("en-US", { year: "numeric", month: "short", day: "numeric" });
+const dateFmt = new Intl.DateTimeFormat("en-US", { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" });
 export const fmtDate = (ms) => (ms ? dateFmt.format(new Date(ms)) : "Unknown");
 export const fmtLikes = (n) => compactFmt.format(n);
 // When a work was posted, in ms. "y" is a posting year for works with no exact date (no tweet id); it counts as Jan 1.

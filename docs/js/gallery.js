@@ -3,18 +3,19 @@ import {
   $, artistStats, asCard, booruArtistUrl, el, foldSearch, FOLLOWER_RANGES, formerHandles, GEM_FILTERS, gemTweets,
   items, LIKE_RANGES, newSeed, numberFmt, ofKind, pieceOf, plural, PRE_REDTENERI, profileUrl, readPerPage,
   resolveHandle, ROLLING_RANGES, savePerPage, state, totalArtists, totalWorks, workOrder,
-} from "./state.js?v=20261231-23";
-import { artRowHeight, makeVirtualGrid } from "./cards.js?v=20261231-23";
-import { reduceMotion, renderPager, sizeSlider } from "./ui.js?v=20261231-23";
-import { showView, syncControls, writeUrl } from "./views.js?v=20261231-23";
-import { FLY_EASE, openViewer } from "./viewer.js?v=20261231-23";
-import { renderQuote } from "./quotes.js?v=20261231-23";
-import { openTagMenu, renderTagFilters, tagByName } from "./tags.js?v=20261231-23";
-import { searchTexts } from "./texts.js?v=20261231-23";
-import { DAY, dayKey, keyIso, keyMs, postedDay, postedMonths, shiftMonth } from "./dates.js?v=20261231-23";
-import { addSearchTags, attachSuggest, gallerySuggestions, typedFilters } from "./suggest.js?v=20261231-23";
+} from "./state.js?v=20270101-24";
+import { makeVirtualGrid } from "./cards.js?v=20270101-24";
+import { reduceMotion, renderPager, scaled, sizeSlider } from "./ui.js?v=20270101-24";
+import { needGems } from "./home.js?v=20270101-24";
+import { showView, syncControls, writeUrl } from "./views.js?v=20270101-24";
+import { FLY_EASE, openViewer } from "./viewer.js?v=20270101-24";
+import { renderQuote } from "./quotes.js?v=20270101-24";
+import { openTagMenu, renderTagFilters, tagByName } from "./tags.js?v=20270101-24";
+import { searchTexts } from "./texts.js?v=20270101-24";
+import { DAY, keyIso, keyMs, postedDay, postedMonths, shiftMonth } from "./dates.js?v=20270101-24";
+import { addSearchTags, attachSuggest, gallerySuggestions, typedFilters } from "./suggest.js?v=20270101-24";
 
-const REDTENERI_DAY = "2026-09-23";
+const REDTENERI_FIRST = Date.parse("2026-09-22T14:03:30Z"); // the moment of REDTENERI's first post
 export let filtered = [];
 export let galleryCards = []; // `filtered` as the grid shows it, the pieces of a split picture on one card
 export let pageStart = 0; // index in `galleryCards` of the first work on the current gallery page
@@ -56,6 +57,7 @@ export function applyFilters() {
   const withTags = state.tags.map((t) => tagByName.get(t)?.id).filter((id) => id != null);
   const withoutTags = state.notTags.map((t) => tagByName.get(t)?.id).filter((id) => id != null);
   const hiddenArtists = new Set(state.notArtists.map(resolveHandle));
+  if (Object.hasOwn(GEM_FILTERS, state.likes)) needGems();
 
   const out = items.filter((it) => {
     if (artist && it._al !== artist) return false;
@@ -64,6 +66,7 @@ export function applyFilters() {
     if (Object.hasOwn(GEM_FILTERS, state.likes)) {
       if (!gemTweets[state.likes].has(it.t)) return false;
     } else if (state.likes && (likes == null || likes < minLikes || likes >= maxLikes)) return false;
+    if (state.date === PRE_REDTENERI && !(it.p < REDTENERI_FIRST)) return false;
     if (fromDay) {
       const day = postedDay(it);
       if (!day || day < fromDay || day >= toDay) return false;
@@ -152,8 +155,8 @@ export function scrollToResults(countLine) {
   // Measured as the shrunk bar, which is what will sit over the results once scrolled.
   const topbar = document.querySelector(".topbar");
   const border = topbar.offsetHeight - topbar.firstElementChild.offsetHeight;
-  const bar = parseFloat(getComputedStyle(topbar).getPropertyValue("--bar-h")) + border;
-  window.scrollTo({ top: countLine.getBoundingClientRect().top + window.scrollY - bar - 16 });
+  const bar = scaled(parseFloat(getComputedStyle(topbar).getPropertyValue("--bar-h")) * 16) + border;
+  window.scrollTo({ top: countLine.getBoundingClientRect().top + window.scrollY - bar - scaled(16) });
 }
 
 // Danbooru's cardboard-box logo, drawn in one color.
@@ -235,8 +238,7 @@ export function showGallery(changes) {
   Object.assign(state, changes);
   state.view = "gallery";
   syncControls();
-  showView();
-  applyFilters();
+  if (!showView()) applyFilters(); // a gallery opening for the first time is already filtered
   writeUrl(undefined, true);
   window.scrollTo({ top: 0 });
 }
@@ -253,18 +255,17 @@ export const grid = makeVirtualGrid({
   container: el.grid,
   isActive: () => state.view === "gallery",
   onOpen: (i, list, btn) => openViewer(pageStart + i, galleryCards, btn),
-  rowHeight: () => artRowHeight(gallerySize),
+  sizeSlider: gallerySize,
 });
 const monthName = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
 // Phones show "Nov 2026", so a picked month fits the Posted select in its one-row filters (the 640px breakpoint in css/base.css).
 const monthShort = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
 const phoneFilters = window.matchMedia("(max-width: 640px)");
-// A "Posted" range as [first day, day after]: a rolling range from ROLLING_RANGES, PRE_REDTENERI, or "YYYY-MM" a calendar month.
+// A "Posted" range as [first day, day after]: a rolling range from ROLLING_RANGES, or "YYYY-MM" a calendar month.
 export function dateRange(name) {
-  if (name === PRE_REDTENERI) return ["0000-01-01", REDTENERI_DAY];
   if (Object.hasOwn(ROLLING_RANGES, name)) {
     const [newest, oldest] = ROLLING_RANGES[name];
-    const today = keyMs(dayKey(Date.now()));
+    const today = keyMs(keyIso(Date.now()));
     return [keyIso(today - (oldest - 1) * DAY), keyIso(today - (newest - 2) * DAY)];
   }
   if (/^\d{4}-\d{2}$/.test(name)) return [`${name}-01`, `${shiftMonth(name, 1)}-01`];
@@ -304,16 +305,14 @@ attachSuggest(el.q, el.qSuggest, gallerySuggestions, (s) => {
   if (s.tag) addSearchTags([[s.tag.name, s.not]]);
   else if (s.hideArtist) addSearchTags([], [s.hideArtist.key]);
   else setArtist(s.handle, s.rest);
-});
-// Enter on tag names, "@handle" or "-@handle", with no suggestion chosen, moves them into the filters.
-el.q.addEventListener("keydown", (e) => {
-  if (e.key !== "Enter" || e.isComposing || e.defaultPrevented) return;
-  const typed = typedFilters(el.q.value);
-  if (!typed) return;
-  e.preventDefault();
+}, (text) => {
+  // Enter on whole tag names, "@handle" or "-@handle" moves them into the filters.
+  const typed = typedFilters(text);
+  if (!typed) return false;
   addSearchTags(typed.tags, typed.hides, typed.artist);
   el.q.blur(); // closes the suggestions, and the box stays ready for the next search
   el.q.focus();
+  return true;
 });
 
 el.likes.addEventListener("change", () => {

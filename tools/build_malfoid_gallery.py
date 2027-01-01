@@ -10,7 +10,8 @@ tweet when a lost-tweet log (_LostTweets.csv) lists it. Malfoid AI/ is never sca
 A tweet with half or more of its still images tagged as comics has the rest tagged too.
 For the artists in COMIC_BY_IMAGE_COUNT, a tweet's size decides instead: big enough, all its still images are comics.
 
-Writes data/manifest.json and one WebP thumbnail per work into the chosen site folder.
+Writes data/manifest.json, one WebP thumbnail per work and the clips short videos play on cards (tools/card_clips.py)
+into the chosen site folder.
 Works by skipped artists are skipped as if they weren't in the folder, and a work in both folders counts as the
 H folder's.
 Works by hidden artists, and single hidden works (see tools/site_paths.py), stay out of it: the build also writes a full copy of the site's
@@ -38,7 +39,6 @@ from concurrent.futures import ProcessPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from statistics import median
-from zoneinfo import ZoneInfo
 
 from PIL import Image, ImageOps
 
@@ -48,7 +48,9 @@ import detect_doodles  # noqa: E402
 import split_pictures  # noqa: E402
 import tag_index  # noqa: E402
 from caches import read_cache  # noqa: E402
+from card_clips import publish_clips  # noqa: E402
 from fetch_tweets import SETTLE_DAYS  # noqa: E402
+from manifest import pack, posted_ms  # noqa: E402
 from site_paths import (  # noqa: E402
     AVATARS, FULL_SITE, H_SRC, HARVEST_ROOT, find_avatar, h_only_artists, place_avatar, skipped_handles,
     hidden_handles, read_hidden_works, wd_tags,
@@ -60,8 +62,7 @@ DATA = REPO / "data"  # working caches (likes, followers, handles, releases); ne
 MAIN_SRC = HARVEST_ROOT / "Malfoid"
 AI_SRC = HARVEST_ROOT / "Malfoid AI"
 
-# Archive Activity counts days in this time zone from this date on, as docs/js/home-activity.js does.
-ACTIVITY_TZ = ZoneInfo("Australia/Sydney")
+# Archive Activity counts days from this date on, as docs/js/home-activity.js does.
 ACTIVITY_START = "2026-09-01"
 
 THUMB_WIDTH = 400
@@ -71,7 +72,6 @@ LOST_DIR = "_LostTweets"
 IMAGE_EXTS = {"jpg", "jpeg", "png", "webp", "gif"}
 VIDEO_EXTS = {"mp4", "mov", "webm"}
 ANIMATED_EXTS = {"gif"} | VIDEO_EXTS
-TWITTER_EPOCH_MS = 1288834974657
 
 # Stands in for the tweet ID in the filename of a lost tweet whose real ID is unknown: handle-404-NN.ext.
 # NN only tells the artist's unknown works apart. Such a work has no tweet ID, date or likes on the site.
@@ -129,10 +129,6 @@ def work_handles(filename: str, saved: str | None = None) -> tuple[str, str | No
 
 def is_skipped(filename: str, skipped: set[str]) -> bool:
     return any(h and h.lower() in skipped for h in work_handles(filename))
-
-
-def posted_ms(tweet_id: str) -> int:
-    return (int(tweet_id) >> 22) + TWITTER_EPOCH_MS if tweet_id else 0
 
 
 def add_lost_likes(items: list[dict], estimates: dict) -> None:
@@ -294,16 +290,18 @@ def source_files(src: Path, h_src: Path | None) -> list[tuple[Path, bool, bool]]
     return files
 
 
+def site_day(ms: int) -> str:
+    """The day of a moment, in UTC like every date on the site (docs/js/dates.js)."""
+    return datetime.fromtimestamp(ms / 1000, timezone.utc).date().isoformat()
+
+
 def activity_totals(items: list[dict]) -> dict:
     """The Archive Activity headline numbers for these works, worked out as docs/js/home-activity.js does from a manifest:
     artists first seen in the latest 7 days with posts, and works posted per day over those 7 days."""
-    def day(ms: int) -> str:
-        return datetime.fromtimestamp(ms / 1000, ACTIVITY_TZ).date().isoformat()
-
     posted = []
     for it in items:
         ms = it["p"] or (int(datetime(it["y"], 1, 1, tzinfo=timezone.utc).timestamp() * 1000) if it.get("y") else 0)
-        posted.append((it["a"].lower(), day(ms or it["d"])))
+        posted.append((it["a"].lower(), site_day(ms or it["d"])))
     first: dict[str, str] = {}
     for artist, d in posted:
         first[artist] = min(first.get(artist, d), d)
@@ -375,7 +373,7 @@ def write_site_data(site_data: Path, items: list[dict], followers: dict, booru_t
 
     `tag_scores` adds each tag's WD confidence, which only the owner's full copy shows in the viewer.
     """
-    manifest = {"generated": max((it["d"] for it in items), default=0), "count": len(items), "totals": totals, "items": items}
+    manifest = {"generated": max((it["d"] for it in items), default=0), "count": len(items), "totals": totals, "items": pack(items)}
     artist_keys = {it["a"].lower() for it in items}
     manifest["followers"] = {
         k: v["followers"]
@@ -640,6 +638,8 @@ def main() -> int:
     write_site_data(site_data, public, followers, booru_tags, rel, text_cache, copy_totals(public), avatars, tags, danbooru)
     write_site_data(full_site / "data", items, followers, booru_tags, rel, text_cache,
                     copy_totals([it for it in items if "j" not in it]), avatars, tags, danbooru, tag_scores=True)
+
+    errors += publish_clips(items, {p.name: p for p, _, _ in files}, site, full_site)
 
     n_h = sum(1 for it in items if "j" in it)
     print(f"Wrote {len(public)} works ({sum(1 for i in public if 'l' in i)} lost tweets) to {site}, "

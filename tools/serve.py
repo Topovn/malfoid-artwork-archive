@@ -101,7 +101,7 @@ SITE = ROOT / "docs"  # serve only the published site, never tools/ or the worki
 FULL = FULL_SITE  # the full copy, laid out like docs/
 FULL_FILES = {"/data/manifest.json", "/data/texts.json", "/data/tags.json", "/data/early.json", "/data/museum.json",
               "/data/locations.json"}
-FULL_FALLBACK = ("/thumbs/", "/early/", "/museum/")
+FULL_FALLBACK = ("/thumbs/", "/clips/", "/early/", "/museum/")
 AVATAR_PREFIX = "/avatars/"  # pictures docs/avatars/ lacks come from the private H_AVATARS
 PICKS = SITE / "data" / "picks.json"
 COMICS = ROOT / "data" / "comics.json"  # the owner's Comic corrections; private, applied by the next build

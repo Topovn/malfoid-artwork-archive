@@ -1,14 +1,52 @@
+/* Each scale changes hue as it goes, so its steps stay apart: emerald to mint on dark, gold to scarlet on light. */
+#view-heatmap {
+  --heat-0: #262c2a;
+  --heat-1: #1a4038;
+  --heat-2: #1a6a50;
+  --heat-3: #1f9a6a;
+  --heat-4: #46d693;
+  --heat-5: #b4fbd2;
+  --heat-bar: color-mix(in oklab, var(--accent) 24%, transparent);
+  --heat-glow: #fff; /* a country as it gets a work in the film */
+}
+
+:root[data-theme="light"] #view-heatmap {
+  --heat-0: #e2d8be;
+  --heat-1: #eccb7c;
+  --heat-2: #e3a04f;
+  --heat-3: #d36d36;
+  --heat-4: #bb3a28;
+  --heat-5: #8c1118;
+  --heat-bar: #efd394;
+  --heat-glow: #ffd23f;
+}
+
 .heat {
-  --heat-0: var(--surface-2);
-  --heat-1: color-mix(in oklab, var(--accent) 22%, var(--surface-2));
-  --heat-2: color-mix(in oklab, var(--accent) 42%, var(--surface-2));
-  --heat-3: color-mix(in oklab, var(--accent) 62%, var(--surface-2));
-  --heat-4: color-mix(in oklab, var(--accent) 82%, var(--surface-2));
-  --heat-5: var(--accent);
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 260px;
-  gap: 32px;
-  margin-bottom: 44px;
+  /* The map is a touch narrower than a 260px list would leave it; the list takes the rest. */
+  grid-template-columns: calc((100% - 18.25rem) * 0.95) minmax(0, 1fr);
+  gap: 2rem;
+  margin-bottom: 2.75rem;
+}
+
+/* Nothing of the maps, the film's slider included, shows until they are drawn. */
+#view-heatmap:not(:has(#heat-map svg)) :is(.heat, .film) {
+  display: none;
+}
+
+/* Meanwhile the footer waits below the screen. */
+#view-heatmap:not(:has(#heat-map svg, #heat-empty:not([hidden]))) {
+  min-height: 100svh;
+}
+
+#view-heatmap > .shelf-head {
+  margin-top: 0.625rem;
+}
+
+#heat-sub,
+#film-title {
+  flex: 1;
+  margin: 0;
 }
 
 .heat-map {
@@ -33,6 +71,23 @@
   transition: fill 0.3s;
 }
 
+/* The map that zooms is a window with its own edge; the sea sits between the page and the land. */
+#heat-map {
+  --sea: color-mix(in oklab, var(--surface) 50%, var(--bg));
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--sea);
+}
+
+#heat-map svg {
+  border-radius: calc(var(--radius) - 1px);
+}
+
+#heat-map path:not(:hover, .lit, .picked),
+#heat-map circle:not(:hover, .lit, .picked) {
+  stroke: var(--sea);
+}
+
 /* A finger scrolls the page over the whole world, and moves the map once it is zoomed. */
 #heat-map svg {
   touch-action: pan-y;
@@ -53,17 +108,85 @@
 
 .film-time {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  margin-top: 16px;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.film-options {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.film-options .select select {
+  width: 6.5rem;
+  min-width: 0;
+  height: 2.25rem;
+  font-size: 0.875rem;
+}
+
+.film-options .toggle-btn {
+  height: 2.25rem;
+  min-width: 8rem; /* the same with either word */
+  padding: 0 0.75rem;
+  font-size: 0.875rem;
+}
+
+.film-top {
+  width: 7.75rem; /* the widest one, so the slider keeps its length */
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+/* A work standing on its country, kept inside the map. */
+.film-pop {
+  --w: 8.75rem;
+  --h: 10.25rem;
+  position: absolute;
+  top: clamp(0px, var(--y) * 100% - var(--h) - 0.375rem, 100% - var(--h));
+  left: clamp(0px, var(--x) * 100% - var(--w) / 2, 100% - var(--w));
+  z-index: 2;
+  width: var(--w);
+  height: var(--h);
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid var(--text);
+  border-radius: 0.5rem;
+  background: var(--surface-2);
+  box-shadow: 0 0.25rem 1rem rgb(0 0 0 / 40%);
+  transform-origin: 50% 100%;
+  cursor: pointer;
+}
+
+.film-pop img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 20%;
+}
+
+.film-pop-artist {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 1rem 0.375rem 0.25rem;
+  background: linear-gradient(transparent, rgb(0 0 0 / 80%));
+  color: #fff;
+  overflow: hidden;
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .film-play {
   display: grid;
   flex: none;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 2.25rem;
+  height: 2.25rem;
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -73,8 +196,8 @@
 }
 
 .film-play svg {
-  width: 20px;
-  height: 20px;
+  width: 1.25rem;
+  height: 1.25rem;
   fill: currentColor;
 }
 
@@ -85,18 +208,18 @@
 
 .film-hour {
   --at: 1;
-  flex: 1;
+  flex: 1 1 7.5rem;
   min-width: 0;
-  height: 24px;
+  height: 1.5rem;
   margin: 0;
   appearance: none;
-  background: linear-gradient(to right, var(--accent) calc(var(--at) * 100%), var(--surface-2) 0) center / 100% 4px no-repeat;
+  background: linear-gradient(to right, var(--accent) calc(var(--at) * 100%), var(--surface-2) 0) center / 100% 0.25rem no-repeat;
   cursor: pointer;
 }
 
 .film-hour::-webkit-slider-thumb {
-  width: 16px;
-  height: 16px;
+  width: 1rem;
+  height: 1rem;
   appearance: none;
   border: 0;
   border-radius: 50%;
@@ -104,8 +227,8 @@
 }
 
 .film-hour::-moz-range-thumb {
-  width: 16px;
-  height: 16px;
+  width: 1rem;
+  height: 1rem;
   border: 0;
   border-radius: 50%;
   background: var(--accent);
@@ -113,8 +236,8 @@
 
 .film-date {
   flex: none;
-  width: 100px; /* the widest date, so the slider keeps its length */
-  font-size: 14px;
+  width: 6.25rem; /* the widest date, so the slider keeps its length */
+  font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
@@ -137,15 +260,15 @@
 .heat-regions {
   display: flex;
   flex-wrap: wrap;
-  margin: 16px 0 0;
+  margin: 1rem 0 0;
   padding: 0;
   list-style: none;
 }
 
 .heat-legend {
-  max-width: 320px;
+  max-width: 20rem;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -153,42 +276,59 @@
   flex: 1;
 }
 
+/* In the empty sea west of South America; its backing shows only over land, once the map is zoomed. */
+.heat-map .heat-legend {
+  position: absolute;
+  bottom: 0.625rem;
+  left: 0.625rem;
+  z-index: 1;
+  width: 21%;
+  margin: 0;
+  padding: 0.375rem 0.5rem;
+  border-radius: 0.5rem;
+  background: color-mix(in oklab, var(--sea, var(--bg)) 85%, transparent);
+  font-size: 0.75rem;
+  pointer-events: none;
+}
+
 .heat-legend li::before {
   content: "";
   display: block;
-  height: 10px;
-  margin-bottom: 4px;
+  height: 0.625rem;
+  margin-bottom: 0.25rem;
   background: var(--shade);
 }
 
 .heat-legend li:first-child::before {
-  border-radius: 5px 0 0 5px;
+  border-radius: 0.3125rem 0 0 0.3125rem;
 }
 
 .heat-legend li:last-child::before {
-  border-radius: 0 5px 5px 0;
+  border-radius: 0 0.3125rem 0.3125rem 0;
 }
 
 .heat-regions {
-  gap: 8px;
+  margin-top: 0.75rem;
+  gap: 0.375rem;
 }
 
 .heat-region,
 .heat-row {
   border: 1px solid transparent;
   background: none;
-  font-size: 14px;
+  font-size: 0.875rem;
   cursor: pointer;
 }
 
 .heat-region {
-  padding: 5px 12px;
+  padding: 0.25rem 0.625rem;
+  font-size: 0.8125rem;
   border-color: var(--border);
-  border-radius: 999px;
+  border-radius: 62.4375rem;
 }
 
 .heat-region .heat-count {
-  margin-left: 8px;
+  margin-left: 0.375rem;
 }
 
 .heat-count {
@@ -201,11 +341,11 @@
   height: 0;
   min-height: 100%;
   margin: 0;
-  padding: 0 0 36px; /* the last row clears the fade */
+  padding: 0 0 2.25rem; /* the last row clears the fade */
   overflow-y: auto;
   list-style: none;
   scrollbar-width: none;
-  mask-image: linear-gradient(#000 calc(100% - 40px), transparent); /* more below */
+  mask-image: linear-gradient(#000 calc(100% - 2.5rem), transparent); /* more below */
 }
 
 .heat-row {
@@ -213,10 +353,10 @@
   z-index: 0;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 0.625rem;
   width: 100%;
-  padding: 6px 10px;
-  border-radius: 6px;
+  padding: 0.375rem 0.625rem;
+  border-radius: 0.375rem;
   text-align: left;
 }
 
@@ -227,7 +367,7 @@
 #heat-tip strong {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 0.5rem;
 }
 
 .heat-flag {
@@ -243,8 +383,8 @@
   inset: 1px 0;
   z-index: -1;
   width: calc(var(--share) * 100%);
-  border-radius: 5px;
-  background: color-mix(in oklab, var(--accent) 24%, transparent);
+  border-radius: 0.3125rem;
+  background: var(--heat-bar);
   transition: width 0.3s;
 }
 
@@ -265,10 +405,10 @@ button.heat-row:hover {
   color: inherit;
 }
 
-.film {
-  margin-top: 64px;
-  padding-top: 48px;
-  border-top: 1px solid var(--border);
+/* Without its countries, the film grows as far as the screen's height lets it, never smaller than beside them. */
+.film .heat:has(> .film-countries[hidden]) {
+  grid-template-columns: minmax(0, max((100% - 18.25rem) * 0.95, min(100%, (100svh - 18.125rem) * 1000 / 459)));
+  justify-content: center;
 }
 
 /* The film is only watched. */
@@ -290,25 +430,25 @@ button.heat-row:hover {
 }
 
 .place {
-  margin-bottom: 44px;
-  scroll-margin-top: 84px;
+  margin-bottom: 2.75rem;
+  scroll-margin-top: 5.25rem;
 }
 
 .place-artists {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 16px;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
 }
 
 .place-artist {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 4px 12px 4px 4px;
+  gap: 0.5rem;
+  padding: 0.25rem 0.75rem 0.25rem 0.25rem;
   border: 1px solid var(--border);
-  border-radius: 999px;
-  font-size: 14px;
+  border-radius: 62.4375rem;
+  font-size: 0.875rem;
   text-decoration: none;
   white-space: nowrap;
 }
@@ -318,8 +458,8 @@ button.heat-row:hover {
 }
 
 .place-artist .suggest-pic {
-  width: 28px;
-  height: 28px;
+  width: 1.75rem;
+  height: 1.75rem;
 }
 
 .place-artist-likes {
@@ -328,38 +468,102 @@ button.heat-row:hover {
 
 .heat-world {
   position: absolute;
-  top: 8px;
-  right: 0;
+  top: 0.625rem;
+  right: 0.625rem;
   z-index: 1;
-  height: 32px;
-  padding: 0 12px;
+  height: 2rem;
+  padding: 0 0.75rem;
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: 62.4375rem;
   background: var(--surface);
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 
 .place-more {
   display: block;
-  margin: 24px auto 0;
+  margin: 1.5rem auto 0;
 }
 
-@media (max-width: 900px) {
-  .heat {
+@media (min-width: 811px) {
+  .hero:has(~ #view-heatmap:not([hidden])) {
+    padding-top: 1.5rem;
+  }
+}
+
+/* On a smaller map the numbers need the widest sea, under Africa. */
+@media (max-width: 1116px) {
+  .heat-map .heat-legend {
+    bottom: 2px;
+    left: 40%;
+    width: 38%;
+    padding: 0.25rem;
+    line-height: 1.2;
+  }
+}
+
+@media (max-width: 810px) {
+  .heat,
+  .film .heat:has(> .film-countries[hidden]) {
     grid-template-columns: minmax(0, 1fr);
-    gap: 20px;
+    gap: 1.25rem;
   }
 
   .heat-countries {
-    height: 264px;
+    height: 16.5rem;
     min-height: 0;
   }
 }
 
 /* On a phone the regions, and a place's artists, are one row that scrolls sideways, out to the screen's edges. */
 @media (max-width: 640px) {
+  #heat-tabs,
   #heat-by {
     align-self: flex-start;
+  }
+
+  #heat-sub,
+  #film-title {
+    flex: none;
+    order: 1;
+  }
+
+  .film-options {
+    gap: 0.5rem;
+  }
+
+  .film-options .select select {
+    width: 5.25rem;
+  }
+
+  .film-options .toggle-btn {
+    min-width: 7rem;
+    padding: 0 0.5rem;
+    font-size: 0.8125rem;
+  }
+
+  .film-top {
+    width: 7rem;
+    font-size: 0.8125rem;
+  }
+
+  .film-pop {
+    --w: 5.25rem;
+    --h: 6.5rem;
+  }
+
+  .film-pop-artist {
+    padding-inline: 0.1875rem;
+    font-size: 0.625rem;
+  }
+
+  .heat-map .heat-legend {
+    padding: 2px 0.25rem;
+    font-size: 0.625rem;
+  }
+
+  .heat-map .heat-legend li::before {
+    height: 0.375rem;
+    margin-bottom: 2px;
   }
 
   .heat-map .lit,
@@ -370,7 +574,7 @@ button.heat-row:hover {
   .heat-regions,
   .place-artists {
     flex-wrap: nowrap;
-    gap: 6px;
+    gap: 0.375rem;
     margin-inline: calc(-1 * var(--gutter));
     padding-inline: var(--gutter);
     overflow-x: auto;
@@ -383,11 +587,11 @@ button.heat-row:hover {
 
   .heat-region {
     flex: none;
-    padding: 4px 10px;
-    font-size: 13px;
+    padding: 0.25rem 0.625rem;
+    font-size: 0.8125rem;
   }
 
   .heat-region .heat-count {
-    margin-left: 6px;
+    margin-left: 0.375rem;
   }
 }

@@ -11,14 +11,14 @@
 
 #shuffle-again {
   display: block;
-  margin: 24px auto 0;
-  padding: 0 24px;
+  margin: 1.5rem auto 0;
+  padding: 0 1.5rem;
 }
 
 .shelf-link {
   color: var(--accent);
   font-weight: 600;
-  font-size: 15px;
+  font-size: 0.9375rem;
   text-decoration: none;
   white-space: nowrap;
 }

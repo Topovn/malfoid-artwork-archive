@@ -43,6 +43,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from tls import SSL_CONTEXT  # noqa: E402
+from manifest import read_items  # noqa: E402
 from site_paths import full_manifest  # noqa: E402
 from caches import read_cache, write_cache  # noqa: E402
 from confirm_gone import ask_again  # noqa: E402
@@ -180,7 +181,7 @@ def main() -> int:
     ap.add_argument("--refetch-texts", action="store_true", help="refetch every text, not only new and failed ones")
     args = ap.parse_args()
 
-    items = [it for m in MANIFESTS if m.exists() for it in json.loads(m.read_text())["items"]]
+    items = [it for m in MANIFESTS if m.exists() for it in read_items(m)]
     likes: dict[str, dict] = read_cache(LIKES)
     texts: dict[str, dict] = read_cache(TEXTS)
     cutoff = None if args.max_age_days is None else time.time() - args.max_age_days * 86400

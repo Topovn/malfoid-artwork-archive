@@ -18,12 +18,12 @@
   --gold-bright: #d9b25f;
   --gold-ink: #241a05;
   --tl-red: #d1342b;
-  --shadow: 0 1px 2px rgb(60 30 20 / 7%), 0 8px 24px rgb(60 30 20 / 9%);
-  --radius: 10px;
+  --shadow: 0 1px 2px rgb(60 30 20 / 7%), 0 0.5rem 1.5rem rgb(60 30 20 / 9%);
+  --radius: 0.625rem;
   --series-bar: #c9982c;
   --series-line: #a3171c;
   --grid: #e3d6b6;
-  --gutter: 32px;
+  --gutter: 2rem;
   --font: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   color-scheme: light;
 }
@@ -45,7 +45,7 @@
     --lost-soft: #3a2c14;
     --gold: var(--gold-bright);
     --tl-red: #ff5d52;
-    --shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 8px 24px rgb(0 0 0 / 35%);
+    --shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 0.5rem 1.5rem rgb(0 0 0 / 35%);
     --series-bar: #199e70;
     --series-line: #d95926;
     --grid: #2a312e;
@@ -68,7 +68,7 @@
   --lost-soft: #3a2c14;
   --gold: var(--gold-bright);
   --tl-red: #ff5d52;
-  --shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 8px 24px rgb(0 0 0 / 35%);
+  --shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 0.5rem 1.5rem rgb(0 0 0 / 35%);
   --series-bar: #199e70;
   --series-line: #d95926;
   --grid: #2a312e;
@@ -79,15 +79,23 @@
   box-sizing: border-box;
 }
 
+/* Sizes are in rem, a sixteenth of it for each design pixel; wider than a phone the whole site shows at 90%. */
 html {
+  font-size: 16px;
   -webkit-text-size-adjust: 100%;
+}
+
+@media (min-width: 641px) {
+  html {
+    font-size: 14.4px;
+  }
 }
 
 body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font: 16px/1.5 var(--font);
+  font: 1rem/1.5 var(--font);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -117,30 +125,30 @@ select {
   top: 0;
   z-index: 20;
   background: color-mix(in srgb, var(--bg) 88%, transparent);
-  backdrop-filter: saturate(1.4) blur(12px);
-  -webkit-backdrop-filter: saturate(1.4) blur(12px);
+  backdrop-filter: saturate(1.4) blur(0.75rem);
+  -webkit-backdrop-filter: saturate(1.4) blur(0.75rem);
   border-bottom: 1px solid var(--border);
   /* Taller at the top of the page; scrolled, it shrinks to --bar-h.
      The bottom margin makes up the difference so the page below never moves. */
-  --bar-h: 60px;
-  --bar-grow: 12px;
+  --bar-h: 3.75rem;
+  --bar-grow: 0.75rem;
   transition: margin-bottom 0.2s ease, box-shadow 0.2s ease;
 }
 
 .topbar.compact {
   margin-bottom: var(--bar-grow);
-  box-shadow: 0 4px 16px rgb(0 0 0 / 8%);
+  box-shadow: 0 0.25rem 1rem rgb(0 0 0 / 8%);
 }
 
 .topbar-inner {
-  max-width: 1600px;
+  max-width: 100rem;
   margin: 0 auto;
   padding: 0 var(--gutter);
   height: calc(var(--bar-h) + var(--bar-grow));
   transition: height 0.2s ease;
   display: flex;
   align-items: center;
-  gap: 24px;
+  gap: 1.5rem;
 }
 
 .brand {
@@ -148,7 +156,7 @@ select {
   flex: none;
   padding: 0;
   border: 0;
-  border-radius: 8px;
+  border-radius: 0.5rem;
   background: none;
   cursor: pointer;
 }
@@ -156,7 +164,7 @@ select {
 .brand-group {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 0.75rem;
   flex: 0 1 auto;
   min-width: 0; /* the folder chip gives way to the tabs */
 }
@@ -172,52 +180,52 @@ select {
 }
 
 .brand-mark {
-  width: 32px;
-  height: 32px;
+  width: 2rem;
+  height: 2rem;
   flex: none;
-  border-radius: 8px;
+  border-radius: 0.5rem;
   transition: width 0.2s ease, height 0.2s ease, border-radius 0.2s ease;
 }
 
 .topbar.compact .brand-mark {
-  width: 28px;
-  height: 28px;
-  border-radius: 7px;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 0.4375rem;
 }
 
 .brand-tip {
   position: absolute;
-  top: calc(100% + 12px);
+  top: calc(100% + 0.75rem);
   left: 0;
   z-index: 30;
   /* Hugs short quotes; longer ones wrap at 260px. */
   width: max-content;
-  max-width: min(260px, calc(100vw - 32px));
-  padding: 9px 12px;
+  max-width: min(16.25rem, calc(100vw - 2rem));
+  padding: 0.5625rem 0.75rem;
   border: 1px solid var(--border);
-  border-radius: 10px 10px 10px 3px;
+  border-radius: 0.625rem 0.625rem 0.625rem 0.1875rem;
   background: var(--surface);
-  box-shadow: 0 10px 26px rgb(0 0 0 / 18%);
+  box-shadow: 0 0.625rem 1.625rem rgb(0 0 0 / 18%);
   color: var(--text);
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 500;
   line-height: 1.35;
   white-space: normal;
   opacity: 0;
   pointer-events: none;
   /* Grows out of the tail; after the pointer leaves it lingers 2s, then fades a little faster than it arrived. */
-  transform: translateY(-4px) scale(0.97);
-  transform-origin: 20px -6px;
+  transform: translateY(-0.25rem) scale(0.97);
+  transform-origin: 1.25rem -0.375rem;
   transition: opacity 0.12s ease-in 2s, transform 0.12s ease-in 2s;
 }
 
 .brand-tip::before {
   content: "";
   position: absolute;
-  top: -5px;
-  left: 16px;
-  width: 8px;
-  height: 8px;
+  top: -0.3125rem;
+  left: 1rem;
+  width: 0.5rem;
+  height: 0.5rem;
   border-top: 1px solid var(--border);
   border-left: 1px solid var(--border);
   background: var(--surface);
@@ -231,7 +239,7 @@ select {
   bottom: 100%;
   left: 0;
   right: 0;
-  height: 14px;
+  height: 0.875rem;
 }
 
 .brand-icon:hover .brand-tip,
@@ -266,11 +274,11 @@ select {
   display: grid;
   place-items: center;
   flex: none;
-  width: 28px;
-  height: 28px;
+  width: 1.75rem;
+  height: 1.75rem;
   padding: 0;
   border: 1px solid var(--border);
-  border-radius: 7px;
+  border-radius: 0.4375rem;
   background: transparent;
   color: var(--muted);
   cursor: pointer;
@@ -292,8 +300,8 @@ select {
 }
 
 .admin-toggle svg {
-  width: 16px;
-  height: 16px;
+  width: 1rem;
+  height: 1rem;
   fill: none;
   stroke: currentColor;
   stroke-width: 2;
@@ -310,18 +318,18 @@ select {
 .folder-chip {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 0.375rem;
   flex: 0 1 auto;
   min-width: 0;
-  max-width: 180px;
-  height: 28px;
-  padding: 0 10px 0 8px;
+  max-width: 11.25rem;
+  height: 1.75rem;
+  padding: 0 0.625rem 0 0.5rem;
   border: 1px solid var(--border);
-  border-radius: 7px;
+  border-radius: 0.4375rem;
   background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 500;
   cursor: pointer;
 }
@@ -346,8 +354,8 @@ select {
 
 .folder-chip svg {
   flex: none;
-  width: 15px;
-  height: 15px;
+  width: 0.9375rem;
+  height: 0.9375rem;
   fill: none;
   stroke: currentColor;
   stroke-width: 2;
@@ -364,7 +372,7 @@ select {
   position: relative;
   display: flex;
   flex: none; /* the tabs keep their room; the brand group gives way */
-  gap: 4px;
+  gap: 0.25rem;
   margin-left: auto;
 }
 
@@ -373,7 +381,7 @@ select {
   position: absolute;
   top: 0;
   left: 0;
-  border-radius: 8px;
+  border-radius: 0.5rem;
   background: var(--accent-soft);
   pointer-events: none;
   opacity: 0;
@@ -395,12 +403,12 @@ select {
 
 .nav a,
 .nav-more-btn {
-  padding: 7px 14px;
-  border-radius: 8px;
+  padding: 0.4375rem 0.875rem;
+  border-radius: 0.5rem;
   text-decoration: none;
   color: var(--muted);
   font-weight: 500;
-  font-size: 15px;
+  font-size: 0.9375rem;
   white-space: nowrap;
 }
 
@@ -433,7 +441,7 @@ select {
 .nav-more-btn {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 0.25rem;
   border: 0;
   background: transparent;
   font-family: inherit;
@@ -442,8 +450,8 @@ select {
 }
 
 .nav-more-btn svg {
-  width: 14px;
-  height: 14px;
+  width: 0.875rem;
+  height: 0.875rem;
   fill: none;
   stroke: currentColor;
   stroke-width: 2.5;
@@ -475,25 +483,25 @@ select {
 
   .nav-more-btn .more-bars {
     display: block;
-    width: 22px;
-    height: 22px;
+    width: 1.375rem;
+    height: 1.375rem;
     stroke-width: 2;
   }
 }
 
 .nav-menu {
   position: absolute;
-  top: calc(100% + 8px);
+  top: calc(100% + 0.5rem);
   right: 0;
   display: flex;
   flex-direction: column;
   gap: 2px;
-  min-width: 112px;
-  padding: 6px 4px;
+  min-width: 7rem;
+  padding: 0.375rem 0.25rem;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 0.625rem;
   background: var(--surface);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+  box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 18%);
   transform-origin: top right;
   transition: opacity 0.15s cubic-bezier(0.2, 0, 0, 1), transform 0.18s cubic-bezier(0.2, 0, 0, 1);
 }
@@ -502,7 +510,7 @@ select {
 @starting-style {
   .nav-menu {
     opacity: 0;
-    transform: translateY(-4px) scale(0.97);
+    transform: translateY(-0.25rem) scale(0.97);
   }
 }
 
@@ -511,18 +519,18 @@ select {
 }
 
 .nav .nav-menu a {
-  padding: 10px;
+  padding: 0.625rem;
 }
 
 /* Shuffle and Timeline (nav-wide/nav-narrow) sit in the top bar where there's room, and in More otherwise;
    On This Day (nav-roomy) needs a wider bar. Widths fit the admin view's extra header buttons. */
-@media (min-width: 720px) {
+@media (min-width: 648px) {
   .nav-menu .nav-narrow {
     display: none;
   }
 }
 
-@media (max-width: 719px) {
+@media (max-width: 647px) {
   .nav > .nav-wide {
     display: none;
   }
@@ -533,13 +541,13 @@ select {
   }
 }
 
-@media (min-width: 840px) {
+@media (min-width: 756px) {
   .nav-menu .nav-roomy {
     display: none;
   }
 }
 
-@media (max-width: 839px) {
+@media (max-width: 755px) {
   .nav > .nav-roomy {
     display: none;
   }
@@ -552,7 +560,7 @@ select {
 
 /* Behind the page: Home's drifting wall. Its height includes the 85px above the pictures. */
 :root {
-  --wall-h: min(49.5vh + 21px, 486px);
+  --wall-h: min(49.5vh + 1.3125rem, 30.375rem);
 }
 
 main,
@@ -562,9 +570,18 @@ main,
 
 /* Hero */
 main {
-  max-width: 1600px;
+  max-width: 100rem;
   margin: 0 auto;
   padding: 0 var(--gutter);
+}
+
+/* Home, while another page is about to open (theme.js). */
+:root[data-opening] :is(main, .footer) {
+  opacity: 0;
+}
+
+:root[data-opening] .nav a[aria-current] {
+  color: var(--muted);
 }
 
 /* A page fades in and rises a touch each time its tab opens. */
@@ -580,7 +597,7 @@ main {
 @keyframes view-in {
   from {
     opacity: 0;
-    translate: 0 6px;
+    translate: 0 0.375rem;
   }
 }
 
@@ -592,17 +609,17 @@ main {
 }
 
 .hero {
-  padding: 40px 0 24px;
+  padding: 2.5rem 0 1.5rem;
 }
 
 .hero:has(~ #view-home:not([hidden])) {
-  padding-bottom: 4px;
+  padding-bottom: 0.25rem;
 }
 
 /* Home's first shelf brings its own space */
 .eyebrow {
-  margin: 0 0 6px;
-  font-size: 13px;
+  margin: 0 0 0.375rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -614,7 +631,7 @@ main {
   display: flex;
   align-items: flex-start;
   gap: 0.3em;
-  font-size: clamp(32px, 4.4vw, 48px);
+  font-size: clamp(2rem, 4.4vw, 3rem);
 }
 
 .hero h1 {
@@ -630,10 +647,10 @@ main {
 .info-toggle {
   display: inline-grid;
   vertical-align: middle;
-  margin: -4px 0 -2px 2px;
+  margin: -0.25rem 0 -2px 2px;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 1.75rem;
+  height: 1.75rem;
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -646,11 +663,11 @@ main {
 .info-toggle span {
   display: grid;
   place-items: center;
-  width: 18px;
-  height: 18px;
+  width: 1.125rem;
+  height: 1.125rem;
   border: 1.5px solid currentColor;
   border-radius: 50%;
-  font: italic 800 11px/1 Georgia, serif;
+  font: italic 800 0.6875rem/1 Georgia, serif;
   transition: background 0.15s, border-color 0.15s, color 0.15s;
 }
 
@@ -701,9 +718,9 @@ main {
 }
 
 .hero-coverage {
-  margin: 8px 0 0;
+  margin: 0.5rem 0 0;
   color: var(--muted);
-  font-size: 14px;
+  font-size: 0.875rem;
   line-height: 1.5;
 }
 
@@ -720,8 +737,8 @@ main {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 12px 20px;
-  padding: 16px 0;
+  gap: 0.75rem 1.25rem;
+  padding: 1rem 0;
 }
 
 /* With no stats line or note above them, the main site's Gallery and Artists searches, Random's line and On This Day's order start where Home's line does. */
@@ -736,36 +753,36 @@ main {
 .field {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 0.375rem;
 }
 
 .field-inline {
   flex-direction: row;
   align-items: center;
-  gap: 12px;
+  gap: 0.75rem;
 }
 
 .field-label {
   color: var(--muted);
-  font-size: 15px;
+  font-size: 0.9375rem;
   white-space: nowrap;
 }
 
 .field-search {
-  flex: 1 1 280px;
-  max-width: 420px;
+  flex: 1 1 17.5rem;
+  max-width: 26.25rem;
 }
 
 .field-inline .field-label {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 0.4375rem;
 }
 
 .label-icon {
   flex: none;
-  width: 16px;
-  height: 16px;
+  width: 1rem;
+  height: 1rem;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.8;
@@ -776,10 +793,10 @@ main {
 /* The magnifier sits inside the search box, on the left. */
 .field-icon {
   position: absolute;
-  left: 14px;
+  left: 0.875rem;
   top: 50%;
-  width: 18px;
-  height: 18px;
+  width: 1.125rem;
+  height: 1.125rem;
   transform: translateY(-50%);
   fill: none;
   stroke: var(--muted);
@@ -800,10 +817,10 @@ main {
 }
 
 .field-search input {
-  height: 46px;
-  padding: 0 16px 0 44px;
+  height: 2.875rem;
+  padding: 0 1rem 0 2.75rem;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 0.5rem;
   background: var(--surface-2);
   width: 100%;
 }
@@ -817,23 +834,23 @@ main {
   background: var(--surface);
   border-color: var(--accent);
   outline: none;
-  box-shadow: 0 0 0 3px var(--accent-soft);
+  box-shadow: 0 0 0 0.1875rem var(--accent-soft);
 }
 
 /* Artist suggestions drop from the Gallery search box, styled like the day picker's menu. */
 .suggest {
   position: absolute;
   z-index: 20;
-  top: calc(100% + 6px);
+  top: calc(100% + 0.375rem);
   left: 0;
   right: 0;
   margin: 0;
-  padding: 6px;
+  padding: 0.375rem;
   list-style: none;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 0.625rem;
   background: var(--surface);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+  box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 18%);
   transform-origin: top;
   transition: opacity 0.15s cubic-bezier(0.2, 0, 0, 1), transform 0.18s cubic-bezier(0.2, 0, 0, 1);
 }
@@ -841,7 +858,7 @@ main {
 @starting-style {
   .suggest {
     opacity: 0;
-    transform: translateY(-4px) scale(0.98);
+    transform: translateY(-0.25rem) scale(0.98);
   }
 }
 
@@ -852,9 +869,9 @@ main {
 .suggest li {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 6px 8px;
-  border-radius: 8px;
+  gap: 0.625rem;
+  padding: 0.375rem 0.5rem;
+  border-radius: 0.5rem;
   cursor: pointer;
 }
 
@@ -864,8 +881,8 @@ main {
 
 .suggest-pic {
   flex: none;
-  width: 32px;
-  height: 32px;
+  width: 2rem;
+  height: 2rem;
   border-radius: 50%;
   object-fit: cover;
   background: var(--surface-2);
@@ -886,8 +903,8 @@ main {
 }
 
 .suggest-tag .suggest-pic svg {
-  width: 16px;
-  height: 16px;
+  width: 1rem;
+  height: 1rem;
   fill: none;
   stroke: currentColor;
   stroke-width: 2;
@@ -896,9 +913,9 @@ main {
 
 .suggest-n {
   margin-left: auto;
-  padding-left: 8px;
+  padding-left: 0.5rem;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -915,10 +932,10 @@ main {
 .select::after {
   content: "";
   position: absolute;
-  right: 16px;
+  right: 1rem;
   top: 50%;
-  width: 8px;
-  height: 8px;
+  width: 0.5rem;
+  height: 0.5rem;
   border-right: 1.5px solid currentColor;
   border-bottom: 1.5px solid currentColor;
   transform: translateY(-70%) rotate(45deg);
@@ -929,11 +946,11 @@ main {
 .select select {
   appearance: none;
   -webkit-appearance: none;
-  height: 46px;
-  min-width: 170px;
-  padding: 0 44px 0 16px;
+  height: 2.875rem;
+  min-width: 10.625rem;
+  padding: 0 2.75rem 0 1rem;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 0.375rem;
   background: var(--surface);
   color: var(--text);
   cursor: pointer;
@@ -947,21 +964,21 @@ main {
 .select select:focus {
   border-color: var(--accent);
   outline: none;
-  box-shadow: 0 0 0 3px var(--accent-soft);
+  box-shadow: 0 0 0 0.1875rem var(--accent-soft);
 }
 
 .segmented {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 0.625rem;
 }
 
 .segmented button[role="radio"],
 .toggle-btn {
-  height: 46px;
-  padding: 0 20px;
+  height: 2.875rem;
+  padding: 0 1.25rem;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: 0.25rem;
   background: var(--surface);
   color: var(--accent);
   font-weight: 500;
@@ -971,13 +988,13 @@ main {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 0.5rem;
 }
 
 .kind-icon {
   flex: none;
-  width: 18px;
-  height: 18px;
+  width: 1.125rem;
+  height: 1.125rem;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.8;
@@ -1002,42 +1019,42 @@ main {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 16px;
-  min-height: 40px;
-  margin-bottom: 12px;
+  gap: 0.5rem 1rem;
+  min-height: 2.5rem;
+  margin-bottom: 0.75rem;
 }
 
 .status p {
   margin: 0;
   color: var(--muted);
-  font-size: 15px;
+  font-size: 0.9375rem;
 }
 
 .chip-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 0.5rem;
 }
 
 /* The size of the pictures below */
 .size-slider {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 0.625rem;
   margin-left: auto;
   color: var(--muted);
 }
 
 .size-slider svg {
-  width: 18px;
-  height: 18px;
+  width: 1.125rem;
+  height: 1.125rem;
   fill: currentColor;
 }
 
 .size-slider input {
-  width: 150px;
-  height: 28px;
+  width: 9.375rem;
+  height: 1.75rem;
   margin: 0;
   accent-color: var(--accent);
   cursor: pointer;
@@ -1045,7 +1062,7 @@ main {
 
 /* Page size */
 :is(#per-page, #artist-per-page) {
-  min-width: 96px;
+  min-width: 6rem;
 }
 
 /* Pager */
@@ -1054,23 +1071,23 @@ main {
   flex-wrap: wrap;
   justify-content: center;
   align-items: center;
-  gap: 8px;
-  margin: 32px 0 8px;
+  gap: 0.5rem;
+  margin: 2rem 0 0.5rem;
 }
 
 .pager-pages {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 6px;
+  gap: 0.375rem;
 }
 
 .pager button {
-  min-width: 42px;
-  height: 42px;
-  padding: 0 12px;
+  min-width: 2.625rem;
+  height: 2.625rem;
+  padding: 0 0.75rem;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 0.375rem;
   background: var(--surface);
   color: var(--text);
   font-variant-numeric: tabular-nums;
@@ -1101,32 +1118,32 @@ main {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 20px;
-  height: 42px;
+  min-width: 1.25rem;
+  height: 2.625rem;
   color: var(--muted);
 }
 
 .empty {
-  padding: 80px 0;
+  padding: 5rem 0;
   text-align: center;
   color: var(--muted);
 }
 
 /* Too narrow for one row: the search and its two toggles take the first, Followers, Order and Per page the second. */
-@media (min-width: 641px) and (max-width: 1480px) {
+@media (min-width: 641px) and (max-width: 1332px) {
   #view-artists .field-search {
-    flex-basis: calc(100% - 345px);
+    flex-basis: calc(100% - 21.5625rem);
     max-width: none;
   }
 }
 
 .footer {
-  max-width: 1600px;
-  margin: 48px auto 0;
-  padding: 24px var(--gutter) 40px;
+  max-width: 100rem;
+  margin: 3rem auto 0;
+  padding: 1.5rem var(--gutter) 2.5rem;
   border-top: 1px solid var(--border);
   color: var(--muted);
-  font-size: 14px;
+  font-size: 0.875rem;
   text-align: center;
 }
 
@@ -1137,7 +1154,7 @@ main {
 }
 
 .footer p+p {
-  margin-top: 6px;
+  margin-top: 0.375rem;
 }
 
 .footer a {
@@ -1149,14 +1166,14 @@ main {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 44px;
-  padding: 0 16px;
+  height: 2.75rem;
+  padding: 0 1rem;
   border: 1px solid #343b38;
-  border-radius: 6px;
+  border-radius: 0.375rem;
   background: transparent;
   color: #e8ece9;
   font-weight: 600;
-  font-size: 15px;
+  font-size: 0.9375rem;
   text-decoration: none;
   cursor: pointer;
 }
@@ -1166,21 +1183,21 @@ main {
 }
 
 /* Responsive */
-@media (max-width: 900px) {
+@media (max-width: 810px) {
   :root {
-    --gutter: 16px;
+    --gutter: 1rem;
   }
 }
 
 @media (max-width: 640px) {
 
   .topbar {
-    --bar-h: 56px;
-    --bar-grow: 8px;
+    --bar-h: 3.5rem;
+    --bar-grow: 0.5rem;
   }
 
   .topbar-inner {
-    gap: 12px;
+    gap: 0.75rem;
   }
 
   .nav {
@@ -1189,25 +1206,25 @@ main {
 
   .nav a,
   .nav-more-btn {
-    padding: 6px 9px;
-    font-size: 14px;
+    padding: 0.375rem 0.5625rem;
+    font-size: 0.875rem;
   }
 
   .hero {
-    padding: 20px 0 4px;
+    padding: 1.25rem 0 0.25rem;
   }
 
   .hero-title-row {
-    font-size: 30px;
+    font-size: 1.875rem;
   }
 
   .toolbar {
-    gap: 10px;
-    padding: 12px 0;
+    gap: 0.625rem;
+    padding: 0.75rem 0;
   }
 
   .field-label {
-    font-size: 13px;
+    font-size: 0.8125rem;
   }
 
   .field-search {
@@ -1221,48 +1238,48 @@ main {
 
   .field-search input,
   .select select {
-    height: 42px;
+    height: 2.625rem;
   }
 
   .field-inline {
-    flex: 1 1 calc(50% - 5px);
+    flex: 1 1 calc(50% - 0.3125rem);
     flex-direction: column;
     align-items: stretch;
-    gap: 4px;
+    gap: 0.25rem;
     min-width: 0;
   }
 
   .select select {
     min-width: 0;
     width: 100%;
-    padding-left: 12px;
-    padding-right: 36px;
+    padding-left: 0.75rem;
+    padding-right: 2.25rem;
   }
 
   .field-icon {
-    left: 12px;
-    width: 16px;
-    height: 16px;
+    left: 0.75rem;
+    width: 1rem;
+    height: 1rem;
   }
 
   .label-icon {
-    width: 14px;
-    height: 14px;
+    width: 0.875rem;
+    height: 0.875rem;
   }
 
   .field-search input {
-    padding-left: 38px;
+    padding-left: 2.375rem;
   }
 
   .select::after {
-    right: 14px;
+    right: 0.875rem;
   }
 
   /* The type buttons scroll sideways on one row, out to the screen's edges. */
   .segmented {
     position: relative;
     flex-wrap: nowrap;
-    gap: 6px;
+    gap: 0.375rem;
     margin: 0 calc(-1 * var(--gutter));
     padding: 0 var(--gutter);
     overflow-x: auto;
@@ -1275,41 +1292,41 @@ main {
 
   .segmented button[role="radio"] {
     flex: none;
-    height: 40px;
-    padding: 0 14px;
-    font-size: 15px;
+    height: 2.5rem;
+    padding: 0 0.875rem;
+    font-size: 0.9375rem;
   }
 
   /* With its name hidden, the toggle shrinks to a square icon. */
   .toggle-icon {
     flex: none;
-    width: 42px;
-    height: 42px;
+    width: 2.625rem;
+    height: 2.625rem;
     padding: 0;
   }
 
   /* The Artists search shares its row with the Cartoonists and Animators toggles. */
   #view-artists .field-search {
-    flex: 1 1 calc(100% - 104px);
+    flex: 1 1 calc(100% - 6.5rem);
     min-width: 0;
   }
 
   .size-slider {
-    gap: 8px;
+    gap: 0.5rem;
   }
 
   .size-slider svg {
-    width: 16px;
-    height: 16px;
+    width: 1rem;
+    height: 1rem;
   }
 
   .size-slider input {
-    width: 88px;
+    width: 5.5rem;
   }
 
   .toggle-icon .kind-icon {
-    width: 20px;
-    height: 20px;
+    width: 1.25rem;
+    height: 1.25rem;
   }
 
   :is(#per-page, #artist-per-page) {
@@ -1317,8 +1334,8 @@ main {
   }
 
   .pager {
-    gap: 8px 6px;
-    margin-top: 24px;
+    gap: 0.5rem 0.375rem;
+    margin-top: 1.5rem;
   }
 
   .pager-pages {
@@ -1339,27 +1356,27 @@ main {
 
   /* no room beside the tabs; the folder is changed on the computer anyway */
   .topbar-inner {
-    gap: 8px;
+    gap: 0.5rem;
   }
 
   .brand-group {
-    gap: 8px;
+    gap: 0.5rem;
   }
 
 }
 
 @media (max-width: 359px) {
   .topbar-inner {
-    padding: 0 10px;
-    gap: 6px;
+    padding: 0 0.625rem;
+    gap: 0.375rem;
   }
 
   .brand-group {
-    gap: 6px;
+    gap: 0.375rem;
   }
 
   .nav > a {
-    padding: 6px 7px;
+    padding: 0.375rem 0.4375rem;
   }
 }
 
@@ -1381,8 +1398,8 @@ main {
 .jump-tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 28px;
+  gap: 0.5rem;
+  margin-bottom: 1.75rem;
 }
 
 .jump-tabs[hidden] {
@@ -1390,19 +1407,19 @@ main {
 }
 
 .jump-tabs .toggle-btn {
-  height: 36px;
-  padding: 0 14px;
-  font-size: 14px;
+  height: 2.25rem;
+  padding: 0 0.875rem;
+  font-size: 0.875rem;
 }
 
 /* The strip of stops, the Timeline's years or Vocaloid's days: the rail laid on its side. It stays under the top bar,
    where it reads as part of it. */
 .tl-jump {
-  --stop-line: 15px; /* from the strip's top to the middle of its line */
+  --stop-line: 0.9375rem; /* from the strip's top to the middle of its line */
   position: sticky;
-  top: 60px;
+  top: 3.75rem;
   z-index: 10;
-  margin-top: 16px;
+  margin-top: 1rem;
 }
 
 /* Stuck, its backing and hairline reach the window's edges; border-image paints there without widening the page. */
@@ -1411,12 +1428,12 @@ main {
 }
 
 .tl-jump-scroll {
-  margin: 0 -16px;
-  padding: 0 16px;
+  margin: 0 -1rem;
+  padding: 0 1rem;
   overflow-x: auto;
   scrollbar-width: none;
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 16px calc(100% - 16px), transparent);
-  mask-image: linear-gradient(to right, transparent, #000 16px calc(100% - 16px), transparent);
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 1rem calc(100% - 1rem), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 1rem calc(100% - 1rem), transparent);
 }
 
 .tl-jump-scroll::-webkit-scrollbar {
@@ -1428,7 +1445,7 @@ main {
   display: flex;
   width: max-content;
   min-width: 100%;
-  height: 52px;
+  height: 3.25rem;
 }
 
 .tl-jump-track::before,
@@ -1450,14 +1467,14 @@ main {
 
 .tl-stop {
   position: relative;
-  flex: 1 0 46px;
-  padding: 20px 0 0;
+  flex: 1 0 2.875rem;
+  padding: 1.25rem 0 0;
   border: 0;
   background: none;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-variant-numeric: tabular-nums;
-  line-height: 24px;
+  line-height: 1.5rem;
   text-align: center;
   white-space: nowrap;
   cursor: pointer;
@@ -1468,10 +1485,10 @@ main {
   content: "";
   position: absolute;
   box-sizing: border-box;
-  top: calc(var(--stop-line) - 6px);
-  left: calc(50% - 6px);
-  width: 12px;
-  height: 12px;
+  top: calc(var(--stop-line) - 0.375rem);
+  left: calc(50% - 0.375rem);
+  width: 0.75rem;
+  height: 0.75rem;
   border: 2px solid var(--border);
   border-radius: 50%;
   background: var(--bg);
@@ -1504,17 +1521,17 @@ main {
 .tl-stop.pinned::after {
   content: "";
   position: absolute;
-  inset: 0 100% -1px -16px;
+  inset: 0 100% -1px -1rem;
 }
 
 .tl-stop.now::before {
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--tl-red) 28%, transparent);
+  box-shadow: 0 0 0 0.25rem color-mix(in srgb, var(--tl-red) 28%, transparent);
   transform: scale(1.2);
 }
 
 .tl-stop:focus-visible {
-  outline-offset: -4px;
-  border-radius: 8px;
+  outline-offset: -0.25rem;
+  border-radius: 0.5rem;
 }
 
 /* A year's months: closed up until that year is being read */
@@ -1523,21 +1540,21 @@ main {
   overflow: hidden;
   visibility: hidden;
   opacity: 0;
-  font-size: 12px;
+  font-size: 0.75rem;
   transition: flex-basis 0.25s ease, opacity 0.25s ease, visibility 0.25s, color 0.15s;
 }
 
 .tl-stop-month.open {
-  flex-basis: 38px;
+  flex-basis: 2.375rem;
   visibility: visible;
   opacity: 1;
 }
 
 .tl-stop-month::before {
-  top: calc(var(--stop-line) - 3px);
-  left: calc(50% - 3px);
-  width: 6px;
-  height: 6px;
+  top: calc(var(--stop-line) - 0.1875rem);
+  left: calc(50% - 0.1875rem);
+  width: 0.375rem;
+  height: 0.375rem;
   border: 0;
   background: var(--border);
 }
@@ -1547,9 +1564,9 @@ main {
 }
 
 .tl-end {
-  margin: 32px 0 0;
+  margin: 2rem 0 0;
   color: var(--muted);
-  font-size: 15px;
+  font-size: 0.9375rem;
 }
 
 .tl-end a {
@@ -1558,7 +1575,7 @@ main {
 
 @media (max-width: 640px) {
   .tl-jump {
-    top: 56px;
+    top: 3.5rem;
   }
 }
 
@@ -1574,7 +1591,7 @@ main {
 }
 
 #view-onthisday .jump-tabs .toggle-btn {
-  height: 40px;
+  height: 2.5rem;
 }
 @media (max-width: 640px) {
 
@@ -1588,7 +1605,7 @@ main {
 
   #view-onthisday .jump-tabs .toggle-btn {
     flex: none;
-    padding: 0 10px;
+    padding: 0 0.625rem;
   }
 }
 @media (max-width: 640px) {

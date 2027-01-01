@@ -1,10 +1,10 @@
 // Home's Archive Activity: the chart and numbers.
 import {
   $, items, manifestTotals, numberFmt, postedMs, state, TIMELINE_START, totalArtists, totalWorks,
-} from "./state.js?v=20261231-23";
-import { reduceMotion } from "./ui.js?v=20261231-23";
-import { ON_THIS_DAY_FROM, openDate } from "./onthisday.js?v=20261231-23";
-import { DAY, dayKey, fmtKey, keyIso, keyMs, mondayOf, shortDay, weekLabel } from "./dates.js?v=20261231-23";
+} from "./state.js?v=20270101-24";
+import { reduceMotion, scaled } from "./ui.js?v=20270101-24";
+import { ON_THIS_DAY_FROM, openDate } from "./onthisday.js?v=20270101-24";
+import { DAY, fmtKey, keyIso, keyMs, mondayOf, shortDay, weekLabel } from "./dates.js?v=20270101-24";
 
 const CHART_FROM = "2026-09-21"; // the per-day chart starts here; earlier days are all but empty
 
@@ -16,7 +16,7 @@ const round1 = (n) => Math.round(n * 10) / 10;
 
 export function buildTimeline() {
   // Every work counts, videos included, so the totals match the site header.
-  const works = items.map((it) => ({ artist: it._al, post: it.t || it.f, posted: dayKey(postedMs(it) || it.d), saved: dayKey(it.d) }));
+  const works = items.map((it) => ({ artist: it._al, post: it.t || it.f, posted: keyIso(postedMs(it) || it.d), saved: keyIso(it.d) }));
 
   const firstSeen = new Map();
   for (const work of works) {
@@ -197,13 +197,13 @@ export function drawChart(morph = false) {
   const mode = timeline.mode;
   const W = box.clientWidth;
   const H = box.clientHeight;
-  const m = { top: 28, right: 8, bottom: 26, left: 36 };
+  const m = { top: scaled(28), right: scaled(8), bottom: scaled(26), left: scaled(36) };
   const iw = W - m.left - m.right;
   const ih = H - m.top - m.bottom;
   const { step: tickStep, max } = niceScale(Math.max(...data.map((d) => Math.max(d[mode], d[mode + "_avg7"]))));
-  const step = Math.max(iw / data.length, chartTouch.matches ? DAY_WIDTH_TOUCH : DAY_WIDTH);
+  const step = Math.max(iw / data.length, scaled(chartTouch.matches ? DAY_WIDTH_TOUCH : DAY_WIDTH));
   const plotW = step * data.length; // x runs from the left edge of the plot, inside the scroller
-  const barW = Math.max(1, Math.min(18, step - 2)); // 2px surface gap between bars
+  const barW = Math.max(1, Math.min(scaled(18), step - 2)); // 2px surface gap between bars
   const x = (i) => i * step + (step - barW) / 2;
   const cx = (i) => i * step + step / 2;
   const y = (v) => m.top + ih - (v / max) * ih;
@@ -218,17 +218,17 @@ export function drawChart(morph = false) {
   const inPlot = (at, half) => Math.min(plotW - half, Math.max(half, at)); // keeps a centered label off the clipped edges
   for (let v = 0; v <= max; v += tickStep) {
     gridG.append(svgEl("line", { x1: m.left, x2: W - m.right, y1: y(v), y2: y(v) }));
-    const label = svgEl("text", { x: m.left - 8, y: y(v) + 4, "text-anchor": "end" });
+    const label = svgEl("text", { x: m.left - scaled(8), y: y(v) + scaled(4), "text-anchor": "end" });
     label.textContent = numberFmt.format(Math.round(v));
     scaleText.append(label);
   }
   // Label Mondays, thinned so labels never collide.
-  const every = Math.max(1, Math.ceil(64 / (step * 7)));
+  const every = Math.max(1, Math.ceil(scaled(64) / (step * 7)));
   let mondays = 0;
   data.forEach((d, i) => {
     if (new Date(keyMs(d.date)).getUTCDay() !== 1) return;
     if (mondays++ % every) return;
-    const label = svgEl("text", { x: inPlot(cx(i), 20), y: H - 6, "text-anchor": "middle" });
+    const label = svgEl("text", { x: inPlot(cx(i), scaled(20)), y: H - scaled(6), "text-anchor": "middle" });
     label.textContent = fmtKey(d.date);
     axis.append(label);
   });
@@ -255,7 +255,7 @@ export function drawChart(morph = false) {
 
   // Bars with 4px rounded tops anchored to the baseline; a day stays empty when it has none either side of a move.
   const bars = svgEl("g");
-  const r = Math.min(4, barW / 2);
+  const r = Math.min(scaled(4), barW / 2);
   const barPath = (i, top) => {
     const rr = Math.min(r, base - top);
     const x0 = x(i);
@@ -271,9 +271,9 @@ export function drawChart(morph = false) {
   // Label the busiest day, the one direct label on the chart.
   const peakI = data.reduce((best, d, i) => (d[mode] > data[best][mode] ? i : best), 0);
   if (data[peakI][mode]) {
-    const label = svgEl("text", { class: "peak-label", y: y(data[peakI][mode]) - 8, "text-anchor": "middle" });
+    const label = svgEl("text", { class: "peak-label", y: y(data[peakI][mode]) - scaled(8), "text-anchor": "middle" });
     label.textContent = `${fmtKey(data[peakI].date)} · ${numberFmt.format(data[peakI][mode])}`;
-    label.setAttribute("x", inPlot(cx(peakI), 44));
+    label.setAttribute("x", inPlot(cx(peakI), scaled(44)));
     svg.append(label);
   }
 
@@ -285,7 +285,7 @@ export function drawChart(morph = false) {
   };
 
   const cross = svgEl("line", { class: "cross", y1: m.top, y2: m.top + ih, visibility: "hidden" });
-  const dot = svgEl("circle", { class: "dot", r: 4, visibility: "hidden" });
+  const dot = svgEl("circle", { class: "dot", r: scaled(4), visibility: "hidden" });
   svg.append(cross, dot);
 
   const tip = document.createElement("div");
@@ -335,7 +335,7 @@ export function drawChart(morph = false) {
     return Math.max(0, Math.min(data.length - 1, Math.floor((clientX - rect.left) / step)));
   };
   // By date posted, a column opens its date on On This Day, which starts later than the chart does.
-  const opensDay = (d) => mode === "posted" && d.posted > 0 && d.date >= dayKey(ON_THIS_DAY_FROM);
+  const opensDay = (d) => mode === "posted" && d.posted > 0 && d.date >= ON_THIS_DAY_FROM;
   const show = (clientX) => {
     const i = columnAt(clientX);
     shownDay = i;
@@ -403,10 +403,11 @@ export function drawChart(morph = false) {
   });
 }
 
-for (const b of document.querySelectorAll(".seg-small button")) {
+const modeButtons = document.querySelectorAll("#per-day-chart .seg-small button"); // the Heatmap's toggles share the class
+for (const b of modeButtons) {
   b.addEventListener("click", () => {
     timeline.mode = b.dataset.mode;
-    for (const o of document.querySelectorAll(".seg-small button")) o.setAttribute("aria-pressed", String(o === b));
+    for (const o of modeButtons) o.setAttribute("aria-pressed", String(o === b));
     $("#chart-hint").hidden = timeline.mode !== "posted"; // only those columns open a day
     $("#chart-title").textContent =
       timeline.mode === "posted" ? "Works per day, by date posted" : "Works per day, by date saved to the folder";

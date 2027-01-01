@@ -1,15 +1,15 @@
 /* Timeline view: a rail down the left with a red line that follows the scroll */
 .tl {
   position: relative;
-  margin-top: 20px;
-  padding-left: 40px;
+  margin-top: 1.25rem;
+  padding-left: 2.5rem;
 }
 
 .tl-rail {
   position: absolute;
   top: 0;
   bottom: 0;
-  left: 11px;
+  left: 0.6875rem;
   width: 2px;
   border-radius: 2px;
   background: var(--border);
@@ -30,19 +30,19 @@
 
 .tl-entry {
   position: relative;
-  padding-bottom: 36px;
+  padding-bottom: 2.25rem;
 }
 
 .tl-entry:last-child {
-  padding-bottom: 8px;
+  padding-bottom: 0.5rem;
 }
 
 .tl-dot {
   position: absolute;
-  top: 7px;
-  left: -34px;
-  width: 12px;
-  height: 12px;
+  top: 0.4375rem;
+  left: -2.125rem;
+  width: 0.75rem;
+  height: 0.75rem;
   border: 2px solid var(--border);
   border-radius: 50%;
   background: var(--bg);
@@ -55,35 +55,35 @@
 }
 
 .tl-date {
-  margin: 0 0 12px;
-  font-size: 18px;
-  line-height: 26px;
+  margin: 0 0 0.75rem;
+  font-size: 1.125rem;
+  line-height: 1.625rem;
   letter-spacing: -0.005em;
 }
 
 .tl-marker {
-  padding-bottom: 20px;
+  padding-bottom: 1.25rem;
 }
 
 .tl-marker .tl-date,
 .tl-year .tl-date {
-  font-size: 28px;
-  line-height: 26px;
+  font-size: 1.75rem;
+  line-height: 1.625rem;
   letter-spacing: -0.02em;
 }
 
 .tl-marker .tl-dot,
 .tl-year .tl-dot {
-  top: 5px;
-  left: -36px;
-  width: 16px;
-  height: 16px;
+  top: 0.3125rem;
+  left: -2.25rem;
+  width: 1rem;
+  height: 1rem;
 }
 
 .tl-works {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(10.625rem, 1fr));
+  gap: 0.75rem;
 }
 
 .tl-card {
@@ -94,13 +94,13 @@
 
 .tl-year .tl-works,
 .tl-big .tl-works {
-  grid-template-columns: repeat(auto-fill, minmax(200px, 260px));
+  grid-template-columns: repeat(auto-fill, minmax(12.5rem, 16.25rem));
   align-items: start;
 }
 
 /* Early art: natural shape (aspect-ratio set from its size), uncropped, with tall screenshots capped and letterboxed */
 .tl-card-early {
-  max-height: 480px;
+  max-height: 30rem;
 }
 
 .tl-card-early img {
@@ -111,57 +111,57 @@
 .tl-comic {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
-  gap: 12px;
+  gap: 0.75rem;
   align-items: start;
 }
 
 .tl-comic+.tl-works,
 .tl-works+.tl-comic,
 .tl-comic+.tl-comic {
-  margin-top: 12px;
+  margin-top: 0.75rem;
 }
 
 @media (max-width: 640px) {
   .tl {
-    padding-left: 30px;
+    padding-left: 1.875rem;
   }
 
   .tl-rail {
-    left: 7px;
+    left: 0.4375rem;
   }
 
   .tl-dot {
-    left: -28px;
+    left: -1.75rem;
   }
 
   .tl-marker .tl-dot,
   .tl-year .tl-dot {
-    left: -30px;
+    left: -1.875rem;
   }
 
   .tl-marker .tl-date,
   .tl-year .tl-date {
-    font-size: 24px;
+    font-size: 1.5rem;
   }
 
   .tl-date {
-    font-size: 16px;
+    font-size: 1rem;
   }
 
   .tl-works,
   .tl-year .tl-works,
   .tl-big .tl-works {
     grid-template-columns: repeat(2, 1fr);
-    gap: 8px;
+    gap: 0.5rem;
   }
 
   .tl-card-early {
-    max-height: 340px;
+    max-height: 21.25rem;
   }
 
   .tl-comic {
     grid-template-columns: repeat(4, 1fr);
-    gap: 8px;
+    gap: 0.5rem;
   }
 }
 
@@ -175,16 +175,16 @@
 }
 
 .tl-jump+.tl {
-  margin-top: 16px;
+  margin-top: 1rem;
 }
 
 .tl-entry {
-  scroll-margin-top: 128px;
+  scroll-margin-top: 8rem;
 }
 
 @media (max-width: 640px) {
 
   .tl-entry {
-    scroll-margin-top: 124px;
+    scroll-margin-top: 7.75rem;
   }
 }

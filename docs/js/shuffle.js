@@ -1,12 +1,12 @@
 // The Shuffle page.
 import {
   $, artistRank, asCard, el, itemByFile, items, newSeed, plural, randomRank, state, tweetLists, tweetPages,
-} from "./state.js?v=20261231-23";
-import { artRowHeight, dealGrid, dealing, makeVirtualGrid, picturesReady } from "./cards.js?v=20261231-23";
-import { phone, reduceMotion, sizeSlider } from "./ui.js?v=20261231-23";
-import { writeUrl } from "./views.js?v=20261231-23";
-import { openViewer } from "./viewer.js?v=20261231-23";
-import { mondayOf, postedDay, weekLabel } from "./dates.js?v=20261231-23";
+} from "./state.js?v=20270101-24";
+import { dealGrid, dealing, makeVirtualGrid, picturesReady } from "./cards.js?v=20270101-24";
+import { phone, reduceMotion, sizeSlider } from "./ui.js?v=20270101-24";
+import { writeUrl } from "./views.js?v=20270101-24";
+import { openViewer } from "./viewer.js?v=20270101-24";
+import { mondayOf, postedDay, weekLabel } from "./dates.js?v=20270101-24";
 
 const SHUFFLE_SIZE = 60; // works shown in the Shuffle view, one per artist; fills the last row of 3, 4, 5 or 6
 const SHUFFLE_PHONE_SIZE = 20; // and on a phone, where they take many screens
@@ -17,11 +17,11 @@ export const shuffleGrid = makeVirtualGrid({
   container: el.shuffleGrid,
   isActive: () => state.view === "shuffle",
   onOpen: (i, list, btn) => openViewer(i, list, btn),
-  rowHeight: () => artRowHeight(shuffleSize),
+  sizeSlider: shuffleSize,
 });
 
 // The week picker: Monday-to-Sunday weeks of the date posted on Twitter, newest first.
-export function buildShuffleWeeks() {
+function buildShuffleWeeks() {
   const options = [...new Set(items.map(postedWeek))]
     .filter((w) => w >= SHUFFLE_WEEKS_FROM)
     .sort()
@@ -33,6 +33,7 @@ export function buildShuffleWeeks() {
 // Pick artists first so every work in the set has a different creator.
 function drawShuffle() {
   const seed = state.seed;
+  if (el.shuffleWeek.options.length < 2) buildShuffleWeeks();
   if (![...el.shuffleWeek.options].some((o) => o.value === state.week)) state.week = "";
   el.shuffleWeek.value = state.week;
   const byArtist = new Map();

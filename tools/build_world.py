@@ -4,7 +4,8 @@
 Download ne_50m_admin_0_countries.geojson (https://github.com/nvkelso/natural-earth-vector, folder geojson/) and pass
 its path. Only needed again to change the shapes or the names below.
 
-The shapes are drawn in the Equal Earth projection, so countries keep their true relative sizes, on a map WIDTH wide.
+The shapes are drawn in the Patterson projection, a flat map with straight north-south lines that stretches the far north
+less than Mercator's, on a map WIDTH wide with a margin of PAD. The map is cut through the Bering Strait, so Russia is whole.
 Each country has "n", its name on the page; "d", its SVG path; "r", the regions X may name that hold it;
 "x", the other names X gives it, if any; "f", the code of its flag (docs/flags/, see tools/build_flags.py); and "c", the point to mark with a dot, for countries too small to see.
 "zoom" holds the part of the map that shows each region, as [x, y, width, height].
@@ -22,6 +23,8 @@ from pathlib import Path
 
 OUT = Path(__file__).resolve().parent.parent / "docs" / "data" / "world.json"
 WIDTH = 1000
+PAD = 14
+CUT = -171  # the longitude of the map's left and right edges; land lies wholly on the side that holds its middle
 TOLERANCE = 0.2  # how far a simplified outline may stray, in map units
 MIN_RING = 0.3  # islands with a smaller area are left out, unless they are the country's largest
 DOT_UNDER = 8  # a country whose largest piece has a smaller area gets a dot
@@ -99,14 +102,41 @@ def split_overseas(polygons: list) -> tuple[list, dict[str, list]]:
 
 
 def project(lon: float, lat: float) -> tuple[float, float]:
-    """Equal Earth (Šavrič, Patterson and Jenny, 2018), y pointing down."""
-    a1, a2, a3, a4 = 1.340264, -0.081106, 0.000893, 0.003796
-    t = math.asin(math.sqrt(3) / 2 * math.sin(math.radians(lat)))
+    """Patterson (Patterson, Šavrič and Jenny, 2014), x from the map's left edge and y pointing down."""
+    t = math.radians(lat)
     t2 = t * t
-    t6 = t2**3
-    x = 2 * math.sqrt(3) * math.radians(lon) * math.cos(t) / (
-        3 * (9 * a4 * t6 * t2 + 7 * a3 * t6 + 3 * a2 * t2 + a1))
-    return x, -t * (a1 + a2 * t2 + t6 * (a3 + a4 * t2))
+    return math.radians(lon - CUT), -t * (1.0148 + t2 * t2 * (0.23185 + t2 * (-0.14499 + t2 * 0.02406)))
+
+
+def seam_last(ring: list, east: bool) -> tuple[list, list] | None:
+    """A ring's points off the 180th meridian and its run of points on it, in order; None unless it has such a run."""
+    points = [p[:2] for p in ring[:-1]]
+    on = [abs(p[0] - (180 if east else -180)) < 1e-3 for p in points]
+    if sum(on) < 2 or all(on):
+        return None
+    start = next(i for i in range(len(points)) if on[i - 1] and not on[i])
+    points, on = points[start:] + points[:start], on[start:] + on[:start]
+    first = on.index(True)
+    return (points[:first], points[first:]) if all(on[first:]) else None
+
+
+def make_whole(rings: list) -> list:
+    """A country's rings, with land that the 180th meridian splits joined again, on longitudes from CUT on."""
+    rings = list(rings)
+    for a in [r for r in rings if seam_last(r, True)]:
+        land, seam = seam_last(a, True)
+        for b in rings:
+            other = seam_last(b, False)
+            if other and abs(other[1][0][1] - seam[-1][1]) < 0.01 and abs(other[1][-1][1] - seam[0][1]) < 0.01:
+                joined = [*land, seam[0], *([lon + 360, lat] for lon, lat in other[0]), seam[-1]]
+                rings = [r for r in rings if r is not a and r is not b] + [[*joined, joined[0]]]
+                break
+    out = []
+    for ring in rings:
+        lons = [p[0] for p in ring]
+        turn = 360 if (min(lons) + max(lons)) / 2 < CUT else 0
+        out.append([(p[0] + turn, p[1]) for p in ring])
+    return out
 
 
 def simplify(points: list[tuple[float, float]]) -> list[tuple[float, float]]:
@@ -147,7 +177,7 @@ def main() -> int:
         sys.exit(__doc__)
     features = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))["features"]
     features = [f for f in features if f["properties"]["NAME_LONG"] not in LEFT_OUT]
-    scale = WIDTH / (2 * project(180, 0)[0])
+    scale = (WIDTH - 2 * PAD) / (2 * math.pi)
 
     outlines = []  # (name, code, regions, polygons)
     for f in features:
@@ -162,15 +192,16 @@ def main() -> int:
     top, bottom = math.inf, -math.inf
     for name, code, within, polygons in outlines:
         rings = []
-        for polygon in polygons:
-            for ring in polygon:
-                points = [(x * scale + WIDTH / 2, y * scale) for x, y in (project(*p[:2]) for p in ring)]
-                rings.append((*area_and_center(points), points))
+        for ring in make_whole([ring for polygon in polygons for ring in polygon]):
+            points = [(x * scale + PAD, y * scale) for x, y in (project(*p) for p in ring)]
+            rings.append((*area_and_center(points), points))
         rings.sort(key=lambda r: -r[0])
         rings = [r for i, r in enumerate(rings) if i == 0 or r[0] >= MIN_RING]
         top = min(top, *(y for r in rings for _, y in r[2]))
         bottom = max(bottom, *(y for r in rings for _, y in r[2]))
         shapes.append((name, code, within, rings))
+
+    top -= PAD
 
     countries = []
     for name, code, within, rings in shapes:
@@ -193,11 +224,11 @@ def main() -> int:
         sys.exit(f"No shape for {', '.join(sorted(missing))}: X_NAMES must use the page's names.")
     zoom = {}
     for name, (w, s, e, n) in ZOOMS.items():
-        edge = [project(lon, lat) for lon in (w, (w + e) / 2, e) for lat in (s, max(s, min(n, 0)), n)]
-        xs, ys = [x * scale + WIDTH / 2 for x, _ in edge], [y * scale - top for _, y in edge]
+        edge = [project(lon, lat) for lon in (w, e) for lat in (s, n)]
+        xs, ys = [x * scale + PAD for x, _ in edge], [y * scale - top for _, y in edge]
         zoom[name] = [round(v, 1) for v in (min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys))]
     countries.sort(key=lambda c: c["n"])
-    OUT.write_text(json.dumps({"w": WIDTH, "h": math.ceil(bottom - top), "zoom": zoom, "countries": countries},
+    OUT.write_text(json.dumps({"w": WIDTH, "h": math.ceil(bottom - top + PAD), "zoom": zoom, "countries": countries},
                               ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
     print(f"{len(countries)} countries, {OUT.stat().st_size / 1024:.0f} KB, {sum('c' in c for c in countries)} dots.")
     return 0

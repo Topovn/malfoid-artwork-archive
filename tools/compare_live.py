@@ -22,6 +22,7 @@ from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from manifest import unpack  # noqa: E402
 from site_paths import PUBLIC_SITE  # noqa: E402
 from tls import SSL_CONTEXT  # noqa: E402
 
@@ -42,8 +43,8 @@ def read_local(path: str) -> dict:
 def compare(live: dict, local: dict) -> dict:
     """The differences between two sets of the site's files, keyed like FILES."""
     lm, nm = live["data/manifest.json"], local["data/manifest.json"]
-    li = {i["f"]: i for i in lm["items"]}
-    ni = {i["f"]: i for i in nm["items"]}
+    li = {i["f"]: i for i in unpack(lm["items"])}
+    ni = {i["f"]: i for i in unpack(nm["items"])}
     both = li.keys() & ni.keys()
 
     def changed(key):

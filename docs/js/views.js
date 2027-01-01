@@ -1,33 +1,33 @@
 // Moving between pages: the address, the top bar, each page's heading, and the theme.
 import {
-  $, adminView, DEFAULT_VIEW, el, fmtDate, FOLLOWER_RANGES, GEM_FILTERS, hiddenViews, itemByFile, items, LIKE_RANGES,
+  $, DEFAULT_VIEW, el, fmtDate, FOLLOWER_RANGES, GEM_FILTERS, hiddenViews, itemByFile, items, LIKE_RANGES,
   newSeed, numberFmt, onLocalhost, plural, PRE_REDTENERI, RATING_NAMES, ROLLING_RANGES, state, totalArtists,
   totalWorks, VIEWS, visitorView,
-} from "./state.js?v=20261231-23";
-import { homeWall } from "./home.js?v=20261231-23";
-import { reduceMotion, topbar } from "./ui.js?v=20261231-23";
-import { artistPerPage, renderArtists, setArtistSeed } from "./artists.js?v=20261231-23";
+} from "./state.js?v=20270101-24";
+import { buildHome, homeWall } from "./home.js?v=20270101-24";
+import { reduceMotion, topbar } from "./ui.js?v=20270101-24";
+import { artistPerPage, renderArtists, setArtistSeed } from "./artists.js?v=20270101-24";
 import {
   applyFilters, galleryCards, grid, pageStart, perPage, renderPage, setComicArtistBefore, setGallerySeed,
   setSortBeforeComicArtist, showKind,
-} from "./gallery.js?v=20261231-23";
-import { renderShuffle, shuffleGrid, shuffleList } from "./shuffle.js?v=20261231-23";
-import { drawChart } from "./home-activity.js?v=20261231-23";
+} from "./gallery.js?v=20270101-24";
+import { renderShuffle, shuffleGrid, shuffleList } from "./shuffle.js?v=20270101-24";
+import { buildTimeline, drawChart } from "./home-activity.js?v=20270101-24";
 import {
   dayDate, dayList, dayShown, daySlot, dayTitleFmt, renderOnThisDay, setDayPick, setDaySeed,
-} from "./onthisday.js?v=20261231-23";
-import { scheduleRail, timelineCard, tlView, updateRail } from "./timeline.js?v=20261231-23";
-import { closeViewer, finishLeaving, leavingViewer, openInSlot, slotOf } from "./viewer.js?v=20261231-23";
-import { openHeatmap, placeGrid, placeList } from "./heatmap.js?v=20261231-23";
-import { renderQuote } from "./quotes.js?v=20261231-23";
-import { dropUnknownTags, needTags } from "./tags.js?v=20261231-23";
-import { needTexts } from "./texts.js?v=20261231-23";
-import { postedMonths, shiftMonth, thisMonth } from "./dates.js?v=20261231-23";
+} from "./onthisday.js?v=20270101-24";
+import { buildTimelineView, scheduleRail, timelineCard, tlView, updateRail } from "./timeline.js?v=20270101-24";
+import { closeViewer, finishLeaving, leavingViewer, openInSlot, slotOf } from "./viewer.js?v=20270101-24";
+import { openHeatmap, HEAT_TABS, heatList, placeGrid } from "./heatmap.js?v=20270101-24";
+import { renderQuote } from "./quotes.js?v=20270101-24";
+import { dropUnknownTags, needTags } from "./tags.js?v=20270101-24";
+import { needTexts } from "./texts.js?v=20270101-24";
+import { postedMonths, shiftMonth, thisMonth } from "./dates.js?v=20270101-24";
 import {
   museum, museumAt, museumGrid, museumList, openMuseum, returnToMuseum, setMuseumAt,
-} from "./museum.js?v=20261231-23";
-import { emoteSets, loadEmotes, renderEmotes } from "./emotes.js?v=20261231-23";
-import { loadVocaloid } from "./vocaloid.js?v=20261231-23";
+} from "./museum.js?v=20270101-24";
+import { emoteSets, loadEmotes, renderEmotes } from "./emotes.js?v=20270101-24";
+import { loadVocaloid } from "./vocaloid.js?v=20270101-24";
 
 const VIEW_TITLES = {
   home: "The Malfoid Artwork Archive",
@@ -96,8 +96,11 @@ export function readUrl() {
   // A picked day of the month; none means today's.
   const day = Number(p.get("day"));
   state.day = state.view === "onthisday" && Number.isInteger(day) && day >= 1 && day <= 31 ? day : 0;
-  state.place = state.view === "heatmap" ? p.get("place") || "" : "";
-  state.heatBy = state.view === "heatmap" && p.get("by") === "works" ? "works" : "artists";
+  state.heatTab = state.view === "heatmap" && HEAT_TABS.includes(p.get("tab")) ? p.get("tab") : "map";
+  if (state.heatTab === "map") { // a film's address leaves the map as it was
+    state.place = state.view === "heatmap" ? p.get("place") || "" : "";
+    state.heatBy = state.view === "heatmap" && p.get("by") === "works" ? "works" : "artists";
+  }
   // The address's page number belongs to the gallery. Each artist's emotes page their own way, as page-<handle>;
   // numbers past the last page clamp when drawn.
   if (state.view === "emotes") state.page = 1;
@@ -132,8 +135,11 @@ export function writeUrl(work, push = false, mark = null) {
   }
   if (state.view === "onthisday" && state.daySort !== "liked") p.set("sort", state.daySort);
   if (state.view === "onthisday" && state.day) p.set("day", state.day);
-  if (state.view === "heatmap" && state.place) p.set("place", state.place);
-  if (state.view === "heatmap" && state.heatBy !== "artists") p.set("by", state.heatBy);
+  if (state.view === "heatmap" && state.heatTab !== "map") p.set("tab", state.heatTab);
+  else if (state.view === "heatmap") {
+    if (state.place) p.set("place", state.place);
+    if (state.heatBy !== "artists") p.set("by", state.heatBy);
+  }
   if (state.view === "emotes") {
     for (const [handle, n] of Object.entries(state.emotePages)) if (n > 1) p.set(`page-${handle}`, n);
   }
@@ -213,6 +219,31 @@ function setNotes(open) {
   $("#hero-notes").classList.toggle("open", open);
 }
 
+// ---------- Building the pages ----------
+// Each of these is built when it first opens, so a visit only pays for the pages it sees. The others (the Hall of
+// Fame, Emotes, Vocaloid and the Heatmap) load their own data the same way.
+const BUILDERS = {
+  home: () => (buildHome(), buildTimeline()),
+  gallery: applyFilters,
+  artists: renderArtists,
+  shuffle: renderShuffle,
+  onthisday: renderOnThisDay,
+  timeline: buildTimelineView,
+};
+const built = new Set();
+let worksReady = false;
+// Called once the works are loaded and counted; until then there is nothing to build from.
+export const setWorksReady = () => (worksReady = true);
+
+// Builds the page unless it already is; returns whether it did.
+export function buildPage(view) {
+  if (!worksReady || built.has(view) || !Object.hasOwn(BUILDERS, view)) return false;
+  built.add(view);
+  BUILDERS[view]();
+  return true;
+}
+
+// Shows the page `state` names; returns whether that built it, fresh from `state`.
 export function showView() {
   if (state.view === "gallery") {
     needTags();
@@ -227,6 +258,8 @@ export function showView() {
   homeWall.hidden = state.view !== "home";
   setNotes(hasNote(state.view) && !(state.view === "home" && homeNoteClosed));
   for (const v of VIEWS) $(`#view-${v}`).hidden = state.view !== v;
+  const fresh = buildPage(state.view); // once it is on screen, for its grid to measure
+  delete document.documentElement.dataset.opening; // set by theme.js
   // The Timeline gathers early works from every platform, so it has its own coverage note.
   $("#tl-coverage").hidden = state.view !== "timeline";
   $("#x-coverage").hidden = ["timeline", "emotes", "vocaloid", "malfoidverse"].includes(state.view);
@@ -263,8 +296,8 @@ export function showView() {
     else m.grid.schedule();
   }
   if (state.view === "timeline") requestAnimationFrame(updateRail);
-  if (state.view === "artists" && !el.artists.childElementCount && items.length) renderArtists();
   if (state.view === "home") requestAnimationFrame(drawChart);
+  return fresh;
 }
 
 // Entering Shuffle, or Gallery, Artists and On This Day while ordered randomly, deals a fresh shuffle.
@@ -273,33 +306,14 @@ export function enterView(view) {
   if (view === "onthisday") setDaySeed(newSeed());
   const shuffleGallery = view === "gallery" && state.sort === "shuffle";
   const shuffleArtists = view === "artists" && el.artistSort.value === "random";
-  const artistsShown = el.artists.childElementCount > 0; // otherwise showView renders them
   if (shuffleGallery) setGallerySeed(newSeed());
-  if (shuffleArtists) setArtistSeed(newSeed());
+  if (shuffleArtists && built.has("artists")) setArtistSeed(newSeed()); // it opens in the order that holds for hours
   state.view = view;
-  showView(); // the grid must be visible before it measures itself
+  if (showView()) return; // the grid must be visible before it measures itself
   if (view === "shuffle") renderShuffle();
   if (view === "onthisday") renderOnThisDay(); // also picks up a new day
   if (shuffleGallery) applyFilters();
-  if (shuffleArtists && artistsShown) renderArtists();
-}
-
-// Back/forward and hand-edited links rebuild the whole state from the address bar.
-// Visitors can't enter the Hall of Fame before it opens; its links, and its address, tell them when.
-const hallSoon = $("#hall-soon");
-$("#hall-soon-close").addEventListener("click", () => hallSoon.close());
-hallSoon.addEventListener("cancel", (e) => e.preventDefault()); // Escape leaves it open
-hallSoon.addEventListener("click", (e) => {
-  const r = hallSoon.getBoundingClientRect(); // its own padding is the dialog too, so go by the place clicked
-  const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
-  if (e.target === hallSoon && !inside) hallSoon.close();
-});
-export function holdHall() {
-  if (adminView || state.view !== "hall-of-fame") return false;
-  state.view = DEFAULT_VIEW;
-  writeUrl();
-  hallSoon.showModal();
-  return true;
+  if (shuffleArtists) renderArtists();
 }
 
 // An address without its work and page number: which view it shows, with which filters.
@@ -310,6 +324,7 @@ function viewUrl(url) {
   return u.href;
 }
 
+// Back/forward and hand-edited links rebuild the whole state from the address bar.
 function restoreFromUrl() {
   if (leavingViewer) return finishLeaving(); // the page already shows the closed work
   const url = location.pathname + location.search + location.hash;
@@ -320,15 +335,17 @@ function restoreFromUrl() {
 
   const viewBefore = state.view;
   const work = readUrl();
-  holdHall();
   setComicArtistBefore(null); // a history entry keeps its order
   const page = state.page;
   syncControls();
-  applyFilters(); // may reset the page when the filter key changed
-  state.page = page; // the URL's page wins on history navigation
-  renderPage();
-  if (state.view === "shuffle") renderShuffle();
-  if (state.view === "onthisday") renderOnThisDay();
+  if (built.has("gallery")) {
+    applyFilters(); // may reset the page when the filter key changed
+    state.page = page; // the URL's page wins on history navigation
+    renderPage();
+  }
+  // Pages not built yet are built by showView.
+  if (state.view === "shuffle" && built.has("shuffle")) renderShuffle();
+  if (state.view === "onthisday" && built.has("onthisday")) renderOnThisDay();
   showView();
   if (state.view === "hall-of-fame" && viewBefore !== "hall-of-fame") {
     const at = museumAt;
@@ -344,7 +361,7 @@ function restoreFromUrl() {
       : state.view === "onthisday" ? dayList
         : state.view === "timeline" ? tlView.list
           : state.view === "hall-of-fame" ? museumList
-            : state.view === "heatmap" ? placeList
+            : state.view === "heatmap" ? heatList()
               : state.view === "gallery" ? galleryCards
                 : null;
   const idx = work && list ? slotOf(list, work) : -1;
@@ -377,7 +394,6 @@ window.addEventListener("hashchange", restoreFromUrl);
 for (const a of document.querySelectorAll(".nav a[data-view], .footer a[data-view], .ideas-note a[data-view], .shelf-visit")) {
   a.addEventListener("click", (e) => {
     e.preventDefault();
-    if (a.dataset.view === "hall-of-fame" && !adminView) return hallSoon.showModal();
     const returning = a.dataset.view === "hall-of-fame" && state.view !== "hall-of-fame";
     enterView(a.dataset.view || DEFAULT_VIEW);
     writeUrl(undefined, true);

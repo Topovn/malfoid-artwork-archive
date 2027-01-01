@@ -1,12 +1,12 @@
 // The suggestions under the Gallery's and Artists' search boxes.
-import { artistStats, foldSearch, numberFmt, resolveHandle, state } from "./state.js?v=20261231-23";
-import { profilePicture } from "./ui.js?v=20261231-23";
-import { searchTimer } from "./gallery.js?v=20261231-23";
-import { syncControls } from "./views.js?v=20261231-23";
-import { setTags, tagByName, tagList } from "./tags.js?v=20261231-23";
+import { artistStats, foldSearch, numberFmt, resolveHandle, state } from "./state.js?v=20270101-24";
+import { profilePicture } from "./ui.js?v=20270101-24";
+import { searchTimer } from "./gallery.js?v=20270101-24";
+import { syncControls } from "./views.js?v=20270101-24";
+import { setTags, tagByName, tagList } from "./tags.js?v=20270101-24";
 
-// Artist suggestions under the Gallery and Artist Lookup searches: handles (current or former) that start with, then
-// contain, the typed text, ignoring case, "_" and "."; artists with more works first.
+// Artist suggestions under the Gallery and Artist Lookup searches: handles (current or former) that are, then start
+// with, then contain the typed text, ignoring case, "_" and "."; artists with more works first.
 export const SUGGEST_MAX = 8;
 const GALLERY_SUGGEST_MAX = 10; // the Gallery's, artists and tags together
 
@@ -16,7 +16,7 @@ export function artistSuggestions(text, max = SUGGEST_MAX) {
   const ranked = [];
   for (const s of artistStats.values()) {
     const names = [s.key, ...s.formers].map((h) => h.replace(/[_.]/g, ""));
-    const rank = names.some((n) => n.startsWith(q)) ? 0 : names.some((n) => n.includes(q)) ? 1 : -1;
+    const rank = names.includes(q) ? 0 : names.some((n) => n.startsWith(q)) ? 1 : names.some((n) => n.includes(q)) ? 2 : -1;
     if (rank >= 0) ranked.push([rank, s]);
   }
   return ranked
@@ -110,8 +110,9 @@ export function addSearchTags(pairs, hides = [], artist = "") {
 }
 
 // Wires a suggestion list to a search box; `source` gives the suggestions for its text, artists or { tag, not },
-// and `onPick` gets the chosen one after the list closes.
-export function attachSuggest(input, list, source, onPick) {
+// and `onPick` gets the chosen one after the list closes. Enter with none chosen picks the first, unless `onTyped`
+// takes the text as it stands and returns true.
+export function attachSuggest(input, list, source, onPick, onTyped = () => false) {
   let suggestions = [];
   let active = -1;
 
@@ -182,9 +183,11 @@ export function attachSuggest(input, list, source, onPick) {
       e.preventDefault();
       const n = suggestions.length;
       setActive(e.key === "ArrowDown" ? (active + 1) % n : (active - 1 + n + (active < 0)) % n);
-    } else if (e.key === "Enter" && active >= 0) {
+    } else if (e.key === "Enter") {
+      if (active < 0 && onTyped(input.value)) return e.preventDefault();
+      if (!suggestions.length) return;
       e.preventDefault();
-      pick(active);
+      pick(Math.max(active, 0));
     } else if (e.key === "Escape" && !list.hidden) {
       e.preventDefault(); // closes the list without clearing the box
       close();

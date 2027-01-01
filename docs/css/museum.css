@@ -50,13 +50,13 @@ main:has(#view-hall-of-fame:not([hidden])) {
 }
 
 #museum-grid {
-  margin: 24px var(--gutter);
+  margin: 1.5rem var(--gutter);
 }
 
 .museum-stage :is(.by-wheel, .by-touch) {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 0.375rem;
 }
 
 .museum-stage .by-touch {
@@ -74,8 +74,8 @@ main:has(#view-hall-of-fame:not([hidden])) {
 }
 
 .museum-stage svg {
-  width: 18px;
-  height: 18px;
+  width: 1.125rem;
+  height: 1.125rem;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.8;
@@ -89,7 +89,7 @@ main:has(#view-hall-of-fame:not([hidden])) {
 @keyframes museum-wheel {
   0% { transform: translateY(-1px); opacity: 0; }
   30%, 60% { opacity: 1; }
-  100% { transform: translateY(6px); opacity: 0; }
+  100% { transform: translateY(0.375rem); opacity: 0; }
 }
 
 .museum-loading {
@@ -99,33 +99,33 @@ main:has(#view-hall-of-fame:not([hidden])) {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 20px;
+  gap: 1.25rem;
   color: #b4bbb7;
   pointer-events: none;
   transition: opacity 0.5s;
 }
 
 .museum-stage .museum-loading p > span {
-  gap: 10px;
+  gap: 0.625rem;
 }
 
 .museum-loading p {
   margin: 0;
-  font-size: 18px;
+  font-size: 1.125rem;
 }
 
 .museum-loading .museum-tip {
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 .museum-loading svg {
-  width: 32px;
-  height: 32px;
+  width: 2rem;
+  height: 2rem;
 }
 
 .museum-bar {
-  width: 200px;
-  height: 4px;
+  width: 12.5rem;
+  height: 0.25rem;
   overflow: hidden;
   border-radius: 2px;
   background: rgb(255 255 255 / 14%);
@@ -181,7 +181,7 @@ html:has(#view-hall-of-fame:not([hidden]) > #museum-walk:not([hidden])) .topbar 
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 28px;
+    gap: 1.75rem;
     padding: 0 var(--gutter) calc(100lvh - 100dvh);
     background: #0a0d0c;
     color: #e6ddd0;
@@ -190,12 +190,12 @@ html:has(#view-hall-of-fame:not([hidden]) > #museum-walk:not([hidden])) .topbar 
 
   .museum-turn p {
     margin: 0;
-    font-size: 18px;
+    font-size: 1.125rem;
   }
 
   .museum-stage .museum-turn svg {
-    width: 96px;
-    height: 96px;
+    width: 6rem;
+    height: 6rem;
     stroke: #b4bbb7;
     stroke-width: 1.5;
     animation: museum-turn 2.8s ease-in-out infinite;
@@ -241,14 +241,14 @@ html:has(#view-hall-of-fame:not([hidden]) > #museum-walk:not([hidden])) .topbar 
 .museum-end-tip,
 .museum-restart {
   position: absolute;
-  right: 24px;
-  bottom: calc(24px + 100lvh - 100dvh); /* clear of a phone's address bar */
+  right: 1.5rem;
+  bottom: calc(1.5rem + 100lvh - 100dvh); /* clear of a phone's address bar */
   margin: 0;
-  padding: 4px 10px;
-  border-radius: 6px;
+  padding: 0.25rem 0.625rem;
+  border-radius: 0.375rem;
   background: rgb(0 0 0 / 55%);
   color: #b4bbb7;
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 .museum-legend {
@@ -272,7 +272,7 @@ html:has(#view-hall-of-fame:not([hidden]) > #museum-walk:not([hidden])) .topbar 
 /* At the last work, a tip above the way back to the first. */
 .museum-end-tip {
   right: 50%;
-  bottom: calc(80px + 100lvh - 100dvh);
+  bottom: calc(5rem + 100lvh - 100dvh);
   transform: translateX(50%);
   white-space: nowrap;
   pointer-events: none;
@@ -284,13 +284,13 @@ html:has(#view-hall-of-fame:not([hidden]) > #museum-walk:not([hidden])) .topbar 
 .museum-restart {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 0.5rem;
   right: 50%;
   transform: translateX(50%);
-  padding: 8px 16px;
+  padding: 0.5rem 1rem;
   border: 0;
   font-family: inherit;
-  font-size: 16px;
+  font-size: 1rem;
   cursor: pointer;
   opacity: 0;
   visibility: hidden;
@@ -325,31 +325,31 @@ main:has(#view-hall-of-fame:not([hidden])) + .footer {
 
 .shelf-empty {
   margin: 0;
-  padding: 32px 0;
+  padding: 2rem 0;
   color: var(--muted);
 }
 
 #fame-track .shelf-card {
-  flex-basis: 340px;
+  flex-basis: 21.25rem;
 }
 
 .rank {
   position: absolute;
-  top: 8px;
-  left: 8px;
-  min-width: 30px;
-  height: 26px;
-  padding: 0 8px;
-  border-radius: 6px;
+  top: 0.5rem;
+  left: 0.5rem;
+  min-width: 1.875rem;
+  height: 1.625rem;
+  padding: 0 0.5rem;
+  border-radius: 0.375rem;
   background: rgb(0 0 0 / 62%);
   color: #fff;
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 800;
-  line-height: 26px;
+  line-height: 1.625rem;
   text-align: center;
   font-variant-numeric: tabular-nums;
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(0.375rem);
+  -webkit-backdrop-filter: blur(0.375rem);
 }
 
 .rank-top {
@@ -360,6 +360,6 @@ main:has(#view-hall-of-fame:not([hidden])) + .footer {
 @media (max-width: 640px) {
 
   #fame-track .shelf-card {
-    flex-basis: 255px;
+    flex-basis: 15.9375rem;
   }
 }

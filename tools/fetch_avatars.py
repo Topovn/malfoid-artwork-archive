@@ -38,6 +38,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from fetch_followers import HANDLE_RE, fetch_profile  # noqa: E402
 from confirm_gone import ask_again  # noqa: E402
 from fetch_tweets import ENDPOINT as TWEET_API, FALLBACK as TWEET_EMBED, get_json  # noqa: E402
+from manifest import read_items  # noqa: E402
 from site_paths import PRIVATE, avatar_path, find_avatar, full_manifest, h_only_artists  # noqa: E402
 from tls import SSL_CONTEXT  # noqa: E402
 
@@ -114,7 +115,7 @@ def main() -> int:
     ap.add_argument("--max-age-days", type=float, default=30)
     args = ap.parse_args()
 
-    items = json.loads(full_manifest().read_text())["items"]
+    items = read_items(full_manifest())
     handles, tweets = {}, {}
     for it in items:
         if HANDLE_RE.match(it["a"]):

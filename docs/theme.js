@@ -7,3 +7,6 @@ try {
   // Storage blocked: use the default.
 }
 document.documentElement.dataset.theme = saved === "light" ? "light" : "dark";
+
+// The page's HTML starts on Home. An address that names another page keeps it hidden until showView (js/views.js) opens that one.
+if (location.hash || location.search) document.documentElement.dataset.opening = "";

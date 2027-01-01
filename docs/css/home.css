@@ -2,11 +2,11 @@
   position: absolute;
   inset: 0 0 auto;
   height: var(--wall-h);
-  padding-top: 85px;
+  padding-top: 5.3125rem;
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 0.75rem;
   opacity: 0;
   transition: opacity 0.8s;
   mask-image: linear-gradient(#000 72%, transparent 98%);
@@ -29,18 +29,40 @@
   animation-direction: reverse;
 }
 
-.home-wall.still .home-wall-row {
+/* Out of sight, or under the open viewer, whose picture flies back to where it hung */
+.home-wall.still .home-wall-row,
+:root:has(#viewer[open]) .home-wall-row {
   animation-play-state: paused;
 }
 
-.home-wall-row :is(img, video) {
+.home-wall-work {
+  position: relative;
   flex: none;
+  height: 100%;
+  margin-right: 0.75rem;
+  border-radius: var(--radius);
+  overflow: hidden;
+  cursor: zoom-in;
+  transition: transform 0.25s ease;
+}
+
+.home-wall-work img {
   display: block;
   width: auto;
   height: 100%;
-  margin-right: 12px;
-  border-radius: var(--radius);
   object-fit: cover;
+}
+
+@media (hover: hover) {
+
+  /* A picture holds still under the mouse. */
+  .home-wall-row:hover {
+    animation-play-state: paused;
+  }
+
+  .home-wall-work:hover {
+    transform: translateY(-0.25rem);
+  }
 }
 
 @keyframes wall-drift {
@@ -51,7 +73,19 @@
 
 /* The title straddles the foot of the wall, which starts at the top of the page, 73px above main. */
 .home-wall:not([hidden], .empty) ~ main .hero {
-  padding-top: calc(var(--wall-h) - 73px - 52px);
+  padding-top: calc(var(--wall-h) - 4.5625rem - 3.25rem);
+}
+
+/* The page lies over the wall; clicks beside the title go through to the pictures. */
+.home-wall:not([hidden], .empty) ~ main,
+.home-wall:not([hidden], .empty) ~ main :is(.hero, .hero-title-row) {
+  pointer-events: none;
+}
+
+.home-wall:not([hidden], .empty) ~ main > :not(.hero),
+.home-wall:not([hidden], .empty) ~ main .hero > :not(.hero-title-row),
+.home-wall:not([hidden], .empty) ~ main .hero-title-row > * {
+  pointer-events: auto;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -59,24 +93,28 @@
   .home-wall-row {
     animation: none;
   }
+
+  .home-wall-work {
+    transition: none;
+  }
 }
 
 /* Home: shelves */
 .shelf {
-  margin: 12px 0 44px;
+  margin: 0.75rem 0 2.75rem;
 }
 
 .shelf-head {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 14px;
+  gap: 1rem;
+  margin-bottom: 0.875rem;
 }
 
 .shelf-head h2 {
   margin: 0;
-  font-size: 26px;
+  font-size: 1.625rem;
   line-height: 1.2;
   letter-spacing: -0.01em;
 }
@@ -107,13 +145,13 @@
 }
 
 .shelf-head h2 a:hover::after {
-  margin-left: 4px;
+  margin-left: 0.25rem;
 }
 
 .shelf-sub {
-  margin: 4px 0 0;
+  margin: 0.25rem 0 0;
   color: var(--muted);
-  font-size: 15px;
+  font-size: 0.9375rem;
 }
 
 /* My contributions: request/result pairs, two per row on wide screens. */
@@ -123,21 +161,21 @@
 }
 
 .my-ideas {
-  margin: 12px 0 44px;
+  margin: 0.75rem 0 2.75rem;
 }
 
 .ideas-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
-  gap: 24px;
-  margin-top: 16px;
+  gap: 1.5rem;
+  margin-top: 1rem;
 }
 
 .ideas-note {
-  margin: 28px 0 0;
+  margin: 1.75rem 0 0;
   color: var(--muted);
-  font-size: 15px;
+  font-size: 0.9375rem;
   text-align: center;
 }
 
@@ -149,7 +187,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 16px;
+  gap: 1rem;
   min-width: 0;
 }
 
@@ -158,9 +196,9 @@
 }
 
 .idea-pair figcaption {
-  margin-top: 10px;
+  margin-top: 0.625rem;
   color: var(--muted);
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 .idea-pair figcaption a {
@@ -178,32 +216,32 @@
 .idea-tweet {
   flex: 1 1 0;
   min-width: 0;
-  max-width: 300px;
+  max-width: 18.75rem;
 }
 
 .idea-tweet blockquote {
   margin: 0;
-  padding: 16px 18px;
+  padding: 1rem 1.125rem;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
 }
 
 .idea-tweet-author {
-  margin: 0 0 8px;
+  margin: 0 0 0.5rem;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
 .idea-tweet-author span {
-  margin-left: 4px;
+  margin-left: 0.25rem;
   color: var(--muted);
 }
 
 .idea-tweet-text {
   margin: 0;
-  font-size: 16px;
+  font-size: 1rem;
   line-height: 1.5;
 }
 
@@ -211,24 +249,24 @@
   display: block;
   width: 100%;
   height: auto;
-  margin-top: 12px;
+  margin-top: 0.75rem;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 0.75rem;
 }
 
 .idea-arrow {
   flex: none;
   color: var(--accent);
-  font-size: 26px;
+  font-size: 1.625rem;
   font-weight: 600;
   line-height: 1;
 }
 
 .idea-art-link {
   display: block;
-  margin-top: 12px;
+  margin-top: 0.75rem;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 0.75rem;
   overflow: hidden;
   background: var(--surface-2);
 }
@@ -244,61 +282,61 @@
   transform: scale(1.03);
 }
 
-@media (max-width: 1200px) {
+@media (max-width: 1080px) {
 
   /* tablets: both pairs still share a row, with tighter spacing and text */
   .idea-pair {
-    gap: 10px;
+    gap: 0.625rem;
   }
 
   .idea-tweet blockquote {
-    padding: 12px 14px;
+    padding: 0.75rem 0.875rem;
   }
 
   .idea-tweet-text {
-    font-size: 14px;
+    font-size: 0.875rem;
   }
 
   .idea-pair figcaption {
-    font-size: 13px;
+    font-size: 0.8125rem;
   }
 
   .idea-arrow {
-    font-size: 20px;
+    font-size: 1.25rem;
   }
 }
 
-@media (max-width: 900px) {
+@media (max-width: 810px) {
 
   /* stack the two pairs when they no longer fit side by side */
   .ideas-grid {
     grid-template-columns: 1fr;
-    gap: 32px;
+    gap: 2rem;
   }
 
   .idea-pair {
-    gap: 16px;
+    gap: 1rem;
     justify-content: flex-start;
   }
 
   .idea-tweet-text {
-    font-size: 16px;
+    font-size: 1rem;
   }
 
   .idea-pair figcaption {
-    font-size: 14px;
+    font-size: 0.875rem;
   }
 }
 
-@media (max-width: 700px) {
+@media (max-width: 640px) {
 
   /* phone: idea -> result per line, with smaller images to fit */
   .ideas-grid {
-    gap: 24px;
+    gap: 1.5rem;
   }
 
   .idea-pair {
-    gap: 10px;
+    gap: 0.625rem;
     justify-content: space-between;
   }
 
@@ -307,48 +345,48 @@
   }
 
   .idea-tweet blockquote {
-    padding: 10px 12px;
+    padding: 0.625rem 0.75rem;
   }
 
   .idea-tweet-text {
-    font-size: 14px;
+    font-size: 0.875rem;
   }
 
   .idea-arrow {
-    font-size: 20px;
+    font-size: 1.25rem;
   }
 }
 
 .shelf-controls {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 0.5rem;
   flex: none;
 }
 
 .shelf-btn,
 .shelf-shuffle,
 .shelf-visit {
-  height: 40px;
+  height: 2.5rem;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 0.5rem;
   background: var(--surface);
   color: var(--text);
   cursor: pointer;
 }
 
 .shelf-btn {
-  width: 40px;
-  font-size: 22px;
+  width: 2.5rem;
+  font-size: 1.375rem;
   line-height: 1;
 }
 
 .shelf-shuffle,
 .shelf-visit {
-  padding: 0 14px;
+  padding: 0 0.875rem;
   color: var(--accent);
   font-weight: 600;
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 .shelf-visit {
@@ -365,9 +403,9 @@
 }
 
 .shelf-controls .select select {
-  height: 40px;
+  height: 2.5rem;
   min-width: 0;
-  border-radius: 8px;
+  border-radius: 0.5rem;
 }
 
 :is(#view-shuffle, #view-onthisday, #view-heatmap) > .shelf-head {
@@ -382,13 +420,13 @@
 
 .shelf-track {
   display: flex;
-  gap: 12px;
+  gap: 0.75rem;
   overflow-x: auto;
   overflow-y: hidden; /* cards easing in from below would bring up a vertical bar */
   overscroll-behavior-x: contain;
   scroll-snap-type: x mandatory;
   scroll-behavior: smooth;
-  padding-bottom: 10px;
+  padding-bottom: 0.625rem;
   scrollbar-width: thin;
   scrollbar-color: var(--border) transparent;
 }
@@ -403,16 +441,16 @@
 
 /* Home: Archive Activity */
 .timeline {
-  margin: 8px 0 0;
-  padding-top: 32px;
+  margin: 0.5rem 0 0;
+  padding-top: 2rem;
   border-top: 1px solid var(--border);
 }
 
 .timeline-take {
-  max-width: 760px;
-  margin: 6px 0 0;
+  max-width: 47.5rem;
+  margin: 0.375rem 0 0;
   color: var(--muted);
-  font-size: 16px;
+  font-size: 1rem;
 }
 
 .timeline-take b {
@@ -423,8 +461,8 @@
 .tiles {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-  margin: 20px 0 16px;
+  gap: 0.75rem;
+  margin: 1.25rem 0 1rem;
 }
 
 .tile,
@@ -438,17 +476,17 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 16px 18px;
+  padding: 1rem 1.125rem;
 }
 
 .tile-label {
   color: var(--muted);
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 600;
 }
 
 .tile-num {
-  font-size: 30px;
+  font-size: 1.875rem;
   font-weight: 750;
   line-height: 1.2;
   letter-spacing: -0.01em;
@@ -456,7 +494,7 @@
 }
 
 .tile-unit {
-  font-size: 16px;
+  font-size: 1rem;
   font-weight: 500;
   color: var(--muted);
   letter-spacing: 0;
@@ -464,42 +502,42 @@
 
 .tile-sub {
   color: var(--muted);
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 .panel {
-  padding: 18px 20px;
-  margin-bottom: 16px;
+  padding: 1.125rem 1.25rem;
+  margin-bottom: 1rem;
 }
 
 .panel-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 0.75rem;
   flex-wrap: wrap;
 }
 
 .panel-bar h3 {
   margin: 0;
-  font-size: 17px;
+  font-size: 1.0625rem;
 }
 
 .seg-small {
   display: inline-flex;
-  padding: 3px;
-  border-radius: 8px;
+  padding: 0.1875rem;
+  border-radius: 0.5rem;
   background: var(--surface-2);
 }
 
 .seg-small button {
-  height: 32px;
-  padding: 0 12px;
+  height: 2rem;
+  padding: 0 0.75rem;
   border: 0;
-  border-radius: 6px;
+  border-radius: 0.375rem;
   background: transparent;
   color: var(--muted);
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 600;
   cursor: pointer;
 }
@@ -511,34 +549,34 @@
 }
 
 .chart-note {
-  margin: 4px 0 0;
+  margin: 0.25rem 0 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 
 .legend {
   display: flex;
-  gap: 18px;
-  margin: 12px 0 4px;
+  gap: 1.125rem;
+  margin: 0.75rem 0 0.25rem;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 
 .legend span {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 0.375rem;
 }
 
 .sw-bar {
-  width: 10px;
-  height: 10px;
+  width: 0.625rem;
+  height: 0.625rem;
   border-radius: 2px;
   background: var(--series-bar);
 }
 
 .sw-line {
-  width: 16px;
+  width: 1rem;
   height: 2px;
   border-radius: 1px;
   background: var(--series-line);
@@ -546,7 +584,7 @@
 
 .chart {
   position: relative;
-  height: 300px;
+  height: 18.75rem;
 }
 
 .chart svg {
@@ -560,7 +598,7 @@
 
 .chart-scroll {
   position: absolute;
-  inset: 0 0 -14px; /* room under the dates for the scrollbar */
+  inset: 0 0 -0.875rem; /* room under the dates for the scrollbar */
   overflow: auto hidden;
   overscroll-behavior-x: contain;
   touch-action: manipulation; /* two quick taps open a day instead of zooming */
@@ -584,7 +622,7 @@
 
 .chart .axis text {
   fill: var(--muted);
-  font-size: 12px;
+  font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -594,7 +632,7 @@
 
 .chart .peak-label {
   fill: var(--text);
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -630,26 +668,26 @@
 .tooltip {
   position: absolute;
   z-index: 2;
-  min-width: 160px;
-  padding: 10px 12px;
+  min-width: 10rem;
+  padding: 0.625rem 0.75rem;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 0.5rem;
   background: var(--surface);
   box-shadow: var(--shadow);
-  font-size: 13px;
+  font-size: 0.8125rem;
   pointer-events: none;
 }
 
 .tooltip strong {
   display: block;
-  margin-bottom: 4px;
+  margin-bottom: 0.25rem;
 }
 
 .tooltip div {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 0.75rem;
   color: var(--muted);
 }
 
@@ -661,31 +699,31 @@
 
 .tooltip i {
   display: inline-block;
-  margin-right: 6px;
+  margin-right: 0.375rem;
   vertical-align: middle;
 }
 
 .note {
-  margin: 12px 0 0;
+  margin: 0.75rem 0 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 
 .tablewrap {
   overflow-x: auto;
-  margin-top: 12px;
+  margin-top: 0.75rem;
 }
 
 .table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 14px;
+  font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
 }
 
 .table th,
 .table td {
-  padding: 9px 12px;
+  padding: 0.5625rem 0.75rem;
   text-align: right;
   white-space: nowrap;
   border-bottom: 1px solid var(--border);
@@ -699,19 +737,19 @@
 .table th {
   color: var(--muted);
   font-weight: 600;
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 
 /* Header plus 8 rows of 38px; the rest scrolls inside. Row lines are inset shadows so
    rows stay exactly 38px at any zoom, where a 1px border can render fractional. */
 #per-week-table .tablewrap {
-  max-height: calc(38px * 9);
+  max-height: calc(2.375rem * 9);
   overflow-y: auto;
 }
 
 #per-week-table .table th,
 #per-week-table .table td {
-  line-height: 20px;
+  line-height: 1.25rem;
   border-bottom: 0;
   box-shadow: inset 0 -1px 0 var(--border);
 }
@@ -726,7 +764,7 @@
   background: var(--surface-2);
 }
 
-@media (max-width: 900px) {
+@media (max-width: 810px) {
   .tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -734,15 +772,15 @@
 
 @media (max-width: 640px) {
   .shelf {
-    margin-bottom: 32px;
+    margin-bottom: 2rem;
   }
 
   .shelf-head h2 {
-    font-size: 21px;
+    font-size: 1.3125rem;
   }
 
   .shelf-sub {
-    font-size: 14px;
+    font-size: 0.875rem;
   }
 
   .shelf-btn {
@@ -750,26 +788,26 @@
   }
 
   .shelf-track {
-    gap: 8px;
+    gap: 0.5rem;
     margin: 0 calc(var(--gutter) * -1);
-    padding: 0 var(--gutter) 10px;
+    padding: 0 var(--gutter) 0.625rem;
     scroll-padding: 0 var(--gutter);
   }
 
   .tile {
-    padding: 12px 14px;
+    padding: 0.75rem 0.875rem;
   }
 
   .tile-num {
-    font-size: 24px;
+    font-size: 1.5rem;
   }
 
   .panel {
-    padding: 14px;
+    padding: 0.875rem;
   }
 
   .chart {
-    height: 220px;
+    height: 13.75rem;
   }
 
   .timeline .shelf-head {
@@ -800,11 +838,11 @@
 :is(#view-shuffle, #view-onthisday) > .shelf-head {
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px 20px;
+  gap: 0.75rem 1.25rem;
 }
 
 #view-onthisday > .shelf-head {
-  margin-bottom: 24px;
+  margin-bottom: 1.5rem;
 }
 
 @media (min-width: 641px) {
@@ -814,7 +852,7 @@
 }
 
 /* Too narrow for one row: the line takes the first, and the slider ends the second. */
-@media (min-width: 641px) and (max-width: 1320px) {
+@media (min-width: 641px) and (max-width: 1188px) {
   :is(#view-shuffle, #view-onthisday) > .shelf-head > :first-child {
     flex-basis: 100%;
   }
@@ -827,7 +865,7 @@
 /* On a phone the months scroll sideways beside the order, and the slider has the row over the pictures. */
 @media (max-width: 640px) {
   :is(#view-shuffle, #view-onthisday) > .shelf-head {
-    gap: 12px 8px;
+    gap: 0.75rem 0.5rem;
   }
 
   #view-shuffle > .shelf-head {
@@ -846,7 +884,7 @@
   #view-onthisday > .shelf-head .size-slider {
     flex-basis: 100%;
     justify-content: flex-end;
-    margin-bottom: -12px;
+    margin-bottom: -0.75rem;
   }
 
   #view-onthisday > .shelf-head {
@@ -863,12 +901,12 @@
   }
 
   #view-onthisday > .shelf-head .shelf-controls .select select {
-    width: 128px;
+    width: 8rem;
   }
 }
 
 /* Heatmap (admin view) */
 /* As tall as the row of controls on Shuffle and On This Day, so the line sits where theirs do. */
 #view-heatmap > .shelf-head {
-  min-height: 40px;
+  min-height: 2.5rem;
 }

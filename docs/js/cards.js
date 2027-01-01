@@ -1,9 +1,9 @@
 // The cards works are shown on: the grid that draws only those near the screen, clips, and the shuffle animation.
-import { fmtLikes, kindLabel, linkFor, mediaUrl, pickSet, thumbUrl, VIDEO_EXTS } from "./state.js?v=20261231-23";
-import { badge, onScreen, openOnClick, phone, reduceMotion, topbar } from "./ui.js?v=20261231-23";
-import { makePick, setPick } from "./favorites.js?v=20261231-23";
+import { fmtLikes, kindLabel, linkFor, pickSet, thumbUrl, VIDEO_EXTS } from "./state.js?v=20270101-24";
+import { badge, onScreen, openOnClick, reduceMotion, scaled, topbar } from "./ui.js?v=20270101-24";
+import { makePick, setPick } from "./favorites.js?v=20270101-24";
 
-const CELL_RATIO = 1.25; // height / width of a grid cell
+const CELL_RATIO = 4 / 3; // height / width of a grid cell: the shape that crops the works least
 const OVERSCAN = 2; // rows rendered above and below the viewport
 
 // A card's open area: a link to the work, which opens in the viewer on a plain click.
@@ -50,6 +50,8 @@ export function cardLabel(it) {
 // Short clips play, muted and looping, on every card in sight. The video lies over the card's picture, which stays for
 // the viewer to fly from, and shows once it runs; where the browser won't play it, the picture remains.
 export const LOOP_UNDER = 16; // seconds, so clips of up to 15 play; longer clips show as pictures, also in Home's wall and the Museum
+// tools/card_clips.py makes a small silent copy of each for the cards; the viewer opens the original.
+const clipUrl = (it) => `clips/${encodeURIComponent(it.f)}.mp4`;
 const loopsOnCard = (it) => it.k === "anim" && VIDEO_EXTS.has(it.x) && it.s < LOOP_UNDER;
 // The badge of a clip that waits to be opened; one that plays on its card needs none.
 export const clipBadge = (it) => (it.k !== "anim" || (loopsOnCard(it) && !reduceMotion.matches) ? null : badge(it.x === "gif" ? "GIF" : "Video", true));
@@ -77,7 +79,7 @@ function addClip(img) {
 
 // Gives a card's picture the clip of the work it shows, or none; grid cards are reused for other works.
 export function setClip(img, it) {
-  const clip = loopsOnCard(it) ? mediaUrl(it) : "";
+  const clip = loopsOnCard(it) ? clipUrl(it) : "";
   if (clip === (img._clip || "")) return;
   img._clip = clip;
   cardClips.unobserve(img);
@@ -92,15 +94,14 @@ export function setClip(img, it) {
 }
 
 // `rowLimit` turns the rows a list fills into the rows shown; `onMeasure` hears how many works that leaves out.
-// With `rowHeight` the cards keep their pictures' shapes, in rows near that height that fill the width; without it they
-// are all alike.
+// `sizeSlider`, if any, scales the cards.
 // ---------- Virtualized grid ----------
 // Renders only the cards near the viewport, so thousands of works stay fast.
-export function makeVirtualGrid({ container, isActive, onOpen, rowLimit = (total) => total, onMeasure, rowHeight }) {
+export function makeVirtualGrid({ container, isActive, onOpen, rowLimit = (total) => total, onMeasure, sizeSlider }) {
   const cards = new Map(); // item index -> element
   const cardPool = [];
   let list = [];
-  let rows = []; // [{y, h, start, end, cells: [{x, w}]}]
+  let rows = []; // [{y, start, end}]
   let cols = 1;
   let cellW = 0;
   let cellH = 0;
@@ -111,9 +112,9 @@ export function makeVirtualGrid({ container, isActive, onOpen, rowLimit = (total
 
   function measure() {
     const width = container.clientWidth;
-    gap = width < 640 ? 8 : 12;
-    if (rowHeight) return measureShapes(width);
-    const minCell = width < 640 ? 150 : 210;
+    const narrow = width < scaled(640);
+    gap = scaled(narrow ? 8 : 12);
+    const minCell = (scaled(narrow ? 150 : 210) * (sizeSlider?.value ?? 100)) / 100;
     cols = Math.max(2, Math.floor((width + gap) / (minCell + gap)));
     cellW = (width - gap * (cols - 1)) / cols;
     cellH = Math.round(cellW * CELL_RATIO);
@@ -121,47 +122,11 @@ export function makeVirtualGrid({ container, isActive, onOpen, rowLimit = (total
     let y = 0;
     const shown = Math.min(list.length, rowLimit(Math.ceil(list.length / cols)) * cols);
     for (let i = 0; i < shown; i += cols) {
-      const end = Math.min(list.length, i + cols);
-      rows.push({ y, h: cellH, start: i, end, cells: Array.from({ length: end - i }, (_, k) => ({ x: k * (cellW + gap), w: cellW })) });
+      rows.push({ y, start: i, end: Math.min(list.length, i + cols) });
       y += cellH + gap;
     }
     container.style.height = Math.max(0, y - gap) + "px";
     onMeasure?.(list.length - shown);
-  }
-
-  function measureShapes(width) {
-    cellH = rowHeight();
-    const widest = Math.max(1, width / (cellH * 0.6)); // only shapes beyond this and half as wide as tall are cropped
-    const heightOf = (shapes) => (width - gap * (shapes.length - 1)) / shapes.reduce((sum, s) => sum + s, 0);
-    const filled = []; // [{h, shapes}]
-    let shapes = [];
-    const close = (h) => {
-      filled.push({ h, shapes });
-      shapes = [];
-    };
-    for (const it of list) {
-      const shape = Math.min(Math.max(it.w / it.h || 1, 0.5), widest);
-      // A row ends before this work when that leaves it nearer the height asked for than taking the work in would.
-      if (shapes.length && heightOf(shapes) * heightOf([...shapes, shape]) < cellH * cellH) close(heightOf(shapes));
-      shapes.push(shape);
-      if (heightOf(shapes) <= cellH) close(heightOf(shapes));
-    }
-    if (shapes.length) close(cellH); // the last row keeps its height and may end early
-    rows = [];
-    let y = 0;
-    let start = 0;
-    for (const { h, shapes } of filled.slice(0, rowLimit(filled.length))) {
-      let x = 0;
-      const cells = shapes.map((shape) => {
-        const cell = { x, w: shape * h };
-        x += cell.w + gap;
-        return cell;
-      });
-      rows.push({ y, h, start, end: (start += shapes.length), cells });
-      y += h + gap;
-    }
-    container.style.height = Math.max(0, y - gap) + "px";
-    onMeasure?.(list.length - start);
   }
 
   function makeCard() {
@@ -186,7 +151,7 @@ export function makeVirtualGrid({ container, isActive, onOpen, rowLimit = (total
     return node;
   }
 
-  function fillCard(node, index, { x, w }, { y, h }) {
+  function fillCard(node, index, x, y) {
     const it = list[index];
     node.dataset.index = index;
     const hit = node.firstChild;
@@ -211,8 +176,8 @@ export function makeVirtualGrid({ container, isActive, onOpen, rowLimit = (total
     if (waiting) badges.append(waiting);
     if (it.l) badges.append(badge("Lost tweet", false, "badge-lost"));
     if (it.z) badges.append(badge("X", false, "badge-hidden")); // owner's local view only (tools/serve.py)
-    node.style.width = w + "px";
-    node.style.height = h + "px";
+    node.style.width = cellW + "px";
+    node.style.height = cellH + "px";
     node.style.transform = `translate(${x}px, ${y}px)`;
   }
 
@@ -225,7 +190,7 @@ export function makeVirtualGrid({ container, isActive, onOpen, rowLimit = (total
     let hi = rows.length - 1;
     while (lo < hi) {
       const mid = (lo + hi) >> 1;
-      if (rows[mid].y + rows[mid].h < y) lo = mid + 1;
+      if (rows[mid].y + cellH < y) lo = mid + 1;
       else hi = mid;
     }
     return lo;
@@ -244,18 +209,18 @@ export function makeVirtualGrid({ container, isActive, onOpen, rowLimit = (total
     const wantCards = new Map();
     for (let r = firstRowAt(from); r < rows.length && rows[r].y <= to; r++) {
       const row = rows[r];
-      for (let i = row.start; i < row.end; i++) wantCards.set(i, [row.cells[i - row.start], row]);
+      for (let i = row.start; i < row.end; i++) wantCards.set(i, [(i - row.start) * (cellW + gap), row.y]);
     }
     for (const [k, n] of cards) if (!wantCards.has(k)) (n.remove(), cardPool.push(n), cards.delete(k));
     const frag = document.createDocumentFragment();
-    for (const [i, [cell, row]] of wantCards) {
+    for (const [i, [x, y]] of wantCards) {
       let n = cards.get(i);
       if (!n) {
         n = cardPool.pop() || makeCard();
         cards.set(i, n);
         frag.append(n);
       }
-      fillCard(n, i, cell, row);
+      fillCard(n, i, x, y);
     }
     container.append(frag);
   }
@@ -278,9 +243,9 @@ export function makeVirtualGrid({ container, isActive, onOpen, rowLimit = (total
   }
 
   function scrollToIndex(index) {
-    const row = rows.find((r) => index >= r.start && index < r.end) || { y: 0, h: 0 };
+    const row = rows.find((r) => index >= r.start && index < r.end) || { y: 0 };
     const y = pageTop() + row.y;
-    if (y < window.scrollY + 70 || y + row.h > window.scrollY + window.innerHeight) window.scrollTo({ top: y - 90 });
+    if (y < window.scrollY + scaled(70) || y + cellH > window.scrollY + window.innerHeight) window.scrollTo({ top: y - scaled(90) });
   }
 
   function focusIndex(index) {
@@ -293,7 +258,6 @@ export function makeVirtualGrid({ container, isActive, onOpen, rowLimit = (total
   const shows = (index) => rows.some((r) => index >= r.start && index < r.end);
   return { setData, schedule, relayout, scrollToIndex, focusIndex, shows };
 }
-export const artRowHeight = (slider) => ((phone.matches ? 170 : 220) * slider.value) / 100;
 
 // ---------- Card shuffles ----------
 // Shuffle's grid gathers, riffles and deals; Home's rows sweep into a stack at their middle and burst out to both

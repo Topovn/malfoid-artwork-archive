@@ -33,6 +33,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_malfoid_gallery import DATA, MAIN_SRC, added_ms, source_files  # noqa: E402
 from prune_originals import prunable_assets  # noqa: E402
 from build_malfoid_gallery import h_source_for  # noqa: E402
+from manifest import read_items  # noqa: E402
 from site_paths import full_manifest, hidden_files  # noqa: E402
 from upload_originals import LOCK, MAX_ASSET_BYTES  # noqa: E402
 
@@ -75,7 +76,7 @@ def scan(src: Path) -> dict:
     manifest = full_manifest()
     # A work also in the H folder counts as the H folder's, as in the build.
     files = {p.name: p for p, _, from_h in source_files(src, h_source_for(src)) if not from_h}
-    items = json.loads(manifest.read_text())["items"] if manifest.exists() else []
+    items = read_items(manifest) if manifest.exists() else []
     on_site = {it["f"] for it in items if not it.get("j")}
     uploaded = (set(json.loads(RELEASES.read_text())["assets"]) if RELEASES.exists() else set()) | hidden_files()
     too_big = {f for f, p in files.items() if p.stat().st_size > MAX_ASSET_BYTES}

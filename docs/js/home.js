@@ -1,17 +1,17 @@
 // Home: its shelves and the drifting wall.
 import {
   $, adminView, artistRank, artistStats, byAdded, COMIC_DUBBERS, fmtLikes, GEM_FILTERS, gemTweets, isVideo,
-  itemByFile, items, mediaUrl, newSeed, randomRank, thumbUrl, tweetLists, WORK_ORDERS,
-} from "./state.js?v=20261231-23";
+  itemByFile, items, newSeed, randomRank, thumbUrl, tweetLists, WORK_ORDERS,
+} from "./state.js?v=20270101-24";
 import {
-  burstRow, cardLabel, clipBadge, DEAL_EASE, dealing, LOOP_UNDER, makeHit, picturesReady, setArtistLink, setClip,
+  burstRow, cardLabel, clipBadge, DEAL_EASE, dealing, makeHit, picturesReady, setArtistLink, setClip,
   workHref,
-} from "./cards.js?v=20261231-23";
-import { reduceMotion } from "./ui.js?v=20261231-23";
-import { dateRange, setGallerySeed, showGallery } from "./gallery.js?v=20261231-23";
-import { openViewer } from "./viewer.js?v=20261231-23";
-import { makePick, picks, picksEditable, setPick } from "./favorites.js?v=20261231-23";
-import { postedDay } from "./dates.js?v=20261231-23";
+} from "./cards.js?v=20270101-24";
+import { openOnClick, reduceMotion } from "./ui.js?v=20270101-24";
+import { dateRange, setGallerySeed, showGallery } from "./gallery.js?v=20270101-24";
+import { openViewer } from "./viewer.js?v=20270101-24";
+import { makePick, picks, picksEditable, setPick } from "./favorites.js?v=20270101-24";
+import { postedDay } from "./dates.js?v=20270101-24";
 
 const FAME_SIZE = 50; // Hall of Fame: 50 works
 // Like-range shelves, one work per artist: at least the first number of likes and fewer than the second.
@@ -64,7 +64,7 @@ function seededShuffle(list, seed) {
 }
 
 // One entry per tweet: its first image, carrying the tweet's like count.
-export function homeTweets() {
+function homeTweets() {
   const byTweet = new Map();
   for (const it of items) {
     if (it.v == null || !it.t || isVideo(it)) continue; // Videos stay off the home shelves (My Personal Favorite excepted)
@@ -75,8 +75,12 @@ export function homeTweets() {
 }
 
 // Lost Gems and Overlooked Gems (admin view only): one shelf pool each, and the tweets behind their gallery filter.
-export function buildGems(tweets) {
-  if (!adminView) return;
+// Home and that filter both need them, whichever opens first.
+let gemsBuilt = false;
+export function needGems(tweets = null) {
+  if (!adminView || gemsBuilt) return;
+  gemsBuilt = true;
+  tweets ||= homeTweets();
   const settled = tweets.filter((it) => (!it.p || Date.now() - it.p >= SETTLE_MS) && !COMIC_DUBBERS.has(it._al));
   shelfPools.lostgems = lostGems(settled.filter((it) => !it.q));
   shelfPools.overlooked = settled.filter((it) => {
@@ -86,7 +90,19 @@ export function buildGems(tweets) {
   for (const k of Object.keys(GEM_FILTERS)) gemTweets[k] = new Set(shelfPools[k].map((it) => it.t));
 }
 
-export function buildShelves(tweets) {
+// Builds the page, the first time it opens.
+let homeBuilt = false;
+export function buildHome() {
+  homeBuilt = true;
+  const tweets = homeTweets();
+  needGems(tweets);
+  buildHomeWall();
+  renderPickShelf();
+  buildShelves(tweets);
+  easeShelvesIn();
+}
+
+function buildShelves(tweets) {
   shelves.fame = tweets
     .filter((it) => it.v != null)
     .sort((a, b) => b.v - a.v)
@@ -208,6 +224,7 @@ function drawPicks() {
 }
 
 export function renderPickShelf(keepScroll) {
+  if (!homeBuilt) return; // a heart changed on another page: Home reads the picks when it opens
   drawPicks();
   $("#my-pick").hidden = !shelves.pick.length && !picksEditable;
   renderShelf("pick", keepScroll);
@@ -216,13 +233,16 @@ export function renderPickShelf(keepScroll) {
 function renderShelf(name, keepScroll) {
   const track = $(`#${name}-track`);
   const list = shelves[name];
-  const scroll = track.scrollLeft;
-  track.replaceChildren();
-  // A glide still running would carry the new cards off the start; only dropping the track's box ends it.
-  track.style.display = "none";
-  void track.offsetWidth;
-  track.style.display = "";
-  track.scrollTo({ left: 0, behavior: "instant" });
+  let scroll = 0;
+  if (track.childElementCount) { // a first fill has nothing to scroll back, and skips the layouts this costs
+    scroll = track.scrollLeft;
+    track.replaceChildren();
+    // A glide still running would carry the new cards off the start; only dropping the track's box ends it.
+    track.style.display = "none";
+    void track.offsetWidth;
+    track.style.display = "";
+    track.scrollTo({ left: 0, behavior: "instant" });
+  }
   if (!list.length) {
     const p = document.createElement("p");
     p.className = "shelf-empty";
@@ -282,11 +302,22 @@ function renderShelf(name, keepScroll) {
   updateShelfButtons(track);
 }
 
+// The arrows of every shelf that changed update together before the next paint: all are measured first, since a
+// change between two measurements would lay the page out again.
+const shelvesToUpdate = new Set();
 function updateShelfButtons(track) {
-  const shelf = track.closest(".shelf");
-  const [prev, next] = shelf.querySelectorAll(".shelf-btn");
-  prev.disabled = track.scrollLeft <= 2;
-  next.disabled = track.scrollLeft + track.clientWidth >= track.scrollWidth - 2;
+  if (!shelvesToUpdate.size) {
+    requestAnimationFrame(() => {
+      const ends = [...shelvesToUpdate].map((t) => [t, t.scrollLeft <= 2, t.scrollLeft + t.clientWidth >= t.scrollWidth - 2]);
+      shelvesToUpdate.clear();
+      for (const [t, atStart, atEnd] of ends) {
+        const [prev, next] = t.closest(".shelf").querySelectorAll(".shelf-btn");
+        prev.disabled = atStart;
+        next.disabled = atEnd;
+      }
+    });
+  }
+  shelvesToUpdate.add(track);
 }
 
 $("#fame-link").addEventListener("click", (e) => {
@@ -339,14 +370,7 @@ $("#small-link").addEventListener("click", (e) => {
 
 for (const shelf of document.querySelectorAll(".shelf")) {
   const track = shelf.querySelector(".shelf-track");
-  let frame = 0;
-  track.addEventListener(
-    "scroll",
-    () => {
-      if (!frame) frame = requestAnimationFrame(() => ((frame = 0), updateShelfButtons(track)));
-    },
-    { passive: true }
-  );
+  track.addEventListener("scroll", () => updateShelfButtons(track), { passive: true });
   for (const btn of shelf.querySelectorAll(".shelf-btn")) {
     btn.addEventListener("click", () => track.scrollBy({ left: Number(btn.dataset.scroll) * track.clientWidth * 0.85 }));
   }
@@ -356,7 +380,7 @@ for (const shelf of document.querySelectorAll(".shelf")) {
 }
 
 // Each shelf's cards ease in the first time it scrolls into view.
-export function easeShelvesIn() {
+function easeShelvesIn() {
   if (reduceMotion.matches) return;
   const seen = new IntersectionObserver((entries) => {
     for (const { isIntersecting, target: track } of entries) {
@@ -383,34 +407,10 @@ const WALL_SIZE = 36;
 const WALL_ROW_MIN = 12; // a short row repeats its works to stay wider than the screen
 export const homeWall = $("#home-wall");
 
-// A clip starts as its picture. The playing video takes that place once it runs, so nothing blinks, and it stops
-// while out of sight. Where the browser won't play it, the picture stays.
-const wallClips = new IntersectionObserver((entries) => {
-  for (const { target, isIntersecting } of entries) {
-    if (target.tagName === "VIDEO") {
-      if (isIntersecting) target.play().catch(() => { });
-      else target.pause();
-    } else if (isIntersecting && !reduceMotion.matches) {
-      wallClips.unobserve(target);
-      startWallClip(target);
-    }
-  }
-});
+// The wall repeats works that the Gallery's My Favorite lists, so it takes clicks but no focus, which would scroll its rows.
+homeWall.addEventListener("mousedown", (e) => e.preventDefault());
 
-function startWallClip(img) {
-  const video = document.createElement("video");
-  video.muted = video.loop = video.playsInline = true;
-  video.poster = img.dataset.src;
-  video.style.aspectRatio = `${img.getAttribute("width")} / ${img.getAttribute("height")}`; // the picture's, so the row keeps its length
-  video.addEventListener("playing", () => {
-    img.replaceWith(video);
-    wallClips.observe(video);
-  }, { once: true });
-  video.src = img.dataset.clip;
-  video.play().catch(() => { });
-}
-
-export function buildHomeWall() {
+function buildHomeWall() {
   const byArtist = new Map();
   for (const it of seededShuffle(picks.map((f) => itemByFile.get(f)).filter(Boolean), newSeed())) {
     if (it.z || it.j || postedDay(it) < WALL_FROM || byArtist.has(it._al)) continue;
@@ -419,13 +419,21 @@ export function buildHomeWall() {
   const works = [...byArtist.values()].slice(0, WALL_SIZE);
   homeWall.classList.toggle("empty", works.length < 2);
   if (works.length < 2) return;
-  homeWall.replaceChildren(...[0, 1].map((r) => {
-    const own = works.filter((_, i) => i % 2 === r);
+  const rows = [0, 1].map((r) => works.filter((_, i) => i % 2 === r));
+  const list = rows.flat(); // the viewer steps along the top row, then the bottom one
+  tweetLists.add(list);
+  homeWall.replaceChildren(...rows.map((own) => {
     const row = document.createElement("div");
     row.className = "home-wall-row";
     const set = Array.from({ length: Math.ceil(WALL_ROW_MIN / own.length) }, () => own).flat();
     // Three copies: the row drifts by one of them and starts over unseen.
     row.append(...[...set, ...set, ...set].map((it) => {
+      const a = document.createElement("a");
+      a.className = "home-wall-work";
+      a.href = workHref(it);
+      a.tabIndex = -1;
+      a._item = it;
+      openOnClick(a, () => openViewer(list.indexOf(it), list, a));
       const img = document.createElement("img");
       img.alt = "";
       img.width = it.w;
@@ -433,8 +441,8 @@ export function buildHomeWall() {
       img.decoding = "async";
       img.style.aspectRatio = `${it.w} / ${it.h}`; // holds its place in the row before it loads
       img.dataset.src = thumbUrl(it);
-      if (it.k === "anim" && it.s < LOOP_UNDER) img.dataset.clip = mediaUrl(it);
-      return img;
+      a.append(img);
+      return a;
     }));
     return row;
   }));
@@ -453,7 +461,7 @@ export function buildHomeWall() {
     if (!onScreen.length || homeWall.classList.contains("ready")) return;
     Promise.allSettled(onScreen.map((img) => img.decode())).then(() => {
       homeWall.classList.add("ready");
-      for (const img of homeWall.querySelectorAll("img[data-clip]")) wallClips.observe(img);
+      for (const a of homeWall.querySelectorAll(".home-wall-work")) setClip(a.firstChild, a._item);
     });
   }, { root: homeWall, rootMargin: "0px 300px" });
   for (const img of homeWall.querySelectorAll("img")) near.observe(img);

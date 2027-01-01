@@ -2,10 +2,12 @@
 
 import re
 import tempfile
+import sys
 import unittest
 from pathlib import Path
 
-import stamp_assets as sa
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import stamp_assets as sa  # noqa: E402
 
 
 class SiteLinksTest(unittest.TestCase):

@@ -29,6 +29,7 @@ from PIL import Image, ImageOps
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from caches import read_cache, write_cache  # noqa: E402
+from manifest import pack, read_items, unpack  # noqa: E402
 from site_paths import DATA, HARVEST_ROOT, PUBLIC_SITE, manifest_path  # noqa: E402
 
 DECISIONS = DATA / "split_pictures.json"
@@ -177,11 +178,13 @@ def mark(items: list[dict], public: list[dict]) -> int:
 def update_manifests() -> int:
     """Apply the decisions to the manifests already built."""
     count = 0
-    public = json.loads(manifest_path().read_text())
+    public = read_items(manifest_path())
     for path in dict.fromkeys((manifest_path(), manifest_path(full=True))):
         if path.exists():
             manifest = json.loads(path.read_text())
-            count = mark(manifest["items"], public["items"])
+            items = unpack(manifest["items"])
+            count = mark(items, public)
+            manifest["items"] = pack(items)
             path.write_text(json.dumps(manifest, separators=(",", ":"), ensure_ascii=False))
     return count
 
@@ -193,7 +196,7 @@ def main() -> int:
     args = ap.parse_args()
 
     decisions = read_decisions()
-    found = {files[0]: files for files in find(json.loads(manifest_path().read_text())["items"], decisions)}
+    found = {files[0]: files for files in find(read_items(manifest_path()), decisions)}
     unknown = [f for f in args.join + args.apart if f not in found]
     if unknown:
         raise SystemExit(f"Not among the new finds: {', '.join(unknown)}")

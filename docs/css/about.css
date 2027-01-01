@@ -2,31 +2,31 @@
 .sites {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
+  gap: 1rem;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .sites-head {
-  margin: 0 0 14px;
-  font-size: 26px;
+  margin: 0 0 0.875rem;
+  font-size: 1.625rem;
   line-height: 1.2;
   letter-spacing: -0.01em;
 }
 
 .sites+.sites-head {
-  margin-top: 44px;
+  margin-top: 2.75rem;
 }
 
 .site {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 0.25rem;
   height: 100%;
-  padding: 10px;
+  padding: 0.625rem;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 0.75rem;
   background: var(--surface);
   color: var(--text);
   text-decoration: none;
@@ -46,8 +46,8 @@
   width: 100%;
   height: auto;
   aspect-ratio: 1200 / 630;
-  margin-bottom: 6px;
-  border-radius: 8px;
+  margin-bottom: 0.375rem;
+  border-radius: 0.5rem;
   object-fit: cover;
   background: var(--surface-2);
 }
@@ -56,25 +56,25 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 6px;
-  padding: 16px 24px;
+  gap: 0.375rem;
+  padding: 1rem 1.5rem;
 }
 
 .site-blank-name {
   color: var(--accent);
-  font-size: 28px;
+  font-size: 1.75rem;
   font-weight: 700;
   letter-spacing: -0.01em;
 }
 
 .site-blank-tagline {
   color: var(--text);
-  font-size: 15px;
+  font-size: 0.9375rem;
 }
 
 .site-title,
 .site-brief {
-  padding: 0 4px;
+  padding: 0 0.25rem;
 }
 
 .site-title::after {
@@ -83,14 +83,14 @@
 }
 
 .site-name {
-  font-size: 16px;
+  font-size: 1rem;
   font-weight: 600;
 }
 
 .site-by,
 .site-brief {
   color: var(--muted);
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 .site-brief {
@@ -104,8 +104,8 @@
 }
 
 .about h2 {
-  margin: 40px 0 10px;
-  font-size: 26px;
+  margin: 2.5rem 0 0.625rem;
+  font-size: 1.625rem;
   line-height: 1.2;
   letter-spacing: -0.01em;
 }
@@ -122,7 +122,7 @@
 }
 
 .about li+li {
-  margin-top: 6px;
+  margin-top: 0.375rem;
 }
 
 .about a {
@@ -130,23 +130,23 @@
 }
 
 .about code {
-  padding: 1px 5px;
-  border-radius: 4px;
+  padding: 1px 0.3125rem;
+  border-radius: 0.25rem;
   background: var(--surface-2);
   font-size: 0.9em;
 }
 
 .about h3 {
-  margin: 24px 0 8px;
-  font-size: 19px;
+  margin: 1.5rem 0 0.5rem;
+  font-size: 1.1875rem;
   line-height: 1.3;
 }
 
 .about-dev summary {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin: 40px 0 0;
+  gap: 0.625rem;
+  margin: 2.5rem 0 0;
   cursor: pointer;
   list-style: none;
 }
@@ -157,11 +157,11 @@
 
 .about-dev summary::after {
   content: "";
-  width: 8px;
-  height: 8px;
+  width: 0.5rem;
+  height: 0.5rem;
   border-right: 2px solid var(--muted);
   border-bottom: 2px solid var(--muted);
-  transform: translateY(-3px) rotate(45deg);
+  transform: translateY(-0.1875rem) rotate(45deg);
   transition: transform 0.15s;
 }
 
@@ -180,12 +180,12 @@
 .about .about-kofi {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  height: 40px;
-  margin: 0 0 10px;
-  padding: 0 18px 0 14px;
+  gap: 0.5rem;
+  height: 2.5rem;
+  margin: 0 0 0.625rem;
+  padding: 0 1.125rem 0 0.875rem;
   border: 1.5px solid color-mix(in srgb, var(--gold) 55%, transparent);
-  border-radius: 999px;
+  border-radius: 62.4375rem;
   color: var(--gold);
   font-weight: 600;
   text-decoration: none;
@@ -198,14 +198,14 @@
 }
 
 .about .about-kofi-note {
-  margin: 0 0 24px;
+  margin: 0 0 1.5rem;
   color: var(--muted);
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 .about-kofi svg {
-  width: 20px;
-  height: 20px;
+  width: 1.25rem;
+  height: 1.25rem;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.8;
@@ -220,9 +220,9 @@
 
 .about-facts div {
   display: grid;
-  grid-template-columns: 200px 1fr;
-  gap: 16px;
-  padding: 10px 0;
+  grid-template-columns: 12.5rem 1fr;
+  gap: 1rem;
+  padding: 0.625rem 0;
   border-bottom: 1px solid var(--border);
 }
 
@@ -235,17 +235,19 @@
   overflow-wrap: anywhere;
 }
 
-/* Others has four sites: one row of four, or two of two. */
-.sites-others {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+/* Others and Games have five sites each: one full row on wide screens. */
+@media (min-width: 991px) {
+  .sites-five {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
 }
 
-/* Books and Reddit share a row, their cards the size of Others'. */
+/* Books and Reddit share a row, their cards the size of Others' and Games'. */
 .sites-row {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 44px 16px;
-  margin-top: 44px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 2.75rem 1rem;
+  margin-top: 2.75rem;
 }
 
 /* Both blocks' cards are as tall as the row. */
@@ -266,15 +268,15 @@
   grid-template-columns: 100%;
 }
 
-@media (max-width: 1100px) {
-  .sites-others,
+@media (max-width: 990px) {
   .sites-row {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
-@media (max-width: 900px) {
-  .sites {
+@media (max-width: 810px) {
+  .sites,
+  .sites-row {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -282,16 +284,16 @@
 @media (max-width: 640px) {
   .sites {
     grid-template-columns: 100%;
-    gap: 10px;
+    gap: 0.625rem;
   }
 
   #partners-title {
-    margin-top: 16px;
+    margin-top: 1rem;
   }
 
   .sites-row {
     display: block;
-    margin-top: 28px;
+    margin-top: 1.75rem;
   }
 
   .sites-books .sites {
@@ -299,20 +301,20 @@
   }
 
   .sites-books + div {
-    margin-top: 28px;
+    margin-top: 1.75rem;
   }
 
   .sites + .sites-head {
-    margin-top: 28px;
+    margin-top: 1.75rem;
   }
 
   /* A row per site: its picture, then its name over its line. */
   .site {
     display: grid;
-    grid-template-columns: 124px minmax(0, 1fr);
+    grid-template-columns: 7.75rem minmax(0, 1fr);
     grid-template-rows: auto 1fr;
-    gap: 2px 10px;
-    padding: 8px;
+    gap: 2px 0.625rem;
+    padding: 0.5rem;
   }
 
   .site img,
@@ -320,15 +322,15 @@
     grid-row: 1 / 3;
     align-self: center;
     margin: 0;
-    border-radius: 6px;
+    border-radius: 0.375rem;
   }
 
   .site-blank {
-    padding: 8px;
+    padding: 0.5rem;
   }
 
   .site-blank-name {
-    font-size: 18px;
+    font-size: 1.125rem;
   }
 
   .site-blank-tagline {
@@ -346,15 +348,15 @@
   }
 
   .site-brief {
-    font-size: 13px;
+    font-size: 0.8125rem;
   }
 
   .sites-head {
-    font-size: 21px;
+    font-size: 1.3125rem;
   }
 
   .about h2 {
-    font-size: 21px;
+    font-size: 1.3125rem;
   }
 
   .about-facts div {

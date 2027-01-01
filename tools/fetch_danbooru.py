@@ -44,6 +44,7 @@ from PIL import Image, ImageOps
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from tls import SSL_CONTEXT  # noqa: E402
+from manifest import read_items  # noqa: E402
 from site_paths import H_SRC, full_manifest  # noqa: E402
 from caches import read_cache, write_cache  # noqa: E402
 
@@ -218,7 +219,7 @@ def main() -> int:
     works: dict[str, tuple[dict, Path]] = {}
     manifest = full_manifest()
     if manifest.exists():
-        for it in json.loads(manifest.read_text())["items"]:
+        for it in read_items(manifest):
             if not it.get("j") or H_SRC:
                 works[it["f"]] = (it, source_path(it))
     files = {f: e for f, e in files.items() if f in works}  # works gone from the folders

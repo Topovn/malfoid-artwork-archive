@@ -1,5 +1,5 @@
 // The lines beside the site's name.
-import { $, resolveHandle, state } from "./state.js?v=20261231-23";
+import { $, resolveHandle, state } from "./state.js?v=20270101-24";
 
 // The site icon's speech bubble. These artists' gallery pages and the Museum have their own line; everywhere else shows the usual one.
 const ARTIST_QUOTES = {
@@ -36,21 +36,19 @@ export function renderQuote() {
     void tip.offsetWidth;
     tip.style.transition = "";
   }
-  if (artist && firstQuote(artist)) {
-    tip.classList.add("is-open");
-    quoteTimer = setTimeout(() => tip.classList.remove("is-open"), QUOTE_MS);
-  }
+  if (artist && firstQuote(artist)) openQuote();
 }
 
-// A click or tap on the icon opens the bubble the same way; it leads nowhere.
-$(".brand").addEventListener("click", () => {
+// The bubble opens for a while each time the site loads (main.js), and on a click or tap on the icon, which leads nowhere.
+export function openQuote() {
   clearTimeout(quoteTimer);
   const tip = $(".brand-tip");
   tip.classList.add("is-open");
   quoteTimer = setTimeout(() => tip.classList.remove("is-open"), QUOTE_MS);
-});
+}
+$(".brand").addEventListener("click", openQuote);
 
-// An artist's line opens by itself the first time their page shows in the browser tab's visit; after that, on hover.
+// An artist's line opens by itself the first time their page shows in the browser tab's visit; after that, as the others do.
 const quotesShown = new Set();
 function firstQuote(artist) {
   const key = `quote-shown-${artist}`;

@@ -15,7 +15,7 @@
 
 .viewer[open] {
   display: grid;
-  grid-template: "stage head" auto "stage info" minmax(0, 1fr) / minmax(0, 1fr) 340px;
+  grid-template: "stage head" auto "stage info" minmax(0, 1fr) / minmax(0, 1fr) 21.25rem;
 }
 
 /* The full-screen view: the picture alone, edge to edge. */
@@ -71,7 +71,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 24px 72px;
+  padding: 1.5rem 4.5rem;
   touch-action: none;
   /* the viewer handles swipes and pinches itself */
   overflow-x: clip;
@@ -116,14 +116,14 @@
 .viewer-nav {
   position: absolute;
   top: 50%;
-  width: 48px;
-  height: 72px;
-  margin-top: -36px;
+  width: 3rem;
+  height: 4.5rem;
+  margin-top: -2.25rem;
   border: 0;
-  border-radius: 8px;
+  border-radius: 0.5rem;
   background: rgb(255 255 255 / 8%);
   color: #fff;
-  font-size: 34px;
+  font-size: 2.125rem;
   line-height: 1;
   cursor: pointer;
 }
@@ -132,7 +132,7 @@
 .viewer-nav::before {
   content: "";
   position: absolute;
-  inset: -64px -12px;
+  inset: -4rem -0.75rem;
 }
 
 .viewer-nav:disabled::before {
@@ -155,11 +155,11 @@
 }
 
 .viewer-nav.prev {
-  left: 12px;
+  left: 0.75rem;
 }
 
 .viewer-nav.next {
-  right: 12px;
+  right: 0.75rem;
 }
 
 /* A bare comic page: the picture, its arrows and page dots, and a close button where the details would be. */
@@ -183,16 +183,16 @@
 
 /* Page dots under the picture for a tweet with more than one image. */
 .viewer:not(.immersive) .paged .viewer-media {
-  padding-bottom: 44px;
+  padding-bottom: 2.75rem;
 }
 
 .viewer-pages {
   position: absolute;
-  bottom: 14px;
+  bottom: 0.875rem;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
-  gap: 8px;
+  gap: 0.5rem;
   pointer-events: none;
   opacity: calc(1 - var(--dismiss, 0) * 5);
 }
@@ -212,9 +212,9 @@
 .viewer-page::before {
   content: "";
   display: block;
-  width: 8px;
-  height: 8px;
-  border-radius: 4px;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 0.25rem;
   background: rgb(255 255 255 / 32%);
   transition: width 0.15s ease, background-color 0.15s;
 }
@@ -226,18 +226,18 @@
 /* With a mouse the dots are buttons: padding makes each an easy target, and the one under the pointer widens. */
 @media (hover: hover) and (pointer: fine) {
   .viewer-pages {
-    margin-bottom: -8px; /* the padding below the dots, so they sit where they would without it */
+    margin-bottom: -0.5rem; /* the padding below the dots, so they sit where they would without it */
     gap: 0;
     pointer-events: auto;
   }
 
   .viewer-page {
-    padding: 8px 6px;
+    padding: 0.5rem 0.375rem;
     cursor: pointer;
   }
 
   .viewer-page:hover::before {
-    width: 20px;
+    width: 1.25rem;
     background: rgb(255 255 255 / 62%);
   }
 
@@ -248,7 +248,7 @@
   .viewer-page:focus-visible {
     outline: 2px solid #fff;
     outline-offset: -2px;
-    border-radius: 8px;
+    border-radius: 0.5rem;
   }
 }
 
@@ -256,14 +256,14 @@
 .viewer-head {
   grid-area: head;
   position: relative;
-  padding: 56px 24px 0;
+  padding: 3.5rem 1.5rem 0;
   background: #151917;
   border-left: 1px solid #262c29;
 }
 
 .viewer-info {
   grid-area: info;
-  padding: 0 24px 24px;
+  padding: 0 1.5rem 1.5rem;
   background: #151917;
   border-left: 1px solid #262c29;
   overflow-y: auto;
@@ -271,15 +271,15 @@
 
 .viewer-close {
   position: absolute;
-  top: 12px;
-  right: 12px;
-  width: 36px;
-  height: 36px;
+  top: 0.75rem;
+  right: 0.75rem;
+  width: 2.25rem;
+  height: 2.25rem;
   border: 0;
-  border-radius: 8px;
+  border-radius: 0.5rem;
   background: transparent;
   color: #c9d0cc;
-  font-size: 16px;
+  font-size: 1rem;
   cursor: pointer;
 }
 
@@ -289,15 +289,15 @@
 }
 
 .viewer-image-no {
-  margin: 4px 0 0;
+  margin: 0.25rem 0 0;
   color: #8e9893;
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-variant-numeric: tabular-nums;
 }
 
 .viewer-artist {
   display: block;
-  font-size: 22px;
+  font-size: 1.375rem;
   font-weight: 700;
   text-decoration: none;
   word-break: break-all;
@@ -310,13 +310,13 @@
 .viewer-link {
   display: inline-flex;
   align-items: center;
-  height: 28px;
-  margin-top: 10px;
-  padding: 0 12px;
-  border-radius: 999px;
+  height: 1.75rem;
+  margin-top: 0.625rem;
+  padding: 0 0.75rem;
+  border-radius: 62.4375rem;
   background: #262c29;
   color: #fff;
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
   text-decoration: none;
   transition: background 0.15s;
@@ -334,8 +334,8 @@
 .viewer-tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin: 12px 0 0;
+  gap: 0.375rem;
+  margin: 0.75rem 0 0;
 }
 
 .viewer-tags .badge {
@@ -359,7 +359,7 @@
   background: transparent;
   color: #8e9893;
   font: inherit;
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   cursor: pointer;
@@ -383,22 +383,22 @@
 }
 
 .viewer-lost {
-  margin: 14px 0 0;
-  padding: 10px 12px;
-  border-radius: 8px;
+  margin: 0.875rem 0 0;
+  padding: 0.625rem 0.75rem;
+  border-radius: 0.5rem;
   background: #3a2c14;
   color: #f3cf8f;
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 .viewer-post {
-  margin: 16px 0 0;
+  margin: 1rem 0 0;
 }
 
 .viewer-text {
   margin: 0;
   color: #e8ece9;
-  font-size: 15px;
+  font-size: 0.9375rem;
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -428,13 +428,13 @@
 }
 
 .viewer-text-more {
-  margin: 6px 0 0;
+  margin: 0.375rem 0 0;
   padding: 0;
   border: 0;
   background: none;
   color: #8e9893;
   font: inherit;
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
   cursor: pointer;
 }
@@ -450,22 +450,22 @@
 }
 
 .viewer-translation {
-  margin: 16px 0 0;
-  padding-left: 12px;
+  margin: 1rem 0 0;
+  padding-left: 0.75rem;
   border-left: 2px solid var(--accent);
 }
 
 .viewer-translation h3 {
-  margin: 0 0 4px;
+  margin: 0 0 0.25rem;
   color: #8e9893;
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
 }
 
 .viewer-translation p {
   margin: 0;
   color: #e8ece9;
-  font-size: 14px;
+  font-size: 0.875rem;
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -474,9 +474,9 @@
 .viewer-meta {
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: 8px 16px;
-  margin: 20px 0;
-  font-size: 14px;
+  gap: 0.5rem 1rem;
+  margin: 1.25rem 0;
+  font-size: 0.875rem;
 }
 
 .viewer-meta dt {
@@ -500,23 +500,23 @@
 .viewer-actions {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 0.5rem;
 }
 
 /* The work's tags under the buttons, folded by default; each one searches the Gallery for it. */
 .viewer-tag-toggle {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 0.375rem;
   width: 100%;
-  margin-top: 22px;
-  padding: 16px 0 0;
+  margin-top: 1.375rem;
+  padding: 1rem 0 0;
   border: 0;
   border-top: 1px solid rgb(255 255 255 / 8%);
   background: none;
   color: #8e9893;
   font: inherit;
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
   text-align: left;
   cursor: pointer;
@@ -538,8 +538,8 @@
 }
 
 .viewer-tag-toggle svg {
-  width: 14px;
-  height: 14px;
+  width: 0.875rem;
+  height: 0.875rem;
   fill: none;
   stroke: currentColor;
   stroke-width: 2;
@@ -553,13 +553,13 @@
 }
 
 .viewer-tag-groups {
-  margin-top: 12px;
+  margin-top: 0.75rem;
 }
 
 .viewer-tag-groups h3 {
-  margin: 14px 0 6px;
+  margin: 0.875rem 0 0.375rem;
   color: #8e9893;
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
 }
 
@@ -570,28 +570,28 @@
 .viewer-tag-groups ul {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 0.375rem;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .viewer-tag-groups button {
-  min-height: 28px;
-  padding: 0 10px;
+  min-height: 1.75rem;
+  padding: 0 0.625rem;
   border: 0;
-  border-radius: 999px;
+  border-radius: 62.4375rem;
   background: #262c29;
   color: #e8ece9;
   font: inherit;
-  font-size: 13px;
+  font-size: 0.8125rem;
   cursor: pointer;
 }
 
 .viewer-tag-groups .tag-score {
-  margin-left: 6px;
+  margin-left: 0.375rem;
   color: #8e9893;
-  font-size: 12px;
+  font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -615,14 +615,14 @@
 }
 
 .viewer-note {
-  margin: 16px 0 0;
+  margin: 1rem 0 0;
   color: #8e9893;
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
-@media (max-width: 900px) {
+@media (max-width: 810px) {
 
   .viewer:not(.immersive, .bare)[open] {
-    grid-template: "head" 56px "stage" minmax(0, 1fr) "info" auto / minmax(0, 1fr);
+    grid-template: "head" 3.5rem "stage" minmax(0, 1fr) "info" auto / minmax(0, 1fr);
   }
 
   /* One height with or without an image number, so the picture keeps its place from work to work. */
@@ -630,7 +630,7 @@
     display: flex;
     flex-direction: column;
     justify-content: center;
-    padding: 0 60px 0 16px;
+    padding: 0 3.75rem 0 1rem;
     border-left: 0;
     border-bottom: 1px solid #262c29;
   }
@@ -643,7 +643,7 @@
     align-self: flex-start;
     max-width: 100%;
     overflow: hidden;
-    font-size: 17px;
+    font-size: 1.0625rem;
     line-height: 1.3;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -659,22 +659,22 @@
   }
 
   .viewer-media {
-    padding: 8px;
+    padding: 0.5rem;
   }
 
   .viewer:not(.immersive) .paged .viewer-media {
-    padding-bottom: 30px;
+    padding-bottom: 1.875rem;
   }
 
   .viewer-pages {
-    bottom: 11px;
+    bottom: 0.6875rem;
   }
 
   .viewer-nav {
-    width: 36px;
-    height: 56px;
-    margin-top: -28px;
-    font-size: 26px;
+    width: 2.25rem;
+    height: 3.5rem;
+    margin-top: -1.75rem;
+    font-size: 1.625rem;
     background: rgb(0 0 0 / 45%);
   }
 
@@ -693,18 +693,18 @@
 
   /* the arrows sit over the picture here, where swipes need the room */
   .viewer-nav.prev {
-    left: 6px;
+    left: 0.375rem;
   }
 
   .viewer-nav.next {
-    right: 6px;
+    right: 0.375rem;
   }
 
   .viewer-info {
     display: flex;
     flex-direction: column;
     max-height: 42dvh;
-    padding: 14px 16px 16px;
+    padding: 0.875rem 1rem 1rem;
     border-left: 0;
     border-top: 1px solid #262c29;
   }
@@ -715,10 +715,10 @@
 
   /* a pill, not a full-width bar, in the column */
   .viewer-close {
-    top: 8px;
-    right: 8px;
-    width: 40px;
-    height: 40px;
+    top: 0.5rem;
+    right: 0.5rem;
+    width: 2.5rem;
+    height: 2.5rem;
   }
 
   /* over the picture itself */
@@ -726,10 +726,10 @@
     z-index: 2;
     border-radius: 50%;
     background: rgb(0 0 0 / 40%);
-    -webkit-backdrop-filter: blur(8px);
-    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(0.5rem);
+    backdrop-filter: blur(0.5rem);
     color: #fff;
-    font-size: 14px;
+    font-size: 0.875rem;
   }
 
   /* The actions come first, in one row of short labels, right under the picture. */
@@ -737,23 +737,23 @@
     order: -1;
     flex-direction: row;
     flex-wrap: wrap;
-    gap: 8px;
-    margin-bottom: 14px;
+    gap: 0.5rem;
+    margin-bottom: 0.875rem;
   }
 
   /* a second row only on the smallest phones */
   .viewer-actions .btn {
     flex: 1 0 auto;
-    height: 40px;
-    padding: 0 8px;
-    font-size: 14px;
+    height: 2.5rem;
+    padding: 0 0.5rem;
+    font-size: 0.875rem;
     white-space: nowrap;
   }
 
   .viewer-actions .btn-pick,
   .viewer-actions .btn-download,
   .viewer-actions .btn-share:not(.copied) {
-    flex: 0 0 40px;
+    flex: 0 0 2.5rem;
     padding: 0;
   }
 
@@ -782,7 +782,7 @@
   }
 
   .viewer-meta {
-    margin: 14px 0 0;
+    margin: 0.875rem 0 0;
   }
 
   .viewer-meta:not(.expanded) .meta-extra {
@@ -792,13 +792,13 @@
   .viewer-meta-toggle {
     display: block;
     align-self: flex-start;
-    margin: 8px 0 0;
+    margin: 0.5rem 0 0;
     padding: 0;
     border: 0;
     background: none;
     color: #8e9893;
     font: inherit;
-    font-size: 13px;
+    font-size: 0.8125rem;
     font-weight: 600;
     cursor: pointer;
   }
@@ -818,7 +818,7 @@
   }
 
   .viewer-post {
-    margin-top: 14px;
+    margin-top: 0.875rem;
   }
 
   .viewer-text.clamped {

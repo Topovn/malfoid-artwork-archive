@@ -3,23 +3,24 @@ import {
   $, artistStats, booruArtistUrl, CONFIG, el, fmtDate, fmtLikes, itemByFile, kindLabel, linkFor, localMedia,
   mediaUrl, numberFmt, pickSet, pieceOf, plural, profileUrl, RATING_NAMES, releaseBase, resolveHandle, state,
   thumbUrl, tweetLists, tweetPages, VIDEO_EXTS, wholes,
-} from "./state.js?v=20261231-23";
-import { workHref } from "./cards.js?v=20261231-23";
-import { badge, onScreen, reduceMotion } from "./ui.js?v=20261231-23";
+} from "./state.js?v=20270101-24";
+import { workHref } from "./cards.js?v=20270101-24";
+import { badge, onScreen, reduceMotion } from "./ui.js?v=20270101-24";
 import {
   applyFilters, galleryCards, grid, pageStart, perPage, renderPage, showGallery,
-} from "./gallery.js?v=20261231-23";
-import { shuffleGrid, shuffleList } from "./shuffle.js?v=20261231-23";
-import { dayList, daySlot } from "./onthisday.js?v=20261231-23";
-import { focusTimelineCard, tlView } from "./timeline.js?v=20261231-23";
-import { TAGS } from "./owner.js?v=20261231-23";
-import { syncControls, writeUrl } from "./views.js?v=20261231-23";
-import { placeGrid, placeList } from "./heatmap.js?v=20261231-23";
-import { needTags, tagGroups, tagList } from "./tags.js?v=20261231-23";
-import { picksEditable, togglePick } from "./favorites.js?v=20261231-23";
-import { needTexts, renderPostText } from "./texts.js?v=20261231-23";
-import { resetGestures, setSuppressClick, slideStep, suppressClick, tapTimer } from "./viewer-touch.js?v=20261231-23";
-import { museum, museumList, placeMuseumSpot } from "./museum.js?v=20261231-23";
+} from "./gallery.js?v=20270101-24";
+import { homeWall } from "./home.js?v=20270101-24";
+import { shuffleGrid, shuffleList } from "./shuffle.js?v=20270101-24";
+import { dayList, daySlot } from "./onthisday.js?v=20270101-24";
+import { focusTimelineCard, tlView } from "./timeline.js?v=20270101-24";
+import { TAGS } from "./owner.js?v=20270101-24";
+import { syncControls, writeUrl } from "./views.js?v=20270101-24";
+import { placeGrid, placeList } from "./heatmap.js?v=20270101-24";
+import { needTags, tagGroups, tagList } from "./tags.js?v=20270101-24";
+import { picksEditable, togglePick } from "./favorites.js?v=20270101-24";
+import { needTexts, renderPostText } from "./texts.js?v=20270101-24";
+import { resetGestures, setSuppressClick, slideStep, suppressClick, tapTimer } from "./viewer-touch.js?v=20270101-24";
+import { museum, museumList, placeMuseumSpot } from "./museum.js?v=20270101-24";
 
 const danbooruUrl = (it) => (Number.isInteger(it.b) && it.b > 0 ? `https://danbooru.donmai.us/posts/${it.b}` : "");
 export let viewerList = [];
@@ -168,12 +169,16 @@ function containRect(r, [nw, nh]) {
   return new DOMRect(r.left + (r.width - nw * s) / 2, r.top + (r.height - nh * s) / 2, nw * s, nh * s);
 }
 
+const onWall = (from) => homeWall.contains(from);
+
 // A card picture on screen showing this work, ready to fly to or from.
-function cardPicture(it, img = null) {
+function cardPicture(it, img = null, from = null) {
   const srcs = it.e ? [it.e.thumb, it.e.full] : [thumbUrl(it)];
   const fits = (n) => (n._item === it || srcs.includes(n.getAttribute("src"))) && n.complete && n.naturalWidth && onScreen(n.getBoundingClientRect());
   if (img) return fits(img) ? img : null;
-  return [...document.querySelectorAll("main img")].find(fits) || null; // the Museum's stand-in names its work itself
+  // Back to Home's wall from a work opened there, else to the page's own cards; the Museum's stand-in names its work itself.
+  const cards = (onWall(from) ? homeWall : $("#main")).querySelectorAll("img");
+  return [...cards].find(fits) || null;
 }
 
 // The card's rounded corners, which clip its picture from a parent.
@@ -240,6 +245,7 @@ el.viewer.addEventListener("cancel", noteClosingPicture); // Esc closes the dial
 
 function flyClose() {
   const c = closingPicture;
+  const from = viewerReturnFocus; // cleared before the picture lands
   closingPicture = null;
   if (!c || !onScreen(c.rect)) return;
   const veil = document.createElement("div");
@@ -250,7 +256,7 @@ function flyClose() {
   document.body.append(veil, f);
   // Two frames on, the page has scrolled to the work and drawn its card.
   requestAnimationFrame(() => requestAnimationFrame(() => {
-    const card = cardPicture(c.it);
+    const card = cardPicture(c.it, null, from);
     const timing = { duration: FLY_MS, easing: FLY_EASE };
     veil.animate({ opacity: [1, 0] }, { ...timing, fill: "forwards" });
     let move;
@@ -311,7 +317,7 @@ el.viewer.addEventListener("close", () => {
     g.scrollToIndex(local);
     g.schedule();
     requestAnimationFrame(() => g.focusIndex(local));
-  } else if (viewerReturnFocus && viewerReturnFocus.isConnected) {
+  } else if (viewerReturnFocus?.isConnected && !onWall(viewerReturnFocus)) {
     viewerReturnFocus.focus({ preventScroll: true });
   }
   viewerReturnFocus = null;

@@ -1,9 +1,9 @@
 // My Personal Favorite: the hearts on cards.
-import { el, pickSet, setPickSet, state, visitorView } from "./state.js?v=20261231-23";
-import { cardLabel } from "./cards.js?v=20261231-23";
-import { renderPickShelf } from "./home.js?v=20261231-23";
-import { applyFilters } from "./gallery.js?v=20261231-23";
-import { renderViewerPick, viewerIndex, viewerList } from "./viewer.js?v=20261231-23";
+import { el, pickSet, setPickSet, state, visitorView } from "./state.js?v=20270101-24";
+import { cardLabel } from "./cards.js?v=20270101-24";
+import { renderPickShelf } from "./home.js?v=20270101-24";
+import { applyFilters } from "./gallery.js?v=20270101-24";
+import { renderViewerPick, viewerIndex, viewerList } from "./viewer.js?v=20270101-24";
 
 // The list lives in data/picks.json. It can only be changed through tools/serve.py, the owner's
 // local server, which marks data/picks.json with an X-Malfoid-Edit header and accepts PUT /api/picks.

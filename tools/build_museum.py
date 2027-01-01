@@ -34,12 +34,14 @@ from PIL import Image, ImageOps
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_malfoid_gallery import ANIMATED_EXTS, LOST_DIR, MAIN_SRC, VIDEO_EXTS, video_frame, video_seconds  # noqa: E402
+from manifest import read_items  # noqa: E402
 from site_paths import FULL_SITE, PUBLIC_SITE  # noqa: E402
 
 MIN_LIKES = 100_000
 LEFT_OUT = {"qiandaiyiyu", "yosio_re", "yujacha24", "zirraunlimited"}  # lowercase handles the owner keeps off the walls
-FRAMES = {"kurenaizv2": 5, "masoq095": 2, "vanillanighttt": 2}  # lowercase handle -> how many works the owner hangs; one for everyone else
+FRAMES = {"kurenaizv2": 6, "masoq095": 5, "vanillanighttt": 2, "yunayuispink": 2}  # lowercase handle -> how many works the owner hangs; one for everyone else
 # Hung picture -> pictures of the artist's other posts the owner adds to its pages, after those of its own post.
+# They get no frame of their own.
 MORE_PAGES = {"yunayuispink-2106879066737627403-01.png": ["yunayuispink-2107018089489719625-01.png"]}
 # Picture that earned a frame -> the pictures of a corrected repost that hang there, the first on the wall and the others as
 # its only pages. The frame keeps its place by the first post's likes.
@@ -61,11 +63,12 @@ def museum_works(items: list[dict], stand_ins: dict[str, list[str]] = STAND_INS)
 
     A tweet stands for its first image, or for the one in STAND_INS while that is on the site.
     """
+    paged = {f for more in MORE_PAGES.values() for f in more}
     tweets: dict[str, dict] = {}
     for it in items:
         if (it.get("v") or 0) < MIN_LIKES or not it["t"] or it.get("j") or it.get("l"):
             continue
-        if it.get("s", 0) >= LONG_VIDEO or it["a"].lower() in LEFT_OUT:
+        if it.get("s", 0) >= LONG_VIDEO or it["a"].lower() in LEFT_OUT or it["f"] in paged:
             continue
         if it["t"] not in tweets or it["i"] < tweets[it["t"]]["i"]:
             tweets[it["t"]] = it
@@ -170,12 +173,8 @@ def write_list(site: Path, works: list[str], loops: list[str], pages: dict[str, 
     (site / "data" / "museum.json").write_text(json.dumps({"works": works, "loops": loops, "cuts": cuts, "pages": pages}, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
-def read_items(site: Path) -> list[dict]:
-    return json.loads((site / "data" / "manifest.json").read_text(encoding="utf-8"))["items"]
-
-
 def main() -> int:
-    items = read_items(PUBLIC_SITE)
+    items = read_items(PUBLIC_SITE / "data" / "manifest.json")
     public = museum_works(items)
     pages = museum_pages(items, public)
     shown = [*public, *(f for more in pages.values() for f in more)]
@@ -183,7 +182,7 @@ def main() -> int:
     write_list(PUBLIC_SITE, public, loops, pages)
     print(f"Hung {len(public)} works in the Museum, {len(pages)} of them with more pages.")
     if (FULL_SITE / "data" / "manifest.json").exists():
-        items = read_items(FULL_SITE)
+        items = read_items(FULL_SITE / "data" / "manifest.json")
         full = museum_works(items)
         pages = museum_pages(items, full)
         extra = [f for f in [*full, *(f for more in pages.values() for f in more)] if f not in set(shown)]
