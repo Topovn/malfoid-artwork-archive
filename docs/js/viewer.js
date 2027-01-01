@@ -3,24 +3,24 @@ import {
   $, artistStats, booruArtistUrl, CONFIG, el, fmtDate, fmtLikes, itemByFile, kindLabel, linkFor, localMedia,
   mediaUrl, numberFmt, pickSet, pieceOf, plural, profileUrl, RATING_NAMES, releaseBase, resolveHandle, state,
   thumbUrl, tweetLists, tweetPages, VIDEO_EXTS, wholes,
-} from "./state.js?v=20270101-24";
-import { workHref } from "./cards.js?v=20270101-24";
-import { badge, onScreen, reduceMotion } from "./ui.js?v=20270101-24";
+} from "./state.js?v=20270101-50";
+import { workHref } from "./cards.js?v=20270101-50";
+import { badge, onScreen, reduceMotion } from "./ui.js?v=20270101-50";
 import {
   applyFilters, galleryCards, grid, pageStart, perPage, renderPage, showGallery,
-} from "./gallery.js?v=20270101-24";
-import { homeWall } from "./home.js?v=20270101-24";
-import { shuffleGrid, shuffleList } from "./shuffle.js?v=20270101-24";
-import { dayList, daySlot } from "./onthisday.js?v=20270101-24";
-import { focusTimelineCard, tlView } from "./timeline.js?v=20270101-24";
-import { TAGS } from "./owner.js?v=20270101-24";
-import { syncControls, writeUrl } from "./views.js?v=20270101-24";
-import { placeGrid, placeList } from "./heatmap.js?v=20270101-24";
-import { needTags, tagGroups, tagList } from "./tags.js?v=20270101-24";
-import { picksEditable, togglePick } from "./favorites.js?v=20270101-24";
-import { needTexts, renderPostText } from "./texts.js?v=20270101-24";
-import { resetGestures, setSuppressClick, slideStep, suppressClick, tapTimer } from "./viewer-touch.js?v=20270101-24";
-import { museum, museumList, placeMuseumSpot } from "./museum.js?v=20270101-24";
+} from "./gallery.js?v=20270101-50";
+import { homeWall } from "./home.js?v=20270101-50";
+import { shuffleGrid, shuffleList } from "./shuffle.js?v=20270101-50";
+import { dayList, daySlot } from "./onthisday.js?v=20270101-50";
+import { focusTimelineCard, tlView } from "./timeline.js?v=20270101-50";
+import { TAGS } from "./owner.js?v=20270101-50";
+import { syncControls, writeUrl } from "./views.js?v=20270101-50";
+import { placeGrid, placeList } from "./heatmap.js?v=20270101-50";
+import { needTags, tagGroups, tagList } from "./tags.js?v=20270101-50";
+import { picksEditable, togglePick } from "./favorites.js?v=20270101-50";
+import { needTexts, renderPostText } from "./texts.js?v=20270101-50";
+import { resetGestures, setSuppressClick, slideStep, suppressClick, tapTimer } from "./viewer-touch.js?v=20270101-50";
+import { museum, museumList, placeMuseumSpot } from "./museum.js?v=20270101-50";
 
 const danbooruUrl = (it) => (Number.isInteger(it.b) && it.b > 0 ? `https://danbooru.donmai.us/posts/${it.b}` : "");
 export let viewerList = [];
@@ -596,7 +596,7 @@ el.viewerPages.addEventListener("click", (e) => {
   const it = viewerList[viewerIndex];
   if (!page || page === it) return;
   const own = viewerBase.indexOf(page);
-  let slot = own >= 0 ? own : page.t ? tweetSlot(page.t) : -1;
+  let slot = own >= 0 ? own : page._post ? tweetSlot(page._post) : -1;
   if (slot < 0) slot = viewerIndex;
   slideStep(Math.sign(shownPages.indexOf(page) - shownPages.indexOf(it)), 0, [slot, page]);
 });
@@ -615,13 +615,13 @@ function bundledPages(it) {
 
 // A tweet's images as the viewer pages through them, after the whole picture where the list shows one.
 function viewerPages(it) {
-  const pages = (it?.t && tweetPages.get(it.t)) || [];
+  const pages = (it?._post && tweetPages.get(it._post)) || [];
   const whole = pages.length > 0 && pages.map((p) => wholes.get(p.f)).find((w) => w && viewerBase.includes(w));
   return whole ? [whole, ...pages] : pages;
 }
 
 // A bundled tweet's slot: where its first card sits in the list.
-const tweetSlot = (t) => viewerBase.findIndex((it) => it.t === t);
+const tweetSlot = (post) => viewerBase.findIndex((it) => it._post === post);
 
 // Where a step lands, as [slot, work], or null past either end. A bundled tweet stands at its first card's slot:
 // a step goes through its images before leaving that slot, stepping back onto it lands on its last image, and
@@ -630,7 +630,7 @@ export function stepTarget(dir) {
   const it = viewerList[viewerIndex];
   const pages = bundledPages(it);
   const k = pages.indexOf(it) + dir;
-  let from = pages.length ? tweetSlot(it.t) : -1;
+  let from = pages.length ? tweetSlot(it._post) : -1;
   if (from < 0) from = viewerIndex;
   if (pages.length && k >= 0 && k < pages.length) {
     const own = viewerBase.indexOf(pages[k]);
@@ -639,7 +639,7 @@ export function stepTarget(dir) {
   for (let j = from + dir; j >= 0 && j < viewerBase.length; j += dir) {
     const into = bundledPages(viewerBase[j]);
     if (!into.length) return [j, viewerBase[j]];
-    if (tweetSlot(viewerBase[j].t) !== j) continue;
+    if (tweetSlot(viewerBase[j]._post) !== j) continue;
     const page = dir < 0 ? into[into.length - 1] : into[0];
     const own = viewerBase.indexOf(page);
     return [own >= 0 ? own : j, page];
@@ -663,8 +663,8 @@ export function openInSlot(base, j, it, push = true) {
 export function slotOf(list, file) {
   const i = list.findIndex((it) => it.f === file);
   if (i >= 0 || !(tweetLists.has(list) || pieceOf.has(file))) return i;
-  const t = itemByFile.get(file)?.t;
-  return t ? list.findIndex((it) => it.t === t) : -1;
+  const post = itemByFile.get(file)?._post;
+  return post ? list.findIndex((it) => it._post === post) : -1;
 }
 
 // The first idea's artwork opens in the viewer like any card; that pair hides if the work leaves the archive.

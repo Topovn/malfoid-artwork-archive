@@ -2,10 +2,10 @@
 import {
   $, artistRank, artistStats, byFile, el, FOLLOWER_RANGES, items, newSeed, numberFmt, ofKind, plural, readPerPage,
   savePerPage, sortLikes, thumbUrl, totalArtists,
-} from "./state.js?v=20270101-24";
-import { phone, profilePicture, renderPager, sizeSlider } from "./ui.js?v=20270101-24";
-import { scrollToResults, showGallery } from "./gallery.js?v=20270101-24";
-import { artistSuggestions, attachSuggest, SUGGEST_MAX } from "./suggest.js?v=20270101-24";
+} from "./state.js?v=20270101-50";
+import { phone, profilePicture, renderPager, sizeSlider } from "./ui.js?v=20270101-50";
+import { scrollToResults, showGallery } from "./gallery.js?v=20270101-50";
+import { artistSuggestions, attachSuggest, SUGGEST_MAX } from "./suggest.js?v=20270101-50";
 
 // Artist Lookup leaves out every artist with a work in Videos except these; their works stay everywhere else.
 const LOOKUP_VIDEO_ARTISTS = new Set(["xrail_gun", "bagwalking31478", "yunayuispink", "darktrusts"]);
@@ -39,7 +39,7 @@ export function pickCovers() {
     const seen = new Set();
     const top = (stills.length ? stills : all)
       .sort((a, b) => (sortLikes(b) ?? -1) - (sortLikes(a) ?? -1) || a.i - b.i || byFile(a, b))
-      .filter((it) => !it.t || (!seen.has(it.t) && seen.add(it.t)))
+      .filter((it) => !it._post || (!seen.has(it._post) && seen.add(it._post)))
       .slice(0, all.length > 20 ? 10 : 5);
     artistStats.get(key).cover = top[artistRank(key, draw) % top.length];
   }

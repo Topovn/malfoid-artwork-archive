@@ -1,34 +1,34 @@
 // Starts the site: loads the works, builds the pages and opens the one the address names.
 import {
-  adminView, artistStats, byFile, dataUrl, DEFAULT_VIEW, el, formerHandles, fullWork, GEM_FILTERS, hiddenViews, isSafeUrl,
+  adminView, artistStats, byPage, dataUrl, DEFAULT_VIEW, el, formerHandles, fullWork, GEM_FILTERS, hiddenViews, isSafeUrl,
   isVideo, itemByFile, items, localFiles, pieceOf, PRE_REDTENERI, setAvatarKeys, setHiddenViews, setItems,
-  setManifestTotals, setReleaseBase, state, tweetPages, wholes,
-} from "./state.js?v=20270101-24";
-import "./cards.js?v=20270101-24";
-import "./home.js?v=20270101-24";
-import "./ui.js?v=20270101-24";
-import { pickCovers } from "./artists.js?v=20270101-24";
+  setManifestTotals, setReleaseBase, state, tweetLead, tweetPages, wholes,
+} from "./state.js?v=20270101-50";
+import "./cards.js?v=20270101-50";
+import "./home.js?v=20270101-50";
+import "./ui.js?v=20270101-50";
+import { pickCovers } from "./artists.js?v=20270101-50";
 import {
   buildDateOptions, galleryCards, grid, pageStart, perPage, renderPage,
-} from "./gallery.js?v=20270101-24";
-import { shuffleGrid, shuffleList } from "./shuffle.js?v=20270101-24";
-import "./home-activity.js?v=20270101-24";
-import { dayList, daySlot } from "./onthisday.js?v=20270101-24";
-import { loadEarly, timelineCard, tlView } from "./timeline.js?v=20270101-24";
-import { loadLocalMedia, loadSettings, setupAdminToggle, TAGS } from "./owner.js?v=20270101-24";
-import { buildPage, readUrl, renderHero, setWorksReady, showView, syncControls, writeUrl } from "./views.js?v=20270101-24";
-import { openInSlot, slotOf } from "./viewer.js?v=20270101-24";
-import { openHeatmap } from "./heatmap.js?v=20270101-24";
-import { openQuote } from "./quotes.js?v=20270101-24";
-import { needTags } from "./tags.js?v=20270101-24";
-import { loadPicks } from "./favorites.js?v=20270101-24";
-import { needTexts } from "./texts.js?v=20270101-24";
-import "./viewer-touch.js?v=20270101-24";
-import "./dates.js?v=20270101-24";
-import { loadMuseum } from "./museum.js?v=20270101-24";
-import "./emotes.js?v=20270101-24";
-import "./vocaloid.js?v=20270101-24";
-import "./suggest.js?v=20270101-24";
+} from "./gallery.js?v=20270101-50";
+import { shuffleGrid, shuffleList } from "./shuffle.js?v=20270101-50";
+import "./home-activity.js?v=20270101-50";
+import { dayList, daySlot } from "./onthisday.js?v=20270101-50";
+import { loadEarly, timelineCard, tlView } from "./timeline.js?v=20270101-50";
+import { loadLocalMedia, loadSettings, setupAdminToggle, TAGS } from "./owner.js?v=20270101-50";
+import { buildPage, readUrl, renderHero, setWorksReady, showView, syncControls, writeUrl } from "./views.js?v=20270101-50";
+import { openInSlot, slotOf } from "./viewer.js?v=20270101-50";
+import { openHeatmap } from "./heatmap.js?v=20270101-50";
+import { openQuote } from "./quotes.js?v=20270101-50";
+import { needTags } from "./tags.js?v=20270101-50";
+import { loadPicks } from "./favorites.js?v=20270101-50";
+import { needTexts } from "./texts.js?v=20270101-50";
+import "./viewer-touch.js?v=20270101-50";
+import "./dates.js?v=20270101-50";
+import { loadMuseum } from "./museum.js?v=20270101-50";
+import "./emotes.js?v=20270101-50";
+import "./vocaloid.js?v=20270101-50";
+import "./suggest.js?v=20270101-50";
 
 async function boot() {
   buildDateOptions();
@@ -67,11 +67,12 @@ async function boot() {
   if (allHere && t && Number.isInteger(t.works) && Number.isInteger(t.artists)) setManifestTotals(t);
   for (const it of items) {
     itemByFile.set(it.f, it);
-    if (!it.t) continue;
-    if (!tweetPages.has(it.t)) tweetPages.set(it.t, []);
-    tweetPages.get(it.t).push(it);
+    it._post = it.th || it.t; // the tweet, or the first one of a comic posted over several (tools/comic_threads.py)
+    if (!it._post) continue;
+    if (!tweetPages.has(it._post)) tweetPages.set(it._post, []);
+    tweetPages.get(it._post).push(it);
   }
-  for (const pages of tweetPages.values()) pages.sort((a, b) => a.i - b.i || byFile(a, b));
+  for (const pages of tweetPages.values()) pages.sort(byPage);
   for (const it of items) {
     if (!it.ps?.every((f) => itemByFile.has(f))) continue;
     wholes.set(it.f, Object.assign(Object.create(it), { _whole: true, w: it.jw, h: it.jh }));
@@ -103,10 +104,11 @@ async function boot() {
     const stats = artistStats.get(it._al);
     if (isVideo(it)) stats.hasVideo = true;
     if (it._ao && !stats.formers.includes(it._ao)) stats.formers.push(it._ao);
-    // Total likes: images from one tweet share its count, so each tweet is counted once.
-    if (it.v != null && it.t && !stats.likedTweets.has(it.t)) {
-      stats.likedTweets.add(it.t);
-      stats.likes += it.v;
+    // Total likes: images from one post share its count, a thread's being its first tweet's, so each post is counted once.
+    const { v } = tweetLead(it);
+    if (v != null && it._post && !stats.likedTweets.has(it._post)) {
+      stats.likedTweets.add(it._post);
+      stats.likes += v;
     }
   }
   pickCovers();

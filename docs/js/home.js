@@ -1,17 +1,17 @@
 // Home: its shelves and the drifting wall.
 import {
-  $, adminView, artistRank, artistStats, byAdded, COMIC_DUBBERS, fmtLikes, GEM_FILTERS, gemTweets, isVideo,
+  $, adminView, artistRank, artistStats, byAdded, byPage, COMIC_DUBBERS, fmtLikes, GEM_FILTERS, gemTweets, isVideo,
   itemByFile, items, newSeed, randomRank, thumbUrl, tweetLists, WORK_ORDERS,
-} from "./state.js?v=20270101-24";
+} from "./state.js?v=20270101-50";
 import {
   burstRow, cardLabel, clipBadge, DEAL_EASE, dealing, makeHit, picturesReady, setArtistLink, setClip,
   workHref,
-} from "./cards.js?v=20270101-24";
-import { openOnClick, reduceMotion } from "./ui.js?v=20270101-24";
-import { dateRange, setGallerySeed, showGallery } from "./gallery.js?v=20270101-24";
-import { openViewer } from "./viewer.js?v=20270101-24";
-import { makePick, picks, picksEditable, setPick } from "./favorites.js?v=20270101-24";
-import { postedDay } from "./dates.js?v=20270101-24";
+} from "./cards.js?v=20270101-50";
+import { openOnClick, reduceMotion } from "./ui.js?v=20270101-50";
+import { dateRange, setGallerySeed, showGallery } from "./gallery.js?v=20270101-50";
+import { openViewer } from "./viewer.js?v=20270101-50";
+import { makePick, picks, picksEditable, setPick } from "./favorites.js?v=20270101-50";
+import { postedDay } from "./dates.js?v=20270101-50";
 
 const FAME_SIZE = 50; // Hall of Fame: 50 works
 // Like-range shelves, one work per artist: at least the first number of likes and fewer than the second.
@@ -68,8 +68,8 @@ function homeTweets() {
   const byTweet = new Map();
   for (const it of items) {
     if (it.v == null || !it.t || isVideo(it)) continue; // Videos stay off the home shelves (My Personal Favorite excepted)
-    const cur = byTweet.get(it.t);
-    if (!cur || it.i < cur.i) byTweet.set(it.t, it);
+    const cur = byTweet.get(it._post);
+    if (!cur || byPage(it, cur) < 0) byTweet.set(it._post, it);
   }
   return [...byTweet.values()];
 }
@@ -87,7 +87,7 @@ export function needGems(tweets = null) {
     const fo = artistStats.get(it._al).followers;
     return fo >= OVERLOOKED_MIN_FOLLOWERS && it.v < fo * OVERLOOKED_RATIO;
   });
-  for (const k of Object.keys(GEM_FILTERS)) gemTweets[k] = new Set(shelfPools[k].map((it) => it.t));
+  for (const k of Object.keys(GEM_FILTERS)) gemTweets[k] = new Set(shelfPools[k].map((it) => it._post));
 }
 
 // Builds the page, the first time it opens.

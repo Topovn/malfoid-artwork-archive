@@ -1,13 +1,13 @@
 // The Heatmap page: the world map, and two films of how it filled, each on a tab of its own.
 import {
   $, artistStats, COMIC_DUBBERS, items, nameCollator, numberFmt, state, thumbUrl, tweetLead, tweetLists, WORK_ORDERS,
-} from "./state.js?v=20270101-24";
-import { makeVirtualGrid } from "./cards.js?v=20270101-24";
-import { clamp, profilePicture, reduceMotion } from "./ui.js?v=20270101-24";
-import { showGallery } from "./gallery.js?v=20270101-24";
-import { svgEl } from "./home-activity.js?v=20270101-24";
-import { writeUrl } from "./views.js?v=20270101-24";
-import { openViewer } from "./viewer.js?v=20270101-24";
+} from "./state.js?v=20270101-50";
+import { makeVirtualGrid } from "./cards.js?v=20270101-50";
+import { clamp, profilePicture, reduceMotion } from "./ui.js?v=20270101-50";
+import { showGallery } from "./gallery.js?v=20270101-50";
+import { svgEl } from "./home-activity.js?v=20270101-50";
+import { writeUrl } from "./views.js?v=20270101-50";
+import { openViewer } from "./viewer.js?v=20270101-50";
 
 // Artist like totals: three significant digits, so 1.06M and 1.03M don't both read "1M".
 const totalFmt = new Intl.NumberFormat("en-US", { notation: "compact", maximumSignificantDigits: 3, roundingMode: "trunc" });

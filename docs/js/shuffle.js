@@ -1,12 +1,12 @@
 // The Shuffle page.
 import {
   $, artistRank, asCard, el, itemByFile, items, newSeed, plural, randomRank, state, tweetLists, tweetPages,
-} from "./state.js?v=20270101-24";
-import { dealGrid, dealing, makeVirtualGrid, picturesReady } from "./cards.js?v=20270101-24";
-import { phone, reduceMotion, sizeSlider } from "./ui.js?v=20270101-24";
-import { writeUrl } from "./views.js?v=20270101-24";
-import { openViewer } from "./viewer.js?v=20270101-24";
-import { mondayOf, postedDay, weekLabel } from "./dates.js?v=20270101-24";
+} from "./state.js?v=20270101-50";
+import { dealGrid, dealing, makeVirtualGrid, picturesReady } from "./cards.js?v=20270101-50";
+import { phone, reduceMotion, sizeSlider } from "./ui.js?v=20270101-50";
+import { writeUrl } from "./views.js?v=20270101-50";
+import { openViewer } from "./viewer.js?v=20270101-50";
+import { mondayOf, postedDay, weekLabel } from "./dates.js?v=20270101-50";
 
 const SHUFFLE_SIZE = 60; // works shown in the Shuffle view, one per artist; fills the last row of 3, 4, 5 or 6
 const SHUFFLE_PHONE_SIZE = 20; // and on a phone, where they take many screens
@@ -39,7 +39,7 @@ function drawShuffle() {
   const byArtist = new Map();
   for (const it of items) {
     if (state.week && postedWeek(it) !== state.week) continue;
-    if (it.t && tweetPages.get(it.t)[0] !== it) continue; // a tweet takes one card, its first image; the viewer shows the rest
+    if (it._post && tweetPages.get(it._post)[0] !== it) continue; // a tweet takes one card, its first image; the viewer shows the rest
     let group = byArtist.get(it._al);
     if (!group) byArtist.set(it._al, (group = []));
     group.push(it);
@@ -51,7 +51,7 @@ function drawShuffle() {
     .map(({ group }) => group.reduce((best, it) => (!best || randomRank(it, seed) < randomRank(best, seed) ? it : best), null));
   // A phone shows the first of them, unless its address opens one of the others: a link made on a wider screen.
   const linked = itemByFile.get(new URLSearchParams(location.search).get("work"));
-  const inRest = linked && picks.slice(SHUFFLE_PHONE_SIZE).some((it) => it === linked || (it.t && it.t === linked.t));
+  const inRest = linked && picks.slice(SHUFFLE_PHONE_SIZE).some((it) => it === linked || (it._post && it._post === linked._post));
   shuffleList = picks
     .slice(0, phone.matches && !inRest ? SHUFFLE_PHONE_SIZE : SHUFFLE_SIZE)
     .sort((a, b) => randomRank(a, seed) - randomRank(b, seed) || (a.f < b.f ? -1 : 1))

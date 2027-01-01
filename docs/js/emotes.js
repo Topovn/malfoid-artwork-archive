@@ -1,7 +1,7 @@
 // The Emotes page.
-import { $, CONFIG, isSafeUrl, localMedia, numberFmt, state } from "./state.js?v=20270101-24";
-import { renderPager } from "./ui.js?v=20270101-24";
-import { writeUrl } from "./views.js?v=20270101-24";
+import { $, CONFIG, isSafeUrl, localMedia, numberFmt, state } from "./state.js?v=20270101-50";
+import { renderPager } from "./ui.js?v=20270101-50";
+import { writeUrl } from "./views.js?v=20270101-50";
 
 // One block per artist, all on the page, each with its own credit line, download button and pages, and a button per
 // artist at the top that scrolls to their block, for visitors who never scroll. An artist with a link shares their

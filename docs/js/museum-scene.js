@@ -130,6 +130,17 @@ async function picture(urls) {
   return null;
 }
 
+// Whether WebGL has no graphics card to run on, so the processor works out every pixel. Browsers don't always admit to it
+// when asked, but then the renderer's name tells.
+function drawnByProcessor() {
+  const gl = document.createElement("canvas").getContext("webgl2", { failIfMajorPerformanceCaveat: true });
+  if (!gl) return true;
+  const info = gl.getExtension("WEBGL_debug_renderer_info");
+  const name = gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER);
+  gl.getExtension("WEBGL_lose_context")?.loseContext();
+  return /swiftshader|llvmpipe|basic render/i.test(name);
+}
+
 // inSight: an element over the part of the canvas that a phone's address bar leaves in sight.
 // works: [{ w, h, label, urls, loop, wallLoop, inHand, pages }] in walking order, the last one closing the corridor; urls are tried in order,
 // and loop is a clip that plays over and over in place of the picture, if any; wallLoop takes its turn while the work hangs.
@@ -139,7 +150,10 @@ async function picture(urls) {
 // reaches the last work and leaves it. pages are the other pictures of the same post, [{ w, h, urls }], which a visitor
 // holding the work turns to; onPage(page, count) tells which one shows, from 1.
 export async function startMuseum({ canvas, inSight, section, works, calm, dark, isPaused, onHold, onPage, onEnd, onProgress }) {
-  const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+  // The processor draws the hall small and plain, and only when something changes: no candle flicker, sway or clips.
+  const frugal = drawnByProcessor();
+  if (frugal) calm = { matches: true };
+  const renderer = new WebGLRenderer({ canvas, antialias: !frugal, powerPreference: "high-performance" });
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.15;
   const scene = new Scene();
@@ -194,9 +208,9 @@ export async function startMuseum({ canvas, inSight, section, works, calm, dark,
   const ROOM = 0.7; // the materials' share of the loading
   let scans = 0;
   const scanned = () => onProgress((++scans / 12) * ROOM);
-  const detail = Math.min(screen.width, screen.height) < 600 ? 1024 : 2048;
+  const detail = frugal || Math.min(screen.width, screen.height) < 600 ? 1024 : 2048;
   const [stone, floor, wood, rug] = await Promise.all(["stone", "floor", "wood", "rug"].map((n) => scan(n, detail, scanned)));
-  const anisotropy = renderer.capabilities.getMaxAnisotropy();
+  const anisotropy = frugal ? 1 : renderer.capabilities.getMaxAnisotropy();
   // A material laid out with its own repeats; the pictures behind it are shared.
   const lay = (maps, x, y, more = {}, turned = false) => {
     const own = {};
@@ -523,8 +537,9 @@ export async function startMuseum({ canvas, inSight, section, works, calm, dark,
   };
 
   // ---- Walk
-  let ease = 1, slow = 0; // on the move, the sharpness gives way when frames keep coming late
+  let ease = 1, slow = 0; // the sharpness gives way when frames keep coming late; slow: for how many seconds they have
   let quiet = 0, fine = false; // fine: standing still for a moment, so drawn as sharp as the screen shows
+  let aimed = false; // the pointer moved since the last look at what is under it
   let dirty = true, visible = false, awake = true, z = null; // awake: the window has the visitor's focus
   const mouse = new Vector2(9, 9), sway = new Vector2(), ray = new Raycaster();
   let phone = null; // where a phone's tilt looks, -1 to 1 each way like the pointer; null without one
@@ -537,7 +552,8 @@ export async function startMuseum({ canvas, inSight, section, works, calm, dark,
     // Drawn finer than plain screens show, for smooth edges, within what the graphics card is likely to manage.
     const full = Math.min(3, Math.max(1.5, devicePixelRatio), Math.sqrt(5e6 / (w * h)));
     const least = Math.min(1.5, devicePixelRatio, full);
-    renderer.setPixelRatio(fine ? full : Math.max(least, Math.min(2, full) * ease));
+    renderer.setPixelRatio(frugal ? Math.min(devicePixelRatio, Math.sqrt((fine ? 2e6 : 4e5) / (w * h)))
+      : Math.max(least, (fine ? full : Math.min(2, full)) * ease));
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.fov = w < h ? 68 : 56;
@@ -670,9 +686,23 @@ export async function startMuseum({ canvas, inSight, section, works, calm, dark,
 
   // The least time between drawings, in ms, each a little under a whole number of refreshes at 60, 120 and 144 Hz so
   // the pace stays even: about 60 a second on the move, and 30 for the candles and clips when standing still.
-  const WALKING = 13, STANDING = 30;
+  // The processor gets time to rest between its drawings.
+  const WALKING = frugal ? 80 : 13, STANDING = 30;
   const rest = () => { for (const work of hung) work.video?.pause(); };
-  let loop = 0, last = 0, walked = false;
+  let loop = 0, last = 0, pace = 0; // pace: the least time the last drawing had to wait
+  // Lights up the work under the pointer and tells by the cursor what a click does.
+  const hover = () => {
+    aimed = false;
+    const next = held ? null : pick();
+    if (next !== hot) {
+      hot?.frame.material.emissive.set("#000");
+      next?.frame.material.emissive.set("#4a300a");
+      hot = next;
+      dirty = true;
+    }
+    const half = held && onHeld();
+    canvas.style.cursor = hot ? "zoom-in" : !held ? "" : !half ? "zoom-out" : held.sheets.length > 1 ? "pointer" : "";
+  };
   const frame = (now) => {
     loop = visible ? requestAnimationFrame(frame) : 0;
     if (!visible || isPaused() || !canvas.clientWidth) return; // a page just left has no size to walk by
@@ -680,17 +710,20 @@ export async function startMuseum({ canvas, inSight, section, works, calm, dark,
       awake = !awake;
       if (!awake) rest();
     }
+    if (aimed) hover();
     const to = goal(), moving = Math.abs(to - z) > 0.001;
     const settled = !moving && !reaching();
     const lively = !settled || !fine || dirty || (!calm.matches && gaze() && sway.distanceTo(gaze()) > 0.01);
     if (!lively && (calm.matches || !awake)) return; // nothing changes, or nobody is watching the candles
-    if (now - last < (lively ? WALKING : STANDING)) return;
-    const dt = Math.min(0.05, (now - last) / 1000);
+    const wait = lively ? WALKING : STANDING, gap = now - last;
+    if (gap < wait) return;
+    const dt = Math.min(0.05, gap / 1000);
     last = now;
-    if (moving && walked) slow = Math.max(0, slow + (dt > 0.024 ? 1 : -1)); // standing still is slow on purpose
-    walked = moving;
+    // Late: a refresh or more after its time. A long gap is mostly a pause, so it counts for little.
+    if (wait === pace) slow = Math.max(0, slow + (gap > wait + 15 ? 1 : -1) * Math.min(0.25, gap / 1000));
+    pace = wait;
     quiet = settled ? quiet + dt : 0;
-    const late = slow > 45 && ease > 0.5;
+    const late = slow > 1 && ease > 0.5;
     if (late) {
       ease *= 0.8;
       slow = 0;
@@ -709,23 +742,16 @@ export async function startMuseum({ canvas, inSight, section, works, calm, dark,
     place(t);
     arrive();
     carry(dt);
-    const next = held ? null : pick();
-    if (next !== hot) {
-      hot?.frame.material.emissive.set("#000");
-      next?.frame.material.emissive.set("#4a300a");
-      hot = next;
-    }
-    const half = held && onHeld();
-    canvas.style.cursor = hot ? "zoom-in" : !held ? "" : !half ? "zoom-out" : held.sheets.length > 1 ? "pointer" : "";
+    hover();
     renderer.render(scene, camera);
   };
   const aim = (e) => {
     const r = canvas.getBoundingClientRect();
     mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2);
-    dirty = true;
+    aimed = true;
   };
   canvas.addEventListener("pointermove", aim);
-  canvas.addEventListener("pointerleave", () => { mouse.set(9, 9); dirty = true; });
+  canvas.addEventListener("pointerleave", () => { mouse.set(9, 9); aimed = true; });
   canvas.addEventListener("click", (e) => {
     if (swiped) return;
     aim(e);

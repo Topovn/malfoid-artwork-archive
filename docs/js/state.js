@@ -190,7 +190,7 @@ export const dataUrl = (path) => (visitorView ? path + "?view=visitor" : path);
 export const totalWorks = () => manifestTotals?.works ?? items.length;
 export const totalArtists = () => manifestTotals?.artists ?? artistStats.size;
 export const itemByFile = new Map();
-export const tweetPages = new Map(); // tweet ID -> the tweet's works in the archive, in tweet order
+export const tweetPages = new Map(); // post ("_post") -> its works in the archive, in byPage order
 // Pictures split across a tweet's images (tools/split_pictures.py). A whole stands in for its first piece on cards and
 // in the viewer, which goes on to the tweet's images; everything but the picture it takes from that piece.
 export const wholes = new Map(); // first piece's file -> the whole
@@ -212,6 +212,8 @@ export const fmtLikes = (n) => compactFmt.format(n);
 export const postedMs = (it) => it.p || (it.y ? Date.UTC(it.y, 0, 1) : 0);
 // The gallery's Recently added and Newest posted orders, shared with their home shelves.
 export const byFile = (a, b) => (a.f < b.f ? -1 : a.f > b.f ? 1 : 0);
+// A post's images in reading order: a thread's tweets as they were posted, each tweet's images by number.
+export const byPage = (a, b) => a.p - b.p || a.i - b.i || byFile(a, b);
 export const byAdded = (a, b) => b.d - a.d || byFile(a, b);
 const byNewest = (a, b) => postedMs(b) - postedMs(a) || byFile(a, b);
 // Likes for sorting and filtering: the real count, else the hidden one of a lost tweet never fetched (0 unless set by hand).
@@ -319,13 +321,13 @@ export const WORK_ORDERS = {
   name: (a, b) => nameCollator.compare(a._fn, b._fn) || byFile(a, b),
 };
 // A tweet's images stay together in tweet order under every order: tweets are placed by their first image.
-export const tweetLead = (it) => (it.t && tweetPages.get(it.t)?.[0]) || it;
+export const tweetLead = (it) => (it._post && tweetPages.get(it._post)?.[0]) || it;
 export function workOrder(sort, seed) {
   const order = sort === "shuffle" ? (a, b) => randomRank(a, seed) - randomRank(b, seed) || byFile(a, b) : WORK_ORDERS[sort] || byAdded;
   return (a, b) => {
     const la = tweetLead(a);
     const lb = tweetLead(b);
-    return la === lb ? a.i - b.i || byFile(a, b) : order(la, lb);
+    return la === lb ? byPage(a, b) : order(la, lb);
   };
 }
 export let pickSet = new Set();

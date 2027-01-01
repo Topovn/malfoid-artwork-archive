@@ -43,6 +43,7 @@ from statistics import median
 from PIL import Image, ImageOps
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import comic_threads  # noqa: E402
 import detect_comics  # noqa: E402
 import detect_doodles  # noqa: E402
 import split_pictures  # noqa: E402
@@ -618,6 +619,7 @@ def main() -> int:
         items.append(item)
 
     tag_tweet_comics(items, comic_fixes)
+    comic_threads.mark(items, comic_threads.read_decisions()["threads"])  # comics posted over several tweets
 
     add_lost_likes(items, estimates)
     add_young_ranks(items, young_tweets)

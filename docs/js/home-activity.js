@@ -1,12 +1,13 @@
 // Home's Archive Activity: the chart and numbers.
 import {
   $, items, manifestTotals, numberFmt, postedMs, state, TIMELINE_START, totalArtists, totalWorks,
-} from "./state.js?v=20270101-24";
-import { reduceMotion, scaled } from "./ui.js?v=20270101-24";
-import { ON_THIS_DAY_FROM, openDate } from "./onthisday.js?v=20270101-24";
-import { DAY, fmtKey, keyIso, keyMs, mondayOf, shortDay, weekLabel } from "./dates.js?v=20270101-24";
+} from "./state.js?v=20270101-50";
+import { reduceMotion, scaled } from "./ui.js?v=20270101-50";
+import { ON_THIS_DAY_FROM, openDate } from "./onthisday.js?v=20270101-50";
+import { DAY, fmtKey, keyIso, keyMs, mondayOf, shortDay, weekLabel } from "./dates.js?v=20270101-50";
 
 const CHART_FROM = "2026-09-21"; // the per-day chart starts here; earlier days are all but empty
+const WEEKS_FROM = "2026-09-28"; // the weekly table starts here, the first week works were saved to the folder
 
 const timeline = { daily: [], weekly: [], mode: "posted", summary: null };
 const longDay = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
@@ -78,6 +79,7 @@ export function buildTimeline() {
     if (work.saved >= TIMELINE_START) week(mondayOf(work.saved)).saved++;
   }
   timeline.weekly = [...weeks.values()]
+    .filter((w) => w.start >= WEEKS_FROM)
     .sort((a, b) => (a.start < b.start ? 1 : -1))
     .map((w) => {
       const span = Math.min(7, Math.round((keyMs(last) - keyMs(w.start)) / DAY) + 1);
