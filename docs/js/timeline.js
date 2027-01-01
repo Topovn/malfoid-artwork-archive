@@ -1,11 +1,11 @@
 // The Timeline page.
-import { $, byFile, dataUrl, fmtLikes, isSafeUrl, items, postedMs, state, thumbUrl } from "./state.js?v=20270101-51";
-import { cardLabel, clipBadge, makeHit, setArtistLink, setClip, workHref } from "./cards.js?v=20270101-51";
-import { badge, moreButton, reduceMotion, rowsToShow, scaled } from "./ui.js?v=20270101-51";
-import { earlyAlt, openViewer } from "./viewer.js?v=20270101-51";
-import { makePick, setPick } from "./favorites.js?v=20270101-51";
-import { keyIso, keyMs } from "./dates.js?v=20270101-51";
-import { updateVocaloidStrip } from "./vocaloid.js?v=20270101-51";
+import { $, byFile, dataUrl, fmtLikes, isSafeUrl, items, postedMs, state, thumbUrl } from "./state.js?v=20270101-52";
+import { cardLabel, clipBadge, makeHit, setArtistLink, setClip, workHref } from "./cards.js?v=20270101-52";
+import { badge, moreButton, reduceMotion, rowsToShow, scaled } from "./ui.js?v=20270101-52";
+import { earlyAlt, openViewer } from "./viewer.js?v=20270101-52";
+import { makePick, setPick } from "./favorites.js?v=20270101-52";
+import { keyIso, keyMs } from "./dates.js?v=20270101-52";
+import { updateVocaloidStrip } from "./vocaloid.js?v=20270101-52";
 
 const TIMELINE_VIEW_END = "2026-10-01"; // the Timeline tab covers the early days, before the October wave
 const TIMELINE_MORE_FROM = "2026-09-28"; // days from this on, when the works poured in, end in Show more; all others show whole

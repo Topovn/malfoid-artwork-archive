@@ -538,6 +538,10 @@ export async function startMuseum({ canvas, inSight, section, works, calm, dark,
 
   // ---- Walk
   let ease = 1, slow = 0; // the sharpness gives way when frames keep coming late; slow: for how many seconds they have
+  // The browser may itself allow fewer drawings, as an iPhone does in Low Power Mode (30 a second), and a smaller picture
+  // wouldn't bring more. So before the sharpness first gives way, a few refreshes pass undrawn to time the browser's own pace.
+  const TIMED = 3;
+  let beat = 0, timing = 0, called = 0; // beat: that pace, in ms, 0 until known; timing: refreshes left to time; called: when the last one came
   let quiet = 0, fine = false; // fine: standing still for a moment, so drawn as sharp as the screen shows
   let aimed = false; // the pointer moved since the last look at what is under it
   let dirty = true, visible = false, awake = true, z = null; // awake: the window has the visitor's focus
@@ -705,7 +709,14 @@ export async function startMuseum({ canvas, inSight, section, works, calm, dark,
   };
   const frame = (now) => {
     loop = visible ? requestAnimationFrame(frame) : 0;
+    const since = now - called;
+    called = now;
     if (!visible || isPaused() || !canvas.clientWidth) return; // a page just left has no size to walk by
+    if (timing) {
+      if (timing < TIMED) beat = Math.min(beat || since, since); // the first one still waits for the last drawing
+      timing--;
+      return;
+    }
     if (awake !== document.hasFocus()) {
       awake = !awake;
       if (!awake) rest();
@@ -720,10 +731,14 @@ export async function startMuseum({ canvas, inSight, section, works, calm, dark,
     const dt = Math.min(0.05, gap / 1000);
     last = now;
     // Late: a refresh or more after its time. A long gap is mostly a pause, so it counts for little.
-    if (wait === pace) slow = Math.max(0, slow + (gap > wait + 15 ? 1 : -1) * Math.min(0.25, gap / 1000));
+    if (wait === pace) slow = Math.max(0, slow + (gap > Math.max(wait, beat) + 15 ? 1 : -1) * Math.min(0.25, gap / 1000));
     pace = wait;
     quiet = settled ? quiet + dt : 0;
-    const late = slow > 1 && ease > 0.5;
+    const late = slow > 1 && ease > 0.5 && beat > 0;
+    if (slow > 1 && !beat) {
+      timing = TIMED;
+      slow = 0;
+    }
     if (late) {
       ease *= 0.8;
       slow = 0;
@@ -821,6 +836,7 @@ export async function startMuseum({ canvas, inSight, section, works, calm, dark,
   }).observe(canvas);
   new IntersectionObserver(([e]) => {
     visible = e.isIntersecting;
+    beat = timing = 0; // the phone's power mode may have changed since the last visit
     if (!visible) {
       drop(); // the visitor left the page
       rest();

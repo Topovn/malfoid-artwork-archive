@@ -1,5 +1,5 @@
 // The lines beside the site's name.
-import { $, resolveHandle, state } from "./state.js?v=20270101-51";
+import { $, resolveHandle, state } from "./state.js?v=20270101-52";
 
 // The site icon's speech bubble. These artists' gallery pages and the Museum have their own line; everywhere else shows the usual one.
 const ARTIST_QUOTES = {

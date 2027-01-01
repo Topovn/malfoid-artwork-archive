@@ -1,7 +1,7 @@
 // Tweets' texts, for the Gallery's search and the viewer.
-import { dataUrl, el, foldSearch, items, state } from "./state.js?v=20270101-51";
-import { applyFilters } from "./gallery.js?v=20270101-51";
-import { viewerIndex, viewerList } from "./viewer.js?v=20270101-51";
+import { dataUrl, el, foldSearch, items, state } from "./state.js?v=20270101-52";
+import { applyFilters } from "./gallery.js?v=20270101-52";
+import { viewerIndex, viewerList } from "./viewer.js?v=20270101-52";
 
 // tools/fetch_texts.py caches each live tweet's text and the build writes data/texts.json, keyed by tweet ID.
 // Only the gallery's search and the viewer use it, so it loads when one of them opens; an open viewer fills in once it
