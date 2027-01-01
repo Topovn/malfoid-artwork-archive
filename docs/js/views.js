@@ -3,31 +3,31 @@ import {
   $, DEFAULT_VIEW, el, fmtDate, FOLLOWER_RANGES, GEM_FILTERS, hiddenViews, itemByFile, items, LIKE_RANGES,
   newSeed, numberFmt, onLocalhost, plural, PRE_REDTENERI, RATING_NAMES, ROLLING_RANGES, state, totalArtists,
   totalWorks, VIEWS, visitorView,
-} from "./state.js?v=20270102-09";
-import { buildHome, homeWall } from "./home.js?v=20270102-09";
-import { clamp, reduceMotion, topbar } from "./ui.js?v=20270102-09";
-import { artistPerPage, renderArtists, setArtistSeed } from "./artists.js?v=20270102-09";
+} from "./state.js?v=20270102-18";
+import { buildHome, homeWall } from "./home.js?v=20270102-18";
+import { clamp, reduceMotion, topbar } from "./ui.js?v=20270102-18";
+import { artistPerPage, renderArtists, setArtistSeed } from "./artists.js?v=20270102-18";
 import {
   applyFilters, galleryCards, grid, pageStart, perPage, renderPage, setComicArtistBefore, setGallerySeed,
   setSortBeforeComicArtist, showKind,
-} from "./gallery.js?v=20270102-09";
-import { renderShuffle, shuffleGrid, shuffleList } from "./shuffle.js?v=20270102-09";
-import { buildTimeline, drawChart } from "./home-activity.js?v=20270102-09";
+} from "./gallery.js?v=20270102-18";
+import { renderShuffle, shuffleGrid, shuffleList } from "./shuffle.js?v=20270102-18";
+import { buildTimeline, drawChart } from "./home-activity.js?v=20270102-18";
 import {
   dayDate, dayList, dayShown, daySlot, dayTitleFmt, renderOnThisDay, setDayPick, setDaySeed,
-} from "./onthisday.js?v=20270102-09";
-import { buildTimelineView, scheduleRail, timelineCard, tlView, updateRail } from "./timeline.js?v=20270102-09";
-import { closeViewer, finishLeaving, leavingViewer, openInSlot, slotOf } from "./viewer.js?v=20270102-09";
-import { openHeatmap, HEAT_TABS, heatList, ownerPlaces } from "./heatmap.js?v=20270102-09";
-import { renderQuote } from "./quotes.js?v=20270102-09";
-import { dropUnknownTags, needTags } from "./tags.js?v=20270102-09";
-import { needTexts } from "./texts.js?v=20270102-09";
-import { postedMonths, shiftMonth, thisMonth } from "./dates.js?v=20270102-09";
+} from "./onthisday.js?v=20270102-18";
+import { buildTimelineView, scheduleRail, timelineCard, tlView, updateRail } from "./timeline.js?v=20270102-18";
+import { closeViewer, finishLeaving, leavingViewer, openInSlot, slotOf } from "./viewer.js?v=20270102-18";
+import { openHeatmap, HEAT_TABS, heatList, ownerPlaces } from "./heatmap.js?v=20270102-18";
+import { renderQuote } from "./quotes.js?v=20270102-18";
+import { dropUnknownTags, needTags } from "./tags.js?v=20270102-18";
+import { needTexts } from "./texts.js?v=20270102-18";
+import { postedMonths, shiftMonth, thisMonth } from "./dates.js?v=20270102-18";
 import {
   museum, museumAt, museumGrid, museumList, openMuseum, returnToMuseum, setMuseumAt,
-} from "./museum.js?v=20270102-09";
-import { emoteSets, loadEmotes, renderEmotes } from "./emotes.js?v=20270102-09";
-import { loadVocaloid } from "./vocaloid.js?v=20270102-09";
+} from "./museum.js?v=20270102-18";
+import { emoteSets, loadEmotes, renderEmotes } from "./emotes.js?v=20270102-18";
+import { loadVocaloid } from "./vocaloid.js?v=20270102-18";
 
 const VIEW_TITLES = {
   home: "The Malfoid Artwork Archive",
@@ -533,7 +533,8 @@ window.addEventListener("keydown", (e) => {
     (state.view === "artists" ? el.artistQ : el.q).focus();
   }
   // A stray press would throw the visitor to an end of the walk.
-  if ((e.key === "Home" || e.key === "End") && state.view === "hall-of-fame") e.preventDefault();
+  const jump = ["Home", "End"].includes(e.key) || (e.metaKey && ["ArrowUp", "ArrowDown"].includes(e.key)); // ⌘↑ and ⌘↓ on a Mac
+  if (jump && state.view === "hall-of-fame") e.preventDefault();
 });
 
 export function renderHero(data) {

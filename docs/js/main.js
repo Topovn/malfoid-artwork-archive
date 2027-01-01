@@ -3,32 +3,32 @@ import {
   adminView, artistStats, byPage, dataUrl, DEFAULT_VIEW, el, formerHandles, fullWork, GEM_FILTERS, hiddenViews, isSafeUrl,
   isVideo, itemByFile, items, localFiles, pieceOf, PRE_REDTENERI, setAvatarKeys, setItems,
   setManifestTotals, setReleaseBase, state, tweetLead, tweetPages, wholes,
-} from "./state.js?v=20270102-09";
-import "./cards.js?v=20270102-09";
-import "./home.js?v=20270102-09";
-import "./ui.js?v=20270102-09";
-import { pickCovers } from "./artists.js?v=20270102-09";
+} from "./state.js?v=20270102-18";
+import "./cards.js?v=20270102-18";
+import "./home.js?v=20270102-18";
+import "./ui.js?v=20270102-18";
+import { pickCovers } from "./artists.js?v=20270102-18";
 import {
   buildDateOptions, galleryCards, grid, pageStart, perPage, renderPage,
-} from "./gallery.js?v=20270102-09";
-import { shuffleGrid, shuffleList } from "./shuffle.js?v=20270102-09";
-import "./home-activity.js?v=20270102-09";
-import { dayList, daySlot } from "./onthisday.js?v=20270102-09";
-import { loadEarly, timelineCard, tlView } from "./timeline.js?v=20270102-09";
-import { loadLocalMedia, loadSettings, setupAdminToggle, TAGS } from "./owner.js?v=20270102-09";
-import { buildPage, readUrl, renderHero, setWorksReady, showView, syncControls, writeUrl } from "./views.js?v=20270102-09";
-import { openInSlot, slotOf } from "./viewer.js?v=20270102-09";
-import { openHeatmap } from "./heatmap.js?v=20270102-09";
-import { openQuote } from "./quotes.js?v=20270102-09";
-import { needTags } from "./tags.js?v=20270102-09";
-import { loadPicks } from "./favorites.js?v=20270102-09";
-import { needTexts } from "./texts.js?v=20270102-09";
-import "./viewer-touch.js?v=20270102-09";
-import "./dates.js?v=20270102-09";
-import { loadMuseum } from "./museum.js?v=20270102-09";
-import "./emotes.js?v=20270102-09";
-import "./vocaloid.js?v=20270102-09";
-import "./suggest.js?v=20270102-09";
+} from "./gallery.js?v=20270102-18";
+import { shuffleGrid, shuffleList } from "./shuffle.js?v=20270102-18";
+import "./home-activity.js?v=20270102-18";
+import { dayList, daySlot } from "./onthisday.js?v=20270102-18";
+import { loadEarly, timelineCard, tlView } from "./timeline.js?v=20270102-18";
+import { loadLocalMedia, loadSettings, setupAdminToggle, TAGS } from "./owner.js?v=20270102-18";
+import { buildPage, readUrl, renderHero, setWorksReady, showView, syncControls, writeUrl } from "./views.js?v=20270102-18";
+import { openInSlot, slotOf } from "./viewer.js?v=20270102-18";
+import { openHeatmap } from "./heatmap.js?v=20270102-18";
+import { openQuote } from "./quotes.js?v=20270102-18";
+import { needTags } from "./tags.js?v=20270102-18";
+import { loadPicks } from "./favorites.js?v=20270102-18";
+import { needTexts } from "./texts.js?v=20270102-18";
+import "./viewer-touch.js?v=20270102-18";
+import "./dates.js?v=20270102-18";
+import { loadMuseum } from "./museum.js?v=20270102-18";
+import "./emotes.js?v=20270102-18";
+import "./vocaloid.js?v=20270102-18";
+import "./suggest.js?v=20270102-18";
 
 async function boot() {
   buildDateOptions();

@@ -3,17 +3,17 @@ import {
   $, artistStats, asCard, booruArtistUrl, el, foldSearch, FOLLOWER_RANGES, formerHandles, GEM_FILTERS, gemTweets,
   items, LIKE_RANGES, newSeed, numberFmt, ofKind, pieceOf, plural, PRE_REDTENERI, profileUrl, readPerPage,
   resolveHandle, ROLLING_RANGES, savePerPage, state, totalArtists, totalWorks, workOrder,
-} from "./state.js?v=20270102-09";
-import { makeVirtualGrid } from "./cards.js?v=20270102-09";
-import { reduceMotion, renderPager, scaled, sizeSlider } from "./ui.js?v=20270102-09";
-import { needGems } from "./home.js?v=20270102-09";
-import { linkView, showView, syncControls, writeUrl } from "./views.js?v=20270102-09";
-import { FLY_EASE, openViewer } from "./viewer.js?v=20270102-09";
-import { renderQuote } from "./quotes.js?v=20270102-09";
-import { openTagMenu, renderTagFilters, tagByName } from "./tags.js?v=20270102-09";
-import { searchTexts } from "./texts.js?v=20270102-09";
-import { DAY, keyIso, keyMs, postedDay, postedMonths, shiftMonth } from "./dates.js?v=20270102-09";
-import { addSearchTags, attachSuggest, gallerySuggestions, typedFilters } from "./suggest.js?v=20270102-09";
+} from "./state.js?v=20270102-18";
+import { makeVirtualGrid } from "./cards.js?v=20270102-18";
+import { reduceMotion, renderPager, scaled, sizeSlider } from "./ui.js?v=20270102-18";
+import { needGems } from "./home.js?v=20270102-18";
+import { linkView, showView, syncControls, writeUrl } from "./views.js?v=20270102-18";
+import { FLY_EASE, openViewer } from "./viewer.js?v=20270102-18";
+import { renderQuote } from "./quotes.js?v=20270102-18";
+import { openTagMenu, renderTagFilters, tagByName } from "./tags.js?v=20270102-18";
+import { searchTexts } from "./texts.js?v=20270102-18";
+import { DAY, keyIso, keyMs, postedDay, postedMonths, shiftMonth } from "./dates.js?v=20270102-18";
+import { addSearchTags, attachSuggest, gallerySuggestions, typedFilters } from "./suggest.js?v=20270102-18";
 
 const VOCALOID_ARTIST = "topovn"; // whose covers the Vocaloid page shows
 const MIC_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path transform="rotate(45 12 12)" d="M7.2 9.2a5.6 5.6 0 1 1 9.6 0zM7.4 10.8h9.2l-.5 2.4H7.9zM8.4 14.8h7.2L14.2 25a1 1 0 0 1-1 .9h-2.4a1 1 0 0 1-1-.9z"/></svg>';

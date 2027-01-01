@@ -1,9 +1,9 @@
 // The Hall of Fame page; the walk itself is in museum-scene.js, loaded when the page opens.
-import { $, dataUrl, el, itemByFile, items, state, thumbUrl, tweetLists } from "./state.js?v=20270102-09";
-import { cardLabel, LOOP_UNDER, makeVirtualGrid } from "./cards.js?v=20270102-09";
-import { reduceMotion, topbar } from "./ui.js?v=20270102-09";
-import { currentTheme, setMoreMenu } from "./views.js?v=20270102-09";
-import { openViewer } from "./viewer.js?v=20270102-09";
+import { $, dataUrl, el, itemByFile, items, state, thumbUrl, tweetLists } from "./state.js?v=20270102-18";
+import { cardLabel, LOOP_UNDER, makeVirtualGrid } from "./cards.js?v=20270102-18";
+import { reduceMotion, topbar } from "./ui.js?v=20270102-18";
+import { currentTheme, setMoreMenu } from "./views.js?v=20270102-18";
+import { openViewer } from "./viewer.js?v=20270102-18";
 
 // The works of data/museum.json (tools/build_museum.py), each artist's most liked and a few more, hung in a 3D corridor. The walk
 // starts at the last of them and ends before the most liked. museum-scene.js and three.js load when the page first opens.
@@ -22,6 +22,8 @@ window.addEventListener("scroll", () => {
 }, { passive: true });
 // Upright, a phone cuts the side walls off, so the hall waits behind a request to turn it (.museum-turn has the same query).
 const uprightPhone = matchMedia("(orientation: portrait) and (pointer: coarse)");
+// Only iPhones and iPads ask before telling their tilt, which the scene leaves alone under reduced motion.
+$("#museum-motion").hidden = !window.DeviceOrientationEvent?.requestPermission || reduceMotion.matches;
 export const returnToMuseum = () => {
   barTurn = null;
   topbar.classList.remove("recalled");
@@ -119,7 +121,7 @@ export async function openMuseum() {
   const section = $("#museum-walk"); // an element named as the address's #hall-of-fame would draw the browser to its top
   section.style.setProperty("--works", list.length);
   try {
-    const { startMuseum } = await import("./museum-scene.js?v=20270102-09");
+    const { startMuseum } = await import("./museum-scene.js?v=20270102-18");
     progress(0.15);
     museum = await startMuseum({
       canvas: $("#museum-canvas"),

@@ -2,10 +2,10 @@
 import {
   $, artistRank, artistStats, byFile, el, FOLLOWER_RANGES, items, newSeed, numberFmt, ofKind, plural, readPerPage,
   savePerPage, sortLikes, thumbUrl, totalArtists,
-} from "./state.js?v=20270102-09";
-import { phone, profilePicture, renderPager, sizeSlider } from "./ui.js?v=20270102-09";
-import { scrollToResults, showGallery } from "./gallery.js?v=20270102-09";
-import { artistSuggestions, attachSuggest, SUGGEST_MAX } from "./suggest.js?v=20270102-09";
+} from "./state.js?v=20270102-18";
+import { phone, profilePicture, renderPager, sizeSlider } from "./ui.js?v=20270102-18";
+import { scrollToResults, showGallery } from "./gallery.js?v=20270102-18";
+import { artistSuggestions, attachSuggest, SUGGEST_MAX } from "./suggest.js?v=20270102-18";
 
 // Artist Lookup leaves out every artist with a work in Videos except these; their works stay everywhere else.
 const LOOKUP_VIDEO_ARTISTS = new Set(["xrail_gun", "bagwalking31478", "yunayuispink", "darktrusts"]);

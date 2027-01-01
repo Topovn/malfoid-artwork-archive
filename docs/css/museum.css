@@ -193,6 +193,13 @@ html:has(#view-hall-of-fame:not([hidden]) > #museum-walk:not([hidden])) .topbar 
     font-size: 1.125rem;
   }
 
+  .museum-turn p + p {
+    margin-top: -1.125rem;
+    color: #b4bbb7;
+    font-size: 0.875rem;
+    text-wrap: balance;
+  }
+
   .museum-stage .museum-turn svg {
     width: 6rem;
     height: 6rem;

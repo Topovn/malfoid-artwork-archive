@@ -31,10 +31,10 @@ class TagIndexTest(unittest.TestCase):
 
     def test_omitted_and_kept_tags(self):
         items = works(60)
-        wd = {it["f"]: {"1girl": 0.99, "necktie": 0.99} for it in items}
+        wd = {it["f"]: {"1girl": 0.99, "necktie": 0.99, "slytherin": 0.99} for it in items}
         menu, _ = tag_index.build(items, wd, {})
-        self.assertEqual([t for t, *_ in menu["list"]], ["necktie"])
-        self.assertIn("1girl", menu["omitted"])
+        self.assertEqual([t for t, *_ in menu["list"]], ["1girl", "necktie"])
+        self.assertEqual(menu["omitted"], ["slytherin"])
 
     def test_dropped_tags_are_neither_listed_nor_noted(self):
         items = works(100)

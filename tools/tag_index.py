@@ -12,10 +12,10 @@ from site_paths import WD_TAG_MIN
 
 MIN_WORKS = 50
 MAX_SHARE = 0.6  # a tag on more than this share of the works is too common to list
-# The archive is all one girl, mostly genderswapped Draco in a Slytherin uniform, so these say nothing about a work.
+# The archive is mostly genderswapped Draco in a Slytherin uniform, so these say nothing about a work.
 # Danbooru's posts carry them on nearly every Malfoid work; MAX_SHARE finds the rest of the too-common ones.
-OMIT = {"1girl", "school_uniform", "hogwarts_school_uniform", "slytherin", "genderswap", "genderswap_(mtf)"}
-KEEP = {"necktie"}  # common, but still a useful clothing filter
+OMIT = {"school_uniform", "hogwarts_school_uniform", "slytherin", "genderswap", "genderswap_(mtf)"}
+KEEP = {"necktie", "1girl"}  # common, but still useful filters, 1girl beside 1boy
 # Names written on the work: no use as a filter, and left out without a note.
 DROP = {"twitter_username", "artist_name", "character_name", "patreon_username"}
 

@@ -16,8 +16,8 @@ const LOOK = {
 const SIGHT = 42; // works further than this are lost in the fog, so they aren't drawn
 const KEEP = 70; // pictures further than this are let go, and load again on the way back
 const CANDLE_ROOM = 44; // the candles fill this length of corridor and move along with the visitor
-const VIEW_FROM = 3.3; // how far before a side work the visitor best sees it
 const LINGER = 0.1; // the share of a work's scroll spent in front of it, on arriving and again before leaving
+const CHASE = 11.4; // how fast the walk follows the scroll, per second; less than half that when it is a work or more behind
 const FINALE_FROM = 5.1; // and where the walk ends, before the last work
 const TURN = 0.45; // seconds to turn a held work to another page
 const REACH = 2, LIFT = 0.65; // a work in the hand is at most this far from the eye, in metres, and takes this long to get there, in seconds
@@ -107,19 +107,29 @@ function frameGeometry(w, h, scale) {
   return g;
 }
 
+// The size a picture hangs at, and the width of its frame; the last work is the largest.
+function fit({ w, h }, last) {
+  const k = Math.min((last ? 2.7 : 1.55) / h, (last ? 3 : 2.5) / w), grow = last ? 1.5 : 1;
+  return { w: w * k, h: h * k, grow, b: 0.15 * grow };
+}
+
 // A shape run along z, its texture measured in metres.
 const run = (points, depth, bevel = 0) => {
   const s = new Shape(points.map(([x, y]) => new Vector2(x, y)));
   return new ExtrudeGeometry(s, { depth, bevelEnabled: bevel > 0, bevelSize: bevel, bevelOffset: -bevel, bevelThickness: bevel, bevelSegments: 2 });
 };
 
+// Decoded off the main thread: an <img> would be decoded again as it goes to the graphics card, which holds up the walk.
 async function picture(urls) {
-  const img = new Image();
   for (const url of urls) {
-    img.src = url;
     try {
-      await img.decode();
-      const t = new Texture(img);
+      const res = await fetch(url);
+      if (!res.ok) continue;
+      const bitmap = await createImageBitmap(await res.blob(), { imageOrientation: "flipY" }); // WebGL can't flip a bitmap itself
+      const t = new Texture(bitmap);
+      t.flipY = false;
+      t.userData.url = url;
+      t.addEventListener("dispose", () => bitmap.close());
       t.colorSpace = SRGBColorSpace;
       t.anisotropy = 8;
       t.needsUpdate = true;
@@ -156,6 +166,7 @@ export async function startMuseum({ canvas, inSight, section, works, calm, dark,
   // The processor draws the hall small and plain, and only when something changes: no candle flicker, sway or clips.
   const power = drawnBy(), frugal = power === "processor", modest = power === "modest";
   if (frugal) calm = { matches: true };
+  const VIEW_FROM = calm.matches ? 3.3 : 1.9; // how far before a side work the visitor best sees it; further for a gaze that turns less
   const renderer = new WebGLRenderer({ canvas, antialias: !frugal, powerPreference: "high-performance" });
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.15;
@@ -202,7 +213,7 @@ export async function startMuseum({ canvas, inSight, section, works, calm, dark,
             pictureLamp(vec3(side * ${(HALF - 0.85).toFixed(2)}, 3.75, z), vec3(side * ${HALF.toFixed(2)}, 2.1, z), 21.0,
               geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
           }
-          pictureLamp(vec3(0.0, 5.3, ${(END + 1.5).toFixed(2)}), vec3(0.0, 2.7, ${END.toFixed(2)}), 30.0,
+          pictureLamp(vec3(0.0, 5.3, ${(END + 1.5).toFixed(2)}), vec3(0.0, 2.95, ${END.toFixed(2)}), 30.0,
             geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);`);
     };
     return material;
@@ -248,11 +259,12 @@ export async function startMuseum({ canvas, inSight, section, works, calm, dark,
   add(new BoxGeometry(2.1, LEN, 0.024), rugMat, 0, 0.012, MID, -Math.PI / 2);
   const shade = new MeshBasicMaterial({ map: edgeShade(), transparent: true, depthWrite: false, side: DoubleSide });
   // Mouldings along the walls, drawn as seen on the left one: a skirting, a rail over the panels, and a cornice.
-  const mouldings = [
+  const MOULDINGS = [
     [[0, 0], [0.13, 0], [0.13, 0.1], [0.1, 0.13], [0, 0.13]],
     [[0, 0.93], [0.09, 0.93], [0.1, 0.96], [0.15, 0.98], [0.16, 1.01], [0.14, 1.04], [0, 1.06]],
     [[0, SPRING - 0.16], [0.06, SPRING - 0.15], [0.09, SPRING - 0.09], [0.17, SPRING - 0.05], [0.2, SPRING], [0.19, SPRING + 0.05], [0, SPRING + 0.06]],
-  ].map((points) => run(points, LEN));
+  ];
+  const mouldings = MOULDINGS.map((points) => run(points, LEN));
   for (const s of [-1, 1]) {
     const turn = -s * Math.PI / 2;
     add(new PlaneGeometry(0.085, LEN), braidMat, s * 0.93, 0.027, MID, -Math.PI / 2);
@@ -269,6 +281,12 @@ export async function startMuseum({ canvas, inSight, section, works, calm, dark,
   const vault = add(new CylinderGeometry(HALF, HALF, LEN, 64, 1, true, -Math.PI / 2, Math.PI), vaultMat, 0, SPRING, MID);
   vault.rotation.set(-Math.PI / 2, 0, 0);
   add(new PlaneGeometry(HALF * 2, SPRING + HALF), endMat, 0, (SPRING + HALF) / 2, END);
+  // The end wall is dressed like the sides, but for the cornice: the tall picture hangs across its place.
+  const WIDE = HALF * 2;
+  add(new PlaneGeometry(WIDE, 0.82), lay(wood, WIDE / 2.9, 2 / 6, { color: "#ffd9b8", roughness: 0.75 }), 0, 0.53, END + 0.05);
+  for (const points of MOULDINGS.slice(0, 2)) add(run(points, WIDE), trimMat, HALF, 0, END, 0, -Math.PI / 2);
+  add(new PlaneGeometry(WIDE, 0.9), shade, 0, 0.006, END + 0.45).rotation.set(-Math.PI / 2, 0, Math.PI);
+  add(new PlaneGeometry(WIDE, 0.4), shade, 0, 1.24, END + 0.012);
   // Every span stands on a pair of pillars that carry an arch of the same section.
   const spans = Math.ceil(-END / GAP), at = new Matrix4();
   const IN = 0.27, DEEP = 0.44;
@@ -356,14 +374,12 @@ export async function startMuseum({ canvas, inSight, section, works, calm, dark,
   };
   const hung = works.map((it, i) => {
     const last = i === works.length - 1, side = i % 2 ? 1 : -1;
-    const maxH = last ? 3 : 1.55, maxW = last ? 3 : 2.5;
-    const grow = last ? 1.5 : 1, b = 0.15 * grow;
     // The post's pictures, each with a frame of its own shape; the first one hangs.
     const sheets = [it, ...it.pages].map((p) => {
-      const k = Math.min(maxH / p.h, maxW / p.w), w = p.w * k, h = p.h * k;
+      const { w, h, grow, b } = fit(p, last);
       return { w, h, urls: p.urls, loop: p.loop, map: null, film: null, art: new PlaneGeometry(w, h), frame: frameGeometry(w, h, grow), wide: w + b * 2, high: h + b * 2 };
     });
-    const { w, h } = sheets[0];
+    const { w, h, b } = fit(it, last);
     const g = new Group();
     const art = new Mesh(sheets[0].art, new MeshBasicMaterial({ color: BARE, toneMapped: false }));
     const haze = it.spoiler ? { value: 1 } : null;
@@ -389,7 +405,7 @@ export async function startMuseum({ canvas, inSight, section, works, calm, dark,
     const label = new Mesh(new PlaneGeometry(1.1, 0.17), new MeshBasicMaterial({ color: "#cfc4b4", toneMapped: false }));
     label.position.set(0, -h / 2 - b - (last ? 0.2 : 0.15), 0.04);
     g.add(shadow, piece, label, lamp, arm);
-    if (last) g.position.set(0, 2.75, END + 0.02);
+    if (last) g.position.set(0, 3, END + 0.02);
     else {
       g.position.set(side * (HALF - 0.02), 2.34, -i * GAP - GAP / 2);
       g.rotation.y = -side * Math.PI / 2;
@@ -602,6 +618,8 @@ export async function startMuseum({ canvas, inSight, section, works, calm, dark,
   let quiet = 0, fine = false; // fine: standing still for a moment, so drawn as sharp as the screen shows
   let aimed = false; // the pointer moved since the last look at what is under it
   let dirty = true, visible = false, awake = true, z = null; // awake: the window has the visitor's focus
+  let lead = null; // follows the scroll, and z follows it in turn, so the walk's speed never jumps
+  let rush = 0; // 0 at a stroll, when the gaze swings to each work, to 1 when hurrying past, when it stays on the way ahead
   const mouse = new Vector2(9, 9), sway = new Vector2(), ray = new Raycaster();
   let phone = null; // where a phone's tilt looks, -1 to 1 each way like the pointer; null without one
   const gaze = () => phone ?? (mouse.x < 2 ? mouse : null);
@@ -635,14 +653,16 @@ export async function startMuseum({ canvas, inSight, section, works, calm, dark,
     return stops[leg] + (stops[leg + 1] - stops[leg]) * pace;
   };
   const place = (t) => {
-    // The gaze leans to each work as it comes up, only partly and with the feet straight down the rug, as wide swings from
-    // side to side make some visitors sick. An upright window is too narrow for that, so there it turns all the way.
+    // At a stroll the gaze turns to each work as it comes up, and the feet step to the other side for a better angle. Wide
+    // swings make some visitors sick, so with reduced motion it turns only partly, with the feet straight down the rug.
     let lean = 0;
     for (const work of sideWorks) lean += work.side * Math.exp(-(((z - work.z - VIEW_FROM) / 1.35) ** 2));
+    lean *= 1 - rush;
+    const narrow = camera.aspect < 1, turned = calm.matches ? (narrow ? 0.72 : 0.39) : narrow ? 1.12 : 0.95;
     const still = calm.matches ? 0 : 1;
-    camera.position.set(sway.x * 0.12, EYE, z);
+    camera.position.set(sway.x * 0.12 - lean * 1.15 * still, EYE, z);
     const end = Math.max(0, 1 - (z - walkEnd) / 5);
-    camera.rotation.set(0.03 + end * 0.03 + sway.y * 0.035, -lean * (camera.aspect < 1 ? 0.72 : 0.39) - sway.x * 0.07, 0, "YXZ");
+    camera.rotation.set(0.03 + end * 0.03 + sway.y * 0.035, -lean * turned - sway.x * 0.07, 0, "YXZ");
     lamps.forEach((l, i) => {
       l.position.set(Math.sin(i * 2) * 0.8, 3.9, Math.max(END + 2, z + l.userData.dz));
       l.intensity = 15 + still * Math.sin(t * 7 + i * 2) * Math.sin(t * 3.1 + i) * 2.5;
@@ -784,7 +804,7 @@ export async function startMuseum({ canvas, inSight, section, works, calm, dark,
       if (!awake) rest();
     }
     if (aimed) hover();
-    const to = goal(), moving = Math.abs(to - z) > 0.001;
+    const to = goal(), moving = Math.max(Math.abs(to - z), Math.abs(to - lead)) > 0.001 || rush > 0.01;
     const settled = !moving && !reaching();
     const lively = !settled || !fine || dirty || (!calm.matches && gaze() && sway.distanceTo(gaze()) > 0.01);
     if (!lively && (calm.matches || !awake)) return; // nothing changes, or nobody is watching the candles
@@ -811,7 +831,17 @@ export async function startMuseum({ canvas, inSight, section, works, calm, dark,
       resize();
     }
     const t = calm.matches ? 0 : now / 1000;
-    z = calm.matches ? to : z + (to - z) * (1 - Math.exp(-5.7 * dt)); // the same pace at any refresh rate
+    if (calm.matches) {
+      z = lead = to;
+      rush = 0;
+    } else {
+      // Far behind, it follows more loosely, which evens out the slowing in front of each work into a steady walk.
+      const step = 1 - Math.exp((-CHASE * dt) / (1 + 1.3 * Math.min(1, Math.abs(to - z) / GAP))); // the same pace at any refresh rate
+      lead += (to - lead) * step;
+      z += (lead - z) * step;
+      const hurry = Math.min(1, Math.max(0, (Math.abs(lead - z) - 0.7) / 1.3)); // how far z trails tells its speed
+      rush += (hurry - rush) * (1 - Math.exp(-4 * dt));
+    }
     dirty = false;
     if (!calm.matches && gaze()) sway.lerp(gaze(), 1 - Math.exp(-7 * dt));
     flameMat.uniforms.time.value = t;
@@ -890,7 +920,7 @@ export async function startMuseum({ canvas, inSight, section, works, calm, dark,
   };
   setTheme(dark);
   resize();
-  z = goal();
+  z = lead = goal();
   draw();
   new ResizeObserver(() => { dirty = true; }).observe(inSight);
   new ResizeObserver(() => {
@@ -920,7 +950,8 @@ export async function startMuseum({ canvas, inSight, section, works, calm, dark,
       const p = (index + 1) / hung.length;
       const r = section.getBoundingClientRect();
       window.scrollTo({ top: window.scrollY + r.top + p * (r.height - canvas.clientHeight), behavior: "instant" });
-      z = goal();
+      z = lead = goal();
+      rush = 0;
       draw();
     },
     // Takes a work off the wall, or puts it back.
@@ -935,7 +966,8 @@ export async function startMuseum({ canvas, inSight, section, works, calm, dark,
         ys.push(r.top + ((1 - v.y) / 2) * r.height);
       }
       const left = Math.min(...xs), top = Math.min(...ys);
-      return { img: hung[index].still?.image ?? null, left, top, width: Math.max(...xs) - left, height: Math.max(...ys) - top };
+      const url = hung[index].still?.userData.url;
+      return { img: url ? Object.assign(new Image(), { src: url }) : null, left, top, width: Math.max(...xs) - left, height: Math.max(...ys) - top };
     },
   };
 }
