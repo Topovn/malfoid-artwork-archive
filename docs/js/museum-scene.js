@@ -145,7 +145,7 @@ function drawnBy() {
 }
 
 // inSight: an element over the part of the canvas that a phone's address bar leaves in sight.
-// works: [{ w, h, label, urls, loop, wallLoop, inHand, pages }] in walking order, the last one closing the corridor; urls are tried in order,
+// works: [{ w, h, label, urls, loop, wallLoop, inHand, spoiler, pages }] in walking order, the last one closing the corridor; urls are tried in order,
 // and loop is a clip that plays over and over in place of the picture, if any; wallLoop takes its turn while the work hangs.
 // onProgress(share) follows the loading of the room and the pictures in sight, 0 to 1; all are in place on return.
 // calm: the reduced-motion media query. isPaused: whether something covers the page. onHold(held) tells
@@ -162,7 +162,8 @@ export async function startMuseum({ canvas, inSight, section, works, calm, dark,
   const scene = new Scene();
   scene.fog = new Fog("#000", 7, 34);
   scene.background = new Color();
-  const END = -((works.length - 1) * GAP + 7), LEN = START + 6 - END, MID = (START + 6 + END) / 2;
+  // The end wall stands where the walk to the last work is as long as between any two, so it keeps the same pace.
+  const END = -((works.length - 0.5) * GAP - VIEW_FROM + FINALE_FROM), LEN = START + 6 - END, MID = (START + 6 + END) / 2;
   const camera = new PerspectiveCamera(58, 1, 0.1, SIGHT);
 
   // ---- Light over the pictures: every work has a lamp, but a point on the walls is lit by the nearest one on either
@@ -330,6 +331,29 @@ export async function startMuseum({ canvas, inSight, section, works, calm, dark,
       diffuseColor *= texture2D(map, vMapUv, 5.0 * smoothstep(9.0, 24.0, vFogDepth));
     #endif`);
   };
+  // A spoiler hangs blurred: soft enough to guess at, and clear once in the hand. haze: 1 blurred, 0 clear.
+  const veil = (material, haze) => {
+    material.onBeforeCompile = (shader) => {
+      shader.uniforms.haze = haze;
+      shader.fragmentShader = "uniform float haze;\n" + shader.fragmentShader.replace("#include <map_fragment>", `#ifdef USE_MAP
+        vec4 seen = texture2D(map, vMapUv);
+        if (haze > 0.001) {
+          vec2 size = vec2(textureSize(map, 0));
+          float apart = 0.014 * haze; // between two samples, as a share of the picture's width
+          float lod = max(0.0, log2(size.x * apart));
+          vec4 sum = vec4(0.0);
+          float all = 0.0;
+          for (int x = -3; x <= 3; x++) for (int y = -3; y <= 3; y++) {
+            float part = exp(-float(x * x + y * y) / 4.5);
+            sum += part * textureLod(map, vMapUv + vec2(x, y) * apart * vec2(1.0, size.x / size.y), lod);
+            all += part;
+          }
+          seen = sum / all;
+        }
+        diffuseColor *= seen;
+      #endif`);
+    };
+  };
   const hung = works.map((it, i) => {
     const last = i === works.length - 1, side = i % 2 ? 1 : -1;
     const maxH = last ? 3 : 1.55, maxW = last ? 3 : 2.5;
@@ -342,7 +366,9 @@ export async function startMuseum({ canvas, inSight, section, works, calm, dark,
     const { w, h } = sheets[0];
     const g = new Group();
     const art = new Mesh(sheets[0].art, new MeshBasicMaterial({ color: BARE, toneMapped: false }));
-    if (last) art.material.onBeforeCompile = blurFar;
+    const haze = it.spoiler ? { value: 1 } : null;
+    if (haze) veil(art.material, haze);
+    else if (last) art.material.onBeforeCompile = blurFar;
     art.position.z = 0.03;
     const frame = new Mesh(sheets[0].frame, goldMat.clone());
     frame.material.onBeforeCompile = goldMat.onBeforeCompile;
@@ -369,7 +395,7 @@ export async function startMuseum({ canvas, inSight, section, works, calm, dark,
       g.rotation.y = -side * Math.PI / 2;
     }
     scene.add(g);
-    const work = { index: i, z: g.position.z, side: last ? 0 : side, last, urls: it.urls, wallLoop: it.wallLoop, inHand: it.inHand, still: null, video: null, clip: "", group: g, label, name, piece, shadow, art, frame, lift: 0, loading: false,
+    const work = { index: i, z: g.position.z, side: last ? 0 : side, last, urls: it.urls, wallLoop: it.wallLoop, inHand: it.inHand, still: null, video: null, clip: "", group: g, label, name, haze, piece, shadow, art, frame, lift: 0, loading: false,
       sheets, page: 0, wanted: 0, turn: 0, next: 0, way: 1, toward: 1 }; // turn: how far along the turn from page to next, 0 when still; toward: which way the next one goes
     art.userData.work = work;
     return work;
@@ -703,6 +729,7 @@ export async function startMuseum({ canvas, inSight, section, works, calm, dark,
       piece.quaternion.identity().slerp(hand.quaternion, k).multiply(spin.quaternion);
       piece.scale.setScalar(1 + (near / far - 1) * k);
       shadow.material.opacity = Math.max(0, 1 - k * 4);
+      if (work.haze) work.haze.value = 1 - k;
       frame.material.color.copy(goldMat.color).multiplyScalar(1 + 0.9 * k); // the gold keeps its shine away from the lamp
       if (!up && !work.lift && !work.turn && !work.page) {
         lifted.delete(work);

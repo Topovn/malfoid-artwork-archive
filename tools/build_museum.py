@@ -5,6 +5,7 @@ or the owner picked it (PICKS).
 Reads the like counts in the manifests, so it runs after build_malfoid_gallery.py, and writes, for each copy of the site
 (see tools/site_paths.py):
     data/museum.json      {"works": [filenames, most liked first], "loops": [the videos among them and their pages],
+                          "spoilers": [those of SPOILERS among them],
                           "pages": {filename: [the other pictures of its post and those of MORE_PAGES, which a visitor turns to]}}
     museum/<file>.webp    each work at a size that holds up on a wall seen from close by
     museum/<file>.mp4     a small silent copy of each video, which plays over and over in its frame: the short ones on
@@ -54,10 +55,12 @@ PICKS = {
     "tokkyusan-2106756383106564542-01.jpg",
     "Ni7NiA7-2106095294459080736-01.jpg",
     "tsukiguke-2106044034120831080-01.mp4",
+    "basedbinkie-2106004696939078030-01.jpg",
     "hallow_leaf-2105950990516273231-01.jpg",
     "Sco_ttie-2109567168077799496-01.jpg",
     "gichi_kanda-2106340895075524672-01.jpg",
     "ship_o_man1015-2105930888064430381-01.jpg",
+    "OrangTheMan-2105810493151879525-01.jpg",
     "Laizent_7011-2106635149936836791-01.jpg",
     "DANCHUKKEY-2105593854951043334-01.jpg",
     "lianbiglian-2109437996378575357-01.jpg",
@@ -104,6 +107,8 @@ PICKS = {
     "MaxVines4-2106430716322214241-01.jpg",
     "DasPreKuu-2108088113239052389-01.jpg",
 }
+# Hung blurred, as a spoiler, until a visitor takes them off the wall.
+SPOILERS = {"basedbinkie-2106004696939078030-01.jpg", "OrangTheMan-2105810493151879525-01.jpg"}
 # Hung picture -> pictures of the artist's other posts the owner adds to its pages, after those of its own post.
 # They get no frame of their own.
 MORE_PAGES = {"yunayuispink-2106879066737627403-01.png": ["yunayuispink-2107018089489719625-01.png"],
@@ -237,7 +242,8 @@ def hang(folder: Path, works: list[str]) -> list[str]:
 
 def write_list(site: Path, works: list[str], loops: list[str], pages: dict[str, list[str]]) -> None:
     cuts = [f for f in loops if f in WALL_CUTS]
-    (site / "data" / "museum.json").write_text(json.dumps({"works": works, "loops": loops, "cuts": cuts, "pages": pages}, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    spoilers = [f for f in works if f in SPOILERS]
+    (site / "data" / "museum.json").write_text(json.dumps({"works": works, "loops": loops, "cuts": cuts, "spoilers": spoilers, "pages": pages}, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
 def main() -> int:

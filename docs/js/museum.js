@@ -1,9 +1,9 @@
 // The Hall of Fame page; the walk itself is in museum-scene.js, loaded when the page opens.
-import { $, dataUrl, el, itemByFile, items, state, thumbUrl, tweetLists } from "./state.js?v=20270101-70";
-import { cardLabel, LOOP_UNDER, makeVirtualGrid } from "./cards.js?v=20270101-70";
-import { reduceMotion, topbar } from "./ui.js?v=20270101-70";
-import { currentTheme, setMoreMenu } from "./views.js?v=20270101-70";
-import { openViewer } from "./viewer.js?v=20270101-70";
+import { $, dataUrl, el, itemByFile, items, state, thumbUrl, tweetLists } from "./state.js?v=20270102-04";
+import { cardLabel, LOOP_UNDER, makeVirtualGrid } from "./cards.js?v=20270102-04";
+import { reduceMotion, topbar } from "./ui.js?v=20270102-04";
+import { currentTheme, setMoreMenu } from "./views.js?v=20270102-04";
+import { openViewer } from "./viewer.js?v=20270102-04";
 
 // The works of data/museum.json (tools/build_museum.py), each artist's most liked and a few more, hung in a 3D corridor. The walk
 // starts at the last of them and ends before the most liked. museum-scene.js and three.js load when the page first opens.
@@ -11,6 +11,7 @@ export let museum = null;
 export let museumList = []; // in walking order
 let museumLoops = new Set(); // files of the videos, pages included, which play in their frames
 let museumCuts = new Set(); // those with a short moment of their own for the wall
+let museumSpoilers = new Set(); // those blurred until a visitor takes them off the wall
 let museumPages = {}; // file -> the files of its post's other pictures
 let museumRequest = null;
 export let museumAt = 0; // how far along its scroll the walk was last left, 0 to 1
@@ -69,10 +70,11 @@ export function loadMuseum() {
       if (!res.ok) throw new Error(res.status + " " + res.statusText);
       return res.json();
     })
-    .then(({ works, loops = [], cuts = [], pages = {} }) => {
+    .then(({ works, loops = [], cuts = [], spoilers = [], pages = {} }) => {
       museumPages = pages;
       museumLoops = new Set(loops);
       museumCuts = new Set(cuts);
+      museumSpoilers = new Set(spoilers);
       museumList = works.map((f) => itemByFile.get(f)).filter(Boolean).reverse();
       tweetLists.add(museumList);
       return museumList;
@@ -117,7 +119,7 @@ export async function openMuseum() {
   const section = $("#museum-walk"); // an element named as the address's #hall-of-fame would draw the browser to its top
   section.style.setProperty("--works", list.length);
   try {
-    const { startMuseum } = await import("./museum-scene.js?v=20270101-70");
+    const { startMuseum } = await import("./museum-scene.js?v=20270102-04");
     progress(0.15);
     museum = await startMuseum({
       canvas: $("#museum-canvas"),
@@ -129,6 +131,7 @@ export async function openMuseum() {
         label: "@" + it.a,
         urls: [museumPicture(it), thumbUrl(it)],
         loop: museumLoop(it),
+        spoiler: museumSpoilers.has(it.f),
         wallLoop: museumCuts.has(it.f) ? "museum/" + encodeURIComponent(it.f) + ".wall.mp4" : "",
         inHand: it.s >= LOOP_UNDER && !museumCuts.has(it.f), // a longer video waits to be held
         pages: (museumPages[it.f] || []).map((f) => itemByFile.get(f)).filter(Boolean)

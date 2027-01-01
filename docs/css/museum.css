@@ -6,7 +6,7 @@
   opacity: 1;
 }
 
-/* Museum: a tall section whose scroll walks through the corridor, about a screen and a half per work. */
+/* Museum: a tall section whose scroll walks through the corridor, about a screen and three quarters per work. */
 main:has(#view-hall-of-fame:not([hidden])) {
   max-width: none;
   padding: 0;
@@ -26,7 +26,7 @@ main:has(#view-hall-of-fame:not([hidden])) {
 }
 
 .museum {
-  height: calc(100vh + var(--works, 0) * 150vh);
+  height: calc(100vh + var(--works, 0) * 175vh);
   background: #0a0d0c;
 }
 
