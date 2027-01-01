@@ -1,9 +1,9 @@
 // The Hall of Fame page; the walk itself is in museum-scene.js, loaded when the page opens.
-import { $, dataUrl, el, itemByFile, items, state, thumbUrl, tweetLists } from "./state.js?v=20270102-04";
-import { cardLabel, LOOP_UNDER, makeVirtualGrid } from "./cards.js?v=20270102-04";
-import { reduceMotion, topbar } from "./ui.js?v=20270102-04";
-import { currentTheme, setMoreMenu } from "./views.js?v=20270102-04";
-import { openViewer } from "./viewer.js?v=20270102-04";
+import { $, dataUrl, el, itemByFile, items, state, thumbUrl, tweetLists } from "./state.js?v=20270102-09";
+import { cardLabel, LOOP_UNDER, makeVirtualGrid } from "./cards.js?v=20270102-09";
+import { reduceMotion, topbar } from "./ui.js?v=20270102-09";
+import { currentTheme, setMoreMenu } from "./views.js?v=20270102-09";
+import { openViewer } from "./viewer.js?v=20270102-09";
 
 // The works of data/museum.json (tools/build_museum.py), each artist's most liked and a few more, hung in a 3D corridor. The walk
 // starts at the last of them and ends before the most liked. museum-scene.js and three.js load when the page first opens.
@@ -119,7 +119,7 @@ export async function openMuseum() {
   const section = $("#museum-walk"); // an element named as the address's #hall-of-fame would draw the browser to its top
   section.style.setProperty("--works", list.length);
   try {
-    const { startMuseum } = await import("./museum-scene.js?v=20270102-04");
+    const { startMuseum } = await import("./museum-scene.js?v=20270102-09");
     progress(0.15);
     museum = await startMuseum({
       canvas: $("#museum-canvas"),

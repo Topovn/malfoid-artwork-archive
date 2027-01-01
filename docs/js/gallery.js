@@ -3,17 +3,20 @@ import {
   $, artistStats, asCard, booruArtistUrl, el, foldSearch, FOLLOWER_RANGES, formerHandles, GEM_FILTERS, gemTweets,
   items, LIKE_RANGES, newSeed, numberFmt, ofKind, pieceOf, plural, PRE_REDTENERI, profileUrl, readPerPage,
   resolveHandle, ROLLING_RANGES, savePerPage, state, totalArtists, totalWorks, workOrder,
-} from "./state.js?v=20270102-04";
-import { makeVirtualGrid } from "./cards.js?v=20270102-04";
-import { reduceMotion, renderPager, scaled, sizeSlider } from "./ui.js?v=20270102-04";
-import { needGems } from "./home.js?v=20270102-04";
-import { showView, syncControls, writeUrl } from "./views.js?v=20270102-04";
-import { FLY_EASE, openViewer } from "./viewer.js?v=20270102-04";
-import { renderQuote } from "./quotes.js?v=20270102-04";
-import { openTagMenu, renderTagFilters, tagByName } from "./tags.js?v=20270102-04";
-import { searchTexts } from "./texts.js?v=20270102-04";
-import { DAY, keyIso, keyMs, postedDay, postedMonths, shiftMonth } from "./dates.js?v=20270102-04";
-import { addSearchTags, attachSuggest, gallerySuggestions, typedFilters } from "./suggest.js?v=20270102-04";
+} from "./state.js?v=20270102-09";
+import { makeVirtualGrid } from "./cards.js?v=20270102-09";
+import { reduceMotion, renderPager, scaled, sizeSlider } from "./ui.js?v=20270102-09";
+import { needGems } from "./home.js?v=20270102-09";
+import { linkView, showView, syncControls, writeUrl } from "./views.js?v=20270102-09";
+import { FLY_EASE, openViewer } from "./viewer.js?v=20270102-09";
+import { renderQuote } from "./quotes.js?v=20270102-09";
+import { openTagMenu, renderTagFilters, tagByName } from "./tags.js?v=20270102-09";
+import { searchTexts } from "./texts.js?v=20270102-09";
+import { DAY, keyIso, keyMs, postedDay, postedMonths, shiftMonth } from "./dates.js?v=20270102-09";
+import { addSearchTags, attachSuggest, gallerySuggestions, typedFilters } from "./suggest.js?v=20270102-09";
+
+const VOCALOID_ARTIST = "topovn"; // whose covers the Vocaloid page shows
+const MIC_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path transform="rotate(45 12 12)" d="M7.2 9.2a5.6 5.6 0 1 1 9.6 0zM7.4 10.8h9.2l-.5 2.4H7.9zM8.4 14.8h7.2L14.2 25a1 1 0 0 1-1 .9h-2.4a1 1 0 0 1-1-.9z"/></svg>';
 
 const REDTENERI_FIRST = Date.parse("2026-09-22T14:03:30Z"); // the moment of REDTENERI's first post
 export let filtered = [];
@@ -197,6 +200,15 @@ function renderChips() {
       el.activeArtist.append(a);
     };
     if (!stats?.gone) link(profileUrl({ a: stats ? stats.handle : state.artist }), "Twitter profile", '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M23.953 4.57a10 10 0 01-2.825.775 4.958 4.958 0 002.163-2.723c-.951.555-2.005.959-3.127 1.184a4.92 4.92 0 00-8.384 4.482C7.69 8.095 4.067 6.13 1.64 3.162a4.822 4.822 0 00-.666 2.475c0 1.71.87 3.213 2.188 4.096a4.904 4.904 0 01-2.228-.616v.06a4.923 4.923 0 003.946 4.827 4.996 4.996 0 01-2.212.085 4.936 4.936 0 004.604 3.417 9.867 9.867 0 01-6.102 2.105c-.39 0-.779-.023-1.17-.067a13.995 13.995 0 007.557 2.209c9.053 0 13.998-7.496 13.998-13.985 0-.21 0-.42-.015-.63A9.935 9.935 0 0024 4.59z"/></svg>Profile ↗');
+    if (stats?.handle.toLowerCase() === VOCALOID_ARTIST) {
+      const a = document.createElement("a");
+      a.className = "chip-profile";
+      a.href = "#vocaloid";
+      a.dataset.view = "vocaloid";
+      a.innerHTML = MIC_ICON + "Vocaloid ↗";
+      linkView(a);
+      el.activeArtist.append(a);
+    }
     if (stats?.booru) link(booruArtistUrl(stats.booru), "Danbooru artist tag", DANBOORU_ICON + "Danbooru ↗");
   }
   el.activeArtist.hidden = !el.activeArtist.children.length;

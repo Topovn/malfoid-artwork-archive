@@ -3,31 +3,31 @@ import {
   $, DEFAULT_VIEW, el, fmtDate, FOLLOWER_RANGES, GEM_FILTERS, hiddenViews, itemByFile, items, LIKE_RANGES,
   newSeed, numberFmt, onLocalhost, plural, PRE_REDTENERI, RATING_NAMES, ROLLING_RANGES, state, totalArtists,
   totalWorks, VIEWS, visitorView,
-} from "./state.js?v=20270102-04";
-import { buildHome, homeWall } from "./home.js?v=20270102-04";
-import { clamp, reduceMotion, topbar } from "./ui.js?v=20270102-04";
-import { artistPerPage, renderArtists, setArtistSeed } from "./artists.js?v=20270102-04";
+} from "./state.js?v=20270102-09";
+import { buildHome, homeWall } from "./home.js?v=20270102-09";
+import { clamp, reduceMotion, topbar } from "./ui.js?v=20270102-09";
+import { artistPerPage, renderArtists, setArtistSeed } from "./artists.js?v=20270102-09";
 import {
   applyFilters, galleryCards, grid, pageStart, perPage, renderPage, setComicArtistBefore, setGallerySeed,
   setSortBeforeComicArtist, showKind,
-} from "./gallery.js?v=20270102-04";
-import { renderShuffle, shuffleGrid, shuffleList } from "./shuffle.js?v=20270102-04";
-import { buildTimeline, drawChart } from "./home-activity.js?v=20270102-04";
+} from "./gallery.js?v=20270102-09";
+import { renderShuffle, shuffleGrid, shuffleList } from "./shuffle.js?v=20270102-09";
+import { buildTimeline, drawChart } from "./home-activity.js?v=20270102-09";
 import {
   dayDate, dayList, dayShown, daySlot, dayTitleFmt, renderOnThisDay, setDayPick, setDaySeed,
-} from "./onthisday.js?v=20270102-04";
-import { buildTimelineView, scheduleRail, timelineCard, tlView, updateRail } from "./timeline.js?v=20270102-04";
-import { closeViewer, finishLeaving, leavingViewer, openInSlot, slotOf } from "./viewer.js?v=20270102-04";
-import { openHeatmap, HEAT_TABS, heatList, ownerPlaces } from "./heatmap.js?v=20270102-04";
-import { renderQuote } from "./quotes.js?v=20270102-04";
-import { dropUnknownTags, needTags } from "./tags.js?v=20270102-04";
-import { needTexts } from "./texts.js?v=20270102-04";
-import { postedMonths, shiftMonth, thisMonth } from "./dates.js?v=20270102-04";
+} from "./onthisday.js?v=20270102-09";
+import { buildTimelineView, scheduleRail, timelineCard, tlView, updateRail } from "./timeline.js?v=20270102-09";
+import { closeViewer, finishLeaving, leavingViewer, openInSlot, slotOf } from "./viewer.js?v=20270102-09";
+import { openHeatmap, HEAT_TABS, heatList, ownerPlaces } from "./heatmap.js?v=20270102-09";
+import { renderQuote } from "./quotes.js?v=20270102-09";
+import { dropUnknownTags, needTags } from "./tags.js?v=20270102-09";
+import { needTexts } from "./texts.js?v=20270102-09";
+import { postedMonths, shiftMonth, thisMonth } from "./dates.js?v=20270102-09";
 import {
   museum, museumAt, museumGrid, museumList, openMuseum, returnToMuseum, setMuseumAt,
-} from "./museum.js?v=20270102-04";
-import { emoteSets, loadEmotes, renderEmotes } from "./emotes.js?v=20270102-04";
-import { loadVocaloid } from "./vocaloid.js?v=20270102-04";
+} from "./museum.js?v=20270102-09";
+import { emoteSets, loadEmotes, renderEmotes } from "./emotes.js?v=20270102-09";
+import { loadVocaloid } from "./vocaloid.js?v=20270102-09";
 
 const VIEW_TITLES = {
   home: "The Malfoid Artwork Archive",
@@ -402,7 +402,8 @@ function restoreFromUrl() {
 window.addEventListener("popstate", restoreFromUrl);
 window.addEventListener("hashchange", restoreFromUrl);
 
-for (const a of document.querySelectorAll(".nav a[data-view], .footer a[data-view], .ideas-note a[data-view], .shelf-visit")) {
+// A link to another page of the site opens it in place.
+export function linkView(a) {
   a.addEventListener("click", (e) => {
     e.preventDefault();
     const returning = a.dataset.view === "hall-of-fame" && state.view !== "hall-of-fame";
@@ -412,6 +413,7 @@ for (const a of document.querySelectorAll(".nav a[data-view], .footer a[data-vie
     else window.scrollTo({ top: 0 });
   });
 }
+for (const a of document.querySelectorAll(".nav a[data-view], .footer a[data-view], .ideas-note a[data-view], .shelf-visit")) linkView(a);
 
 // ---------- Theme switch sparks (off) ----------
 // To turn on, uncomment this block and the sparkle(x, y) call in the theme switch.

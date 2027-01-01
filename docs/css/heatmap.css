@@ -468,7 +468,6 @@ button:is(.heat-region, .heat-row):hover {
     stroke-width: 0.8;
   }
 
-  .heat-regions,
   .heat-region {
     flex: none;
     padding: 0.25rem 0.625rem;
