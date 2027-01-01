@@ -3,24 +3,24 @@ import {
   $, artistStats, booruArtistUrl, CONFIG, el, fmtDate, fmtLikes, itemByFile, kindLabel, linkFor, localMedia,
   mediaUrl, numberFmt, pickSet, pieceOf, plural, profileUrl, RATING_NAMES, releaseBase, resolveHandle, state,
   thumbUrl, tweetLists, tweetPages, VIDEO_EXTS, wholes,
-} from "./state.js?v=20270101-50";
-import { workHref } from "./cards.js?v=20270101-50";
-import { badge, onScreen, reduceMotion } from "./ui.js?v=20270101-50";
+} from "./state.js?v=20270101-51";
+import { workHref } from "./cards.js?v=20270101-51";
+import { badge, onScreen, reduceMotion } from "./ui.js?v=20270101-51";
 import {
   applyFilters, galleryCards, grid, pageStart, perPage, renderPage, showGallery,
-} from "./gallery.js?v=20270101-50";
-import { homeWall } from "./home.js?v=20270101-50";
-import { shuffleGrid, shuffleList } from "./shuffle.js?v=20270101-50";
-import { dayList, daySlot } from "./onthisday.js?v=20270101-50";
-import { focusTimelineCard, tlView } from "./timeline.js?v=20270101-50";
-import { TAGS } from "./owner.js?v=20270101-50";
-import { syncControls, writeUrl } from "./views.js?v=20270101-50";
-import { placeGrid, placeList } from "./heatmap.js?v=20270101-50";
-import { needTags, tagGroups, tagList } from "./tags.js?v=20270101-50";
-import { picksEditable, togglePick } from "./favorites.js?v=20270101-50";
-import { needTexts, renderPostText } from "./texts.js?v=20270101-50";
-import { resetGestures, setSuppressClick, slideStep, suppressClick, tapTimer } from "./viewer-touch.js?v=20270101-50";
-import { museum, museumList, placeMuseumSpot } from "./museum.js?v=20270101-50";
+} from "./gallery.js?v=20270101-51";
+import { homeWall } from "./home.js?v=20270101-51";
+import { shuffleGrid, shuffleList } from "./shuffle.js?v=20270101-51";
+import { dayList, daySlot } from "./onthisday.js?v=20270101-51";
+import { focusTimelineCard, tlView } from "./timeline.js?v=20270101-51";
+import { TAGS } from "./owner.js?v=20270101-51";
+import { syncControls, writeUrl } from "./views.js?v=20270101-51";
+import { ownerPlaces } from "./heatmap.js?v=20270101-51";
+import { needTags, tagGroups, tagList } from "./tags.js?v=20270101-51";
+import { picksEditable, togglePick } from "./favorites.js?v=20270101-51";
+import { needTexts, renderPostText } from "./texts.js?v=20270101-51";
+import { resetGestures, setSuppressClick, slideStep, suppressClick, tapTimer } from "./viewer-touch.js?v=20270101-51";
+import { museum, museumList, placeMuseumSpot } from "./museum.js?v=20270101-51";
 
 const danbooruUrl = (it) => (Number.isInteger(it.b) && it.b > 0 ? `https://danbooru.donmai.us/posts/${it.b}` : "");
 export let viewerList = [];
@@ -300,7 +300,7 @@ el.viewer.addEventListener("close", () => {
   const g =
     state.view === "gallery" && viewerBase === galleryCards ? grid
       : state.view === "shuffle" && viewerBase === shuffleList ? shuffleGrid
-        : state.view === "heatmap" && viewerBase === placeList ? placeGrid
+        : state.view === "heatmap" && viewerBase === ownerPlaces()?.list ? ownerPlaces().grid
           : day ? day.grid
             : null;
   // The viewer may have stepped onto another page; show that page so the work is visible.

@@ -3,17 +3,17 @@ import {
   $, artistStats, asCard, booruArtistUrl, el, foldSearch, FOLLOWER_RANGES, formerHandles, GEM_FILTERS, gemTweets,
   items, LIKE_RANGES, newSeed, numberFmt, ofKind, pieceOf, plural, PRE_REDTENERI, profileUrl, readPerPage,
   resolveHandle, ROLLING_RANGES, savePerPage, state, totalArtists, totalWorks, workOrder,
-} from "./state.js?v=20270101-50";
-import { makeVirtualGrid } from "./cards.js?v=20270101-50";
-import { reduceMotion, renderPager, scaled, sizeSlider } from "./ui.js?v=20270101-50";
-import { needGems } from "./home.js?v=20270101-50";
-import { showView, syncControls, writeUrl } from "./views.js?v=20270101-50";
-import { FLY_EASE, openViewer } from "./viewer.js?v=20270101-50";
-import { renderQuote } from "./quotes.js?v=20270101-50";
-import { openTagMenu, renderTagFilters, tagByName } from "./tags.js?v=20270101-50";
-import { searchTexts } from "./texts.js?v=20270101-50";
-import { DAY, keyIso, keyMs, postedDay, postedMonths, shiftMonth } from "./dates.js?v=20270101-50";
-import { addSearchTags, attachSuggest, gallerySuggestions, typedFilters } from "./suggest.js?v=20270101-50";
+} from "./state.js?v=20270101-51";
+import { makeVirtualGrid } from "./cards.js?v=20270101-51";
+import { reduceMotion, renderPager, scaled, sizeSlider } from "./ui.js?v=20270101-51";
+import { needGems } from "./home.js?v=20270101-51";
+import { showView, syncControls, writeUrl } from "./views.js?v=20270101-51";
+import { FLY_EASE, openViewer } from "./viewer.js?v=20270101-51";
+import { renderQuote } from "./quotes.js?v=20270101-51";
+import { openTagMenu, renderTagFilters, tagByName } from "./tags.js?v=20270101-51";
+import { searchTexts } from "./texts.js?v=20270101-51";
+import { DAY, keyIso, keyMs, postedDay, postedMonths, shiftMonth } from "./dates.js?v=20270101-51";
+import { addSearchTags, attachSuggest, gallerySuggestions, typedFilters } from "./suggest.js?v=20270101-51";
 
 const REDTENERI_FIRST = Date.parse("2026-09-22T14:03:30Z"); // the moment of REDTENERI's first post
 export let filtered = [];

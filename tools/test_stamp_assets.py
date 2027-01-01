@@ -19,7 +19,7 @@ class SiteLinksTest(unittest.TestCase):
 
     def test_the_page_links_every_file(self):
         html = (sa.DOCS / "index.html").read_text(encoding="utf-8")
-        files = [f"js/{p.name}" for p in (sa.DOCS / "js").glob("*.js") if p.name != "museum-scene.js"]
+        files = [f"js/{p.name}" for p in (sa.DOCS / "js").glob("*.js") if p.name not in ("museum-scene.js", "heatmap-owner.js")]
         files += [f"css/{p.name}" for p in (sa.DOCS / "css").glob("*.css")]
         for f in files:
             self.assertEqual(html.count(f'"{f}?v='), 1, f)

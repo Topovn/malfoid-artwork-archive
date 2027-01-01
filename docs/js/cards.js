@@ -1,7 +1,7 @@
 // The cards works are shown on: the grid that draws only those near the screen, clips, and the shuffle animation.
-import { fmtLikes, kindLabel, linkFor, pickSet, thumbUrl, VIDEO_EXTS } from "./state.js?v=20270101-50";
-import { badge, onScreen, openOnClick, reduceMotion, scaled, topbar } from "./ui.js?v=20270101-50";
-import { makePick, setPick } from "./favorites.js?v=20270101-50";
+import { fmtLikes, kindLabel, linkFor, pickSet, thumbUrl, VIDEO_EXTS } from "./state.js?v=20270101-51";
+import { badge, onScreen, openOnClick, reduceMotion, scaled, topbar } from "./ui.js?v=20270101-51";
+import { makePick, setPick } from "./favorites.js?v=20270101-51";
 
 const CELL_RATIO = 4 / 3; // height / width of a grid cell: the shape that crops the works least
 const OVERSCAN = 2; // rows rendered above and below the viewport

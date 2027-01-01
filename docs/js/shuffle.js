@@ -1,12 +1,12 @@
 // The Shuffle page.
 import {
   $, artistRank, asCard, el, itemByFile, items, newSeed, plural, randomRank, state, tweetLists, tweetPages,
-} from "./state.js?v=20270101-50";
-import { dealGrid, dealing, makeVirtualGrid, picturesReady } from "./cards.js?v=20270101-50";
-import { phone, reduceMotion, sizeSlider } from "./ui.js?v=20270101-50";
-import { writeUrl } from "./views.js?v=20270101-50";
-import { openViewer } from "./viewer.js?v=20270101-50";
-import { mondayOf, postedDay, weekLabel } from "./dates.js?v=20270101-50";
+} from "./state.js?v=20270101-51";
+import { dealGrid, dealing, makeVirtualGrid, picturesReady } from "./cards.js?v=20270101-51";
+import { phone, reduceMotion, sizeSlider } from "./ui.js?v=20270101-51";
+import { writeUrl } from "./views.js?v=20270101-51";
+import { openViewer } from "./viewer.js?v=20270101-51";
+import { mondayOf, postedDay, weekLabel } from "./dates.js?v=20270101-51";
 
 const SHUFFLE_SIZE = 60; // works shown in the Shuffle view, one per artist; fills the last row of 3, 4, 5 or 6
 const SHUFFLE_PHONE_SIZE = 20; // and on a phone, where they take many screens

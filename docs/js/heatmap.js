@@ -1,30 +1,20 @@
 // The Heatmap page: the world map, and two films of how it filled, each on a tab of its own.
-import {
-  $, artistStats, COMIC_DUBBERS, items, nameCollator, numberFmt, state, thumbUrl, tweetLead, tweetLists, WORK_ORDERS,
-} from "./state.js?v=20270101-50";
-import { makeVirtualGrid } from "./cards.js?v=20270101-50";
-import { clamp, profilePicture, reduceMotion } from "./ui.js?v=20270101-50";
-import { showGallery } from "./gallery.js?v=20270101-50";
-import { svgEl } from "./home-activity.js?v=20270101-50";
-import { writeUrl } from "./views.js?v=20270101-50";
-import { openViewer } from "./viewer.js?v=20270101-50";
+import { $, adminView, items, nameCollator, numberFmt, state } from "./state.js?v=20270101-51";
+import { clamp, reduceMotion } from "./ui.js?v=20270101-51";
+import { svgEl } from "./home-activity.js?v=20270101-51";
+import { writeUrl } from "./views.js?v=20270101-51";
 
-// Artist like totals: three significant digits, so 1.06M and 1.03M don't both read "1M".
-const totalFmt = new Intl.NumberFormat("en-US", { notation: "compact", maximumSignificantDigits: 3, roundingMode: "trunc" });
-
-// Artists, or their works, by where X says their artists' accounts are based (tools/fetch_locations.py), on the country shapes of
+// Artists, or their works, by where X says their artists' accounts are based, on the country shapes of
 // tools/build_world.py. X gives some accounts only a region ("East Asia"): any place without a shape is one, and
-// stands under the map. A place opens its most liked works, one card per tweet. Comic dubbers are left out.
-// Admin view only for now.
+// stands under the map. Only totals are published (tools/build_heatmap.py), without the countries of few artists.
+// The admin view adds heatmap-owner.js, once the owner's local server has the artists' places.
+let owner = null;
+export const ownerPlaces = () => owner?.places; // {list, grid}: the owner's cards, for the viewer
 const HEAT_STEPS = { artists: [1, 5, 20, 100, 300], works: [1, 10, 50, 200, 1000] }; // where each shade starts
-const PLACE_WORKS = 60; // shown at first, and added by Show more
 let heatRequest = null;
-let heatPlaces = null; // name -> {name, country, works, artists}
+let heatPlaces = null; // name -> {name, country, flag, counts: {artists, works}}
 const placeAreas = new Map(); // country or region -> its shapes on the map
-let placeWorks = []; // the open place's works, one per tweet (see rankPlaceWorks)
-export let placeList = []; // those on the page
 const DOT_SIZE = 3.5; // the radius of a small country's dot, on the whole map
-const PLACE_ARTISTS = 10; // the most liked artists of a place, shown above its works
 let heatWorld = null; // the shapes' file: its size and the regions' zooms
 let mapBox = null; // the part of the map in sight, [x, y, width, height] in its own units
 let mapTo = null; // where it is moving to, or is
@@ -33,29 +23,21 @@ let mapFollows = false; // whether followMap is running
 const MAP_ZOOM_MAX = 12;
 const MAP_FOLLOW_MS = 20; // how far behind the wheel the map may trail
 const MAP_DRAG_SLOP = 4; // pixels a press may move and still open the country under it
-const heatCount = (place) => (state.heatBy === "works" ? place.works.length : place.artists.size);
-export const placeGrid = makeVirtualGrid({
-  container: $("#place-grid"),
-  isActive: () => state.view === "heatmap" && state.heatTab === "map",
-  onOpen: (i, list, btn) => openViewer(i, list, btn),
-});
-
+const heatCount = (place) => place.counts[state.heatBy];
 // The films, by their tab, on UTC, so their days are about right for most artists: all from two days before Malfoid began, up to an hour of their own.
 const FILM_FROM = Date.parse("2026-09-21T00:00Z");
-const FILM_FIRST = 38; // the hour Malfoid began: works before it count, but don't pop up
-const FILM_NO_POPS = new Set(["kusarikaketeru"]); // artists from outside the Malfoid wave, whose works count but never pop up
 const makeFilm = (title, end) => ({
   title,
   last: (Date.parse(end) - FILM_FROM) / 36e5,
   hour: 0, // where it is
-  list: [], // its hours' most liked works in order, for the viewer
+  list: [], // its works for the viewer, from the owner's module
 });
 const FILMS = {
-  boom: makeFilm("October 2026 Malfoid boom, hour by hour", "2026-11-01T00:00Z"),
+  oct2026: makeFilm("October 2026 Malfoid boom, hour by hour", "2026-11-01T00:00Z"),
   2026: makeFilm("Malfoid in 2026, hour by hour", "2027-01-01T00:00Z"),
 };
 const FILMS_LAST = Math.max(...Object.values(FILMS).map((f) => f.last));
-let film = FILMS.boom; // the one on the page, or last on it
+let film = FILMS.oct2026; // the one on the page, or last on it
 export const HEAT_TABS = ["map", ...Object.keys(FILMS)];
 
 function showHeatTab() {
@@ -82,7 +64,7 @@ $("#heat-tabs").addEventListener("click", (e) => {
 });
 
 // The works the viewer steps through on the open tab.
-export const heatList = () => (state.heatTab === "map" ? placeList : film.list);
+export const heatList = () => (state.heatTab === "map" ? owner?.places.list || [] : film.list);
 
 // Resolves to the open tab's works, once the map is drawn.
 export function openHeatmap() {
@@ -93,8 +75,16 @@ export function openHeatmap() {
     if (!res.ok) throw new Error(`${path}: ${res.status} ${res.statusText}`);
     return res.json();
   };
-  heatRequest ||= Promise.all([load("data/world.json"), load("data/locations.json")])
-    .then(([world, locations]) => drawHeatmap(world, locations))
+  const open = async () => {
+    const world = await load("data/world.json");
+    const based = adminView && (await fetch("data/locations.json")); // a clone has none and sees the totals
+    if (based?.ok) {
+      owner = (await import("./heatmap-owner.js?v=20270101-51")).default(ownerKit);
+      return drawHeatmap(world, owner.placesOf(world, await based.json()));
+    }
+    drawHeatmap(world, totalPlaces(world, await load("data/heatmap.json")));
+  };
+  heatRequest ||= open()
     .catch((err) => {
       console.error(err);
       heatRequest = null; // the next visit tries again
@@ -103,7 +93,7 @@ export function openHeatmap() {
   return heatRequest.then(() => {
     if (heatPlaces) {
       shadeHeatmap();
-      renderPlace();
+      owner?.renderPlace();
     }
     return heatList();
   });
@@ -129,8 +119,9 @@ function placeLabel(place, count) {
 }
 
 function placeButton(place, className) {
-  const b = document.createElement("button");
-  b.type = "button";
+  const opens = owner || heatWorld.zoom[place.name]; // a region zooms the map for everyone
+  const b = document.createElement(opens ? "button" : "div");
+  if (opens) b.type = "button";
   b.className = className;
   b.dataset.place = place.name;
   b.append(...placeLabel(place, heatCount(place)));
@@ -167,19 +158,17 @@ function heatLegend(steps) {
   });
 }
 
-function drawHeatmap(world, locations) {
-  const names = new Map(); // every name X may use, lowercased -> the country's name here
-  for (const c of world.countries) for (const n of [c.n, ...(c.x || [])]) names.set(n.toLowerCase(), c);
-  const places = new Map();
-  for (const it of items) {
-    const based = locations[it._al];
-    if (typeof based !== "string" || COMIC_DUBBERS.has(it._al)) continue;
-    const country = names.get(based.toLowerCase());
-    const name = country?.n || based;
-    if (!places.has(name)) places.set(name, { name, country: !!country, flag: country?.f, works: [], artists: new Set() });
-    places.get(name).works.push(it);
-    places.get(name).artists.add(it._al);
-  }
+// The places of the published totals.
+function totalPlaces(world, { map, films }) {
+  const countries = new Map(world.countries.map((c) => [c.n, c]));
+  return new Map(map.map(({ n, a, w }) => [n, {
+    name: n, country: countries.has(n), flag: countries.get(n)?.f, counts: { artists: a, works: w }, steps: films[n] || [],
+  }]));
+}
+
+function drawHeatmap(world, places) {
+  $("#view-heatmap").classList.toggle("totals", !owner);
+  if (!owner) state.place = ""; // totals open no place
   $("#heat-map").prepend(worldMap(world, places, placeAreas));
   heatWorld = world;
   moveMap([0, 0, world.w]);
@@ -364,81 +353,9 @@ for (const type of ["pointerup", "pointercancel"]) {
 $("#heat-map").addEventListener("touchmove", (e) => e.touches.length > 1 && e.cancelable && e.preventDefault(), { passive: false });
 $("#heat-map").addEventListener("click", (e) => mapDragged && e.target.closest("svg") && e.stopPropagation(), true);
 $("#heat-world").addEventListener("click", () => zoomMap());
-
-// The place's artists with the most likes in all; each opens their works in the Gallery.
-function renderPlaceArtists(place) {
-  const top = [...place.artists].map((key) => artistStats.get(key))
-    .sort((a, b) => b.likes - a.likes || nameCollator.compare(a.handle, b.handle)).slice(0, PLACE_ARTISTS);
-  $("#place-artists").replaceChildren(...top.map((artist) => {
-    const a = document.createElement("a");
-    a.className = "place-artist";
-    a.href = `?artist=${encodeURIComponent(artist.handle)}#gallery`;
-    const likes = document.createElement("span");
-    likes.className = "place-artist-likes";
-    likes.textContent = "♥ " + totalFmt.format(artist.likes);
-    a.append(profilePicture(artist.key), "@" + artist.handle, likes);
-    a.addEventListener("click", (e) => {
-      if (e.metaKey || e.ctrlKey || e.shiftKey) return; // a new tab or window
-      e.preventDefault();
-      showGallery({ artist: artist.handle, q: "", likes: "", date: "", followers: "", kind: "", page: 1 });
-    });
-    return a;
-  }));
-  $("#place-artists").scrollLeft = 0;
-}
-
-// Each artist's most liked work first, so the top shows as many artists as it can, then all their others.
-function rankPlaceWorks(works) {
-  const seen = new Set();
-  const best = [];
-  const rest = [];
-  for (const it of [...new Set(works.map(tweetLead))].sort(WORK_ORDERS.liked)) {
-    (seen.has(it._al) ? rest : best).push(it);
-    seen.add(it._al);
-  }
-  return [...best, ...rest];
-}
-
-// Shows the place the address names, or none. One picked on the map leaves the map as it is.
-function renderPlace(onMap = false) {
-  const place = heatPlaces.get(state.place);
-  for (const b of document.querySelectorAll("#view-heatmap button[data-place]")) {
-    b.setAttribute("aria-pressed", String(b.dataset.place === place?.name));
-  }
-  outlinePlace("picked", place?.name);
-  $("#place").hidden = !place;
-  const shown = $("#place-title").textContent;
-  if (!place) {
-    placeWorks = placeList = [];
-    return placeGrid.setData(placeList);
-  }
-  if (shown === place.name && placeList.length) return placeGrid.relayout(); // back on the page: as it was left
-  $("#place-title").textContent = place.name;
-  // A region zooms the map to it; a country out of sight brings the world back.
-  if (!place.country) zoomMap(place.name);
-  else if (!onMap && mapZoomed() && !inSight(place)) zoomMap();
-  renderPlaceArtists(place);
-  placeWorks = rankPlaceWorks(place.works);
-  placeList = [];
-  morePlaceWorks();
-}
-
-function morePlaceWorks() {
-  placeList = placeWorks.slice(0, placeList.length + PLACE_WORKS);
-  tweetLists.add(placeList);
-  placeGrid.setData(placeList);
-  $("#place-more").hidden = placeList.length === placeWorks.length;
-}
-$("#place-more").addEventListener("click", morePlaceWorks);
-
-$("#view-heatmap").addEventListener("click", (e) => {
-  const name = e.target.closest("[data-place]")?.dataset.place;
-  if (!name) return;
-  state.place = name;
-  renderPlace(!!e.target.closest("#heat-map"));
-  writeUrl(undefined, true);
-  if (!heatPlaces.get(name).country) return zoomMap(name); // stays at the map, to pick a country
-  $("#place").scrollIntoView({ behavior: reduceMotion.matches ? "auto" : "smooth" });
+$("#heat-regions").addEventListener("click", (e) => {
+  const region = !owner && e.target.closest("button")?.dataset.place; // the admin view opens the region too
+  if (region) zoomMap(region);
 });
 
 $("#heat-by").addEventListener("click", (e) => {
@@ -446,14 +363,14 @@ $("#heat-by").addEventListener("click", (e) => {
   state.heatBy = e.target.value;
   if (heatPlaces) {
     shadeHeatmap();
-    renderPlace();
+    owner?.renderPlace();
   }
   writeUrl();
 });
 
 // Pointing at a region or a listed country outlines it like pointing at the map does.
 $("#view-heatmap").addEventListener("pointerover", (e) => {
-  outlinePlace("lit", e.target.closest("button[data-place]")?.dataset.place);
+  outlinePlace("lit", e.target.closest(".heat-row[data-place], .heat-region[data-place]")?.dataset.place);
 });
 $("#view-heatmap").addEventListener("pointerleave", () => outlinePlace("lit"));
 
@@ -464,8 +381,8 @@ $("#heat-map").addEventListener("pointermove", (e) => {
   if (!place) return;
   const name = tip.querySelector("strong");
   if (name.textContent !== place.name) name.replaceChildren(...flagName(place));
-  tip.querySelector(".heat-tip-works").textContent = numberFmt.format(place.works.length);
-  tip.querySelector(".heat-tip-artists").textContent = numberFmt.format(place.artists.size);
+  tip.querySelector(".heat-tip-works").textContent = numberFmt.format(place.counts.works);
+  tip.querySelector(".heat-tip-artists").textContent = numberFmt.format(place.counts.artists);
   const box = e.currentTarget.getBoundingClientRect();
   const x = e.clientX - box.left;
   const left = x + 16 + tip.offsetWidth > box.width ? x - 16 - tip.offsetWidth : x + 16;
@@ -483,31 +400,35 @@ const filmHourFmt = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "
 let filmCountries = []; // {name, totals: works by each hour, shapes, row, glowed}
 let filmFrame = 0; // the animation frame while it plays
 let filmRanked = 0; // when the list was last put in order
-// The most liked work of each hour stands on its country while the film is still. Playing, the
-// most liked one of every filmTopHours pops up as its hour passes.
-const FILM_POP_MS = 1400; // how long it stays
-const FILM_POP_AHEAD = 72; // hours ahead that its picture loads
-const filmTops = new Map(); // hour -> {it, place, pops: whether it pops up while the film plays}
-let filmSpeed = 1;
-let filmTopHours = 4; // the speed's data-top
+let filmSpeed = 1.5;
+
+// A country's works by each hour of the films, from the published steps (hour, works added, hour, ...),
+// each spread over the hours since the one before.
+function steppedTotals({ steps }) {
+  const totals = new Array(FILMS_LAST + 1).fill(0);
+  let from = 0;
+  let count = 0;
+  for (let i = 0; i < steps.length; i += 2) {
+    const [hour, added] = [steps[i], steps[i + 1]];
+    for (let h = from; h <= hour; h++) totals[h] = count + (hour > from ? Math.floor((added * (h - from)) / (hour - from)) : added);
+    from = hour;
+    count += added;
+  }
+  return totals.fill(count, from);
+}
 
 function drawFilm() {
   const areas = new Map();
   $("#film-map").append(worldMap(heatWorld, heatPlaces, areas));
   filmCountries = [...heatPlaces.values()].filter((p) => p.country).map((place) => {
-    const totals = new Array(FILMS_LAST + 1).fill(0);
-    for (const it of place.works) {
-      const hour = Math.max(0, Math.floor(((it.p || it.d) - FILM_FROM) / 36e5));
-      if (hour <= FILMS_LAST) totals[hour]++;
-    }
-    for (let h = 1; h <= FILMS_LAST; h++) totals[h] += totals[h - 1];
+    const totals = owner ? owner.hourlyTotals(place) : steppedTotals(place);
     const row = document.createElement("li");
     row.className = "heat-row";
     row.append(...placeLabel(place, 0));
     return { name: place.name, totals, shapes: areas.get(place.name), row, glowed: 0 };
   });
   $("#film-legend").append(...heatLegend(HEAT_STEPS.works));
-  rankFilmTops();
+  owner?.drawFilm();
   openFilm();
 }
 
@@ -515,92 +436,7 @@ function drawFilm() {
 function openFilm() {
   $("#film-hour").max = film.last;
   showFilmHour(film.hour);
-  showFilmTop();
-}
-
-function rankFilmTops() {
-  for (const place of heatPlaces.values()) {
-    for (const it of new Set(place.works.map(tweetLead))) {
-      const hour = Math.floor(((it.p || it.d) - FILM_FROM) / 36e5);
-      if (hour < FILM_FIRST || hour >= FILMS_LAST || it.v == null || FILM_NO_POPS.has(it._al)) continue;
-      if (!filmTops.has(hour) || WORK_ORDERS.liked(it, filmTops.get(hour).it) < 0) filmTops.set(hour, { it, place });
-    }
-  }
-  const sorted = [...filmTops].sort(([a], [b]) => a - b);
-  for (const f of Object.values(FILMS)) {
-    f.list = sorted.filter(([hour]) => hour < f.last).map(([, top]) => top.it);
-    tweetLists.add(f.list);
-  }
-  pickFilmPops();
-}
-
-// Marks the works that pop up: the most liked of every filmTopHours.
-function pickFilmPops() {
-  const best = new Map(); // a stretch of hours -> its most liked
-  for (const [hour, top] of filmTops) {
-    top.pops = false;
-    const stretch = Math.floor(hour / filmTopHours);
-    if (!best.has(stretch) || WORK_ORDERS.liked(top.it, best.get(stretch).it) < 0) best.set(stretch, top);
-  }
-  for (const top of best.values()) top.pops = true;
-}
-
-// Puts a work on its country, in place of one already there; it opens in the viewer.
-function popFilmWork({ it, place }) {
-  const [x, y] = placeMiddle(place);
-  const pop = document.createElement("button");
-  pop.type = "button";
-  pop.className = "film-pop";
-  pop.dataset.at = place.name;
-  pop.style.setProperty("--x", x / heatWorld.w);
-  pop.style.setProperty("--y", y / heatWorld.h);
-  const img = new Image();
-  img.alt = "";
-  img.src = thumbUrl(it);
-  const artist = document.createElement("span");
-  artist.className = "film-pop-artist";
-  artist.textContent = "@" + it.a;
-  pop.append(img, artist);
-  pop.addEventListener("click", () => {
-    stopFilm(false);
-    openViewer(film.list.indexOf(it), film.list, pop);
-  });
-  const old = [...$("#film-map").querySelectorAll(".film-pop")].filter((n) => n.dataset.at === place.name);
-  $("#film-map").append(pop);
-  if (reduceMotion.matches) for (const n of old) n.remove();
-  else {
-    setTimeout(() => old.forEach((n) => n.remove()), 220); // once it is covered, so the map doesn't flicker through
-    pop.animate({ opacity: [0, 1], transform: ["scale(0.6)", "none"] }, { duration: 220, easing: "cubic-bezier(0.2, 0.9, 0.3, 1.2)" });
-  }
-  return pop;
-}
-
-function clearFilmPops() {
-  for (const pop of $("#film-map").querySelectorAll(".film-pop")) pop.remove();
-}
-
-// The hour's most liked work, while the film is still. A film ends on a clear map.
-function showFilmTop() {
-  clearFilmPops();
-  if (film.hour < film.last && filmTops.has(film.hour)) popFilmWork(filmTops.get(film.hour));
-}
-
-// Loads the pictures that pop up after one hour, up to another.
-function loadFilmPops(after, upTo) {
-  for (let hour = after + 1; hour <= upTo; hour++) if (filmTops.get(hour)?.pops) new Image().src = thumbUrl(filmTops.get(hour).it);
-}
-
-function popFilmWorks(after, upTo) {
-  for (let hour = after + 1; hour <= upTo && hour < film.last; hour++) {
-    if (!filmTops.get(hour)?.pops) continue;
-    const pop = popFilmWork(filmTops.get(hour));
-    const stays = () => !filmFrame && film.hour !== film.last; // paused on it
-    setTimeout(() => {
-      if (stays()) return;
-      if (reduceMotion.matches) return pop.remove();
-      pop.animate({ opacity: [1, 0] }, { duration: 200, fill: "forwards" }).finished.then(() => pop.remove(), () => {});
-    }, FILM_POP_MS);
-  }
+  owner?.showFilmTop();
 }
 
 function showFilmHour(hour) {
@@ -657,14 +493,13 @@ function stopFilm(settle = true) {
   filmFrame = 0;
   $("#film-play").setAttribute("aria-label", "Play");
   rankFilm();
-  if (settle) showFilmTop();
+  if (settle) owner?.showFilmTop();
 }
 
 // Plays from the hour it shows, or from the start once it has ended.
 function playFilm() {
   showFilmHour(film.hour === film.last ? 0 : film.hour);
-  clearFilmPops();
-  loadFilmPops(film.hour, film.hour + FILM_POP_AHEAD);
+  owner?.startFilm();
   let at = film.hour; // with the part of the hour that has passed
   let last = performance.now();
   const step = (now) => {
@@ -676,8 +511,7 @@ function playFilm() {
     if (hour !== before) {
       showFilmHour(hour);
       glowFilm(before, hour);
-      popFilmWorks(before, hour);
-      loadFilmPops(before + FILM_POP_AHEAD, hour + FILM_POP_AHEAD);
+      owner?.passHours(before, hour);
     }
     if (hour === film.last) return stopFilm(false); // the last pictures go in their own time
     filmFrame = requestAnimationFrame(step);
@@ -690,24 +524,41 @@ $("#film-play").addEventListener("click", () => {
   if (filmFrame) stopFilm();
   else if (filmCountries.length) playFilm();
 });
+// Space plays and pauses a film wherever the page is, rather than scroll it or press the button last clicked. A control
+// reached with the Tab key keeps its own use of Space.
+let clicked = null; // the control a mouse or finger last pressed
+window.addEventListener("pointerdown", (e) => (clicked = e.target.closest("button, select, input")), true);
+window.addEventListener("keydown", (e) => {
+  if (e.key === "Tab") clicked = null;
+  if (e.key !== " " || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+  if (state.view !== "heatmap" || state.heatTab === "map" || document.querySelector("dialog[open]")) return;
+  const on = document.activeElement;
+  if (on.id !== "film-hour" && on.matches("button, select, input")) {
+    if (on !== clicked) return;
+    on.blur(); // else letting go of the key presses it
+  }
+  e.preventDefault();
+  if (!e.repeat) $("#film-play").click();
+});
 $("#film-hour").addEventListener("input", (e) => {
   const hour = +e.target.value; // read first: stopping leaves the film where it was
   stopFilm();
   if (!filmCountries.length) return;
   showFilmHour(hour);
-  showFilmTop();
+  owner?.showFilmTop();
 });
-// Each speed has its own stretch of hours, so the works pop up at about the same pace at any speed.
-$("#film-speed").addEventListener("change", (e) => {
-  filmSpeed = +e.target.value;
-  filmTopHours = +e.target.selectedOptions[0].dataset.top;
-  $("#film-top").textContent = filmTopHours === 1 ? "Top every hour" : `Top every ${filmTopHours} hours`;
-  pickFilmPops();
-  if (filmFrame) loadFilmPops(film.hour, film.hour + FILM_POP_AHEAD);
-});
-
 $("#film-list").addEventListener("click", (e) => {
   const list = $("#film-countries");
   list.hidden = !list.hidden;
   e.currentTarget.textContent = list.hidden ? "Show countries" : "Hide countries";
 });
+
+// What the owner's module needs of this one.
+const ownerKit = {
+  FILMS, FILM_FROM, FILMS_LAST, zoomMap, mapZoomed, inSight, outlinePlace, placeMiddle, stopFilm,
+  film: () => film,
+  playing: () => !!filmFrame,
+  world: () => heatWorld,
+  places: () => heatPlaces,
+  setSpeed: (v) => (filmSpeed = v),
+};

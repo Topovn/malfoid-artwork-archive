@@ -19,7 +19,8 @@ VERSION = r"\?v=(\d{8}-\d{2})"
 # The addresses that share the version, in index.html and in a module's imports. three.js keeps its own.
 LINK = re.compile(r'("(?:js/|css/|\./)?[\w-]+\.(?:js|css))' + VERSION + '"')
 PRELOADS = re.compile(r'(?:  <link rel="modulepreload" href="js/[^"]+">\n)+')
-LAZY = {"main.js", "museum-scene.js"}  # main.js has its own script tag; the scene loads when the Hall of Fame opens
+# main.js has its own script tag; the scene loads when the Hall of Fame opens, and the Heatmap's admin view for the owner only
+LAZY = {"main.js", "museum-scene.js", "heatmap-owner.js"}
 
 
 def pages(docs: Path) -> list[Path]:

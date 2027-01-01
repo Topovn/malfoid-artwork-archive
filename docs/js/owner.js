@@ -2,14 +2,14 @@
 import {
   $, adminView, el, GEM_FILTERS, hiddenViews, items, localMedia, onLocalhost, PRE_REDTENERI, RATING_NAMES,
   setAdminView, setHiddenViews, setLocalFiles, setLocalMedia, state, VISITOR_VIEW_KEY, visitorView,
-} from "./state.js?v=20270101-50";
-import { badge } from "./ui.js?v=20270101-50";
-import { applyFilters } from "./gallery.js?v=20270101-50";
-import { homeNoteClosed, noteChoice, setHomeNoteClosed, showView } from "./views.js?v=20270101-50";
-import { viewerIndex, viewerList } from "./viewer.js?v=20270101-50";
-import { renderQuote, setUsualQuote } from "./quotes.js?v=20270101-50";
+} from "./state.js?v=20270101-51";
+import { badge } from "./ui.js?v=20270101-51";
+import { applyFilters } from "./gallery.js?v=20270101-51";
+import { homeNoteClosed, noteChoice, setHomeNoteClosed, showView } from "./views.js?v=20270101-51";
+import { viewerIndex, viewerList } from "./viewer.js?v=20270101-51";
+import { renderQuote, setUsualQuote } from "./quotes.js?v=20270101-51";
 
-const H_HIDDEN_VIEWS = ["timeline", "hall-of-fame", "emotes", "vocaloid"]; // left out while a folder holding __H.txt is read
+const H_HIDDEN_VIEWS = ["timeline", "hall-of-fame", "emotes", "vocaloid", "heatmap"]; // left out while a folder holding __H.txt is read
 
 export function setupAdminToggle(res) {
   const btn = document.getElementById("admin-toggle");
@@ -21,7 +21,7 @@ export function setupAdminToggle(res) {
     return;
   }
   setAdminView(!visitorView);
-  for (const id of ["#lost-gems", "#overlooked-gems", "#heatmap-link"]) $(id).hidden = visitorView;
+  for (const id of ["#lost-gems", "#overlooked-gems"]) $(id).hidden = visitorView;
   if (adminView) {
     for (const [value, label] of Object.entries(GEM_FILTERS)) el.likes.add(new Option(label, value));
     el.likes.value = state.likes;

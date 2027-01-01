@@ -1,34 +1,34 @@
 // Starts the site: loads the works, builds the pages and opens the one the address names.
 import {
   adminView, artistStats, byPage, dataUrl, DEFAULT_VIEW, el, formerHandles, fullWork, GEM_FILTERS, hiddenViews, isSafeUrl,
-  isVideo, itemByFile, items, localFiles, pieceOf, PRE_REDTENERI, setAvatarKeys, setHiddenViews, setItems,
+  isVideo, itemByFile, items, localFiles, pieceOf, PRE_REDTENERI, setAvatarKeys, setItems,
   setManifestTotals, setReleaseBase, state, tweetLead, tweetPages, wholes,
-} from "./state.js?v=20270101-50";
-import "./cards.js?v=20270101-50";
-import "./home.js?v=20270101-50";
-import "./ui.js?v=20270101-50";
-import { pickCovers } from "./artists.js?v=20270101-50";
+} from "./state.js?v=20270101-51";
+import "./cards.js?v=20270101-51";
+import "./home.js?v=20270101-51";
+import "./ui.js?v=20270101-51";
+import { pickCovers } from "./artists.js?v=20270101-51";
 import {
   buildDateOptions, galleryCards, grid, pageStart, perPage, renderPage,
-} from "./gallery.js?v=20270101-50";
-import { shuffleGrid, shuffleList } from "./shuffle.js?v=20270101-50";
-import "./home-activity.js?v=20270101-50";
-import { dayList, daySlot } from "./onthisday.js?v=20270101-50";
-import { loadEarly, timelineCard, tlView } from "./timeline.js?v=20270101-50";
-import { loadLocalMedia, loadSettings, setupAdminToggle, TAGS } from "./owner.js?v=20270101-50";
-import { buildPage, readUrl, renderHero, setWorksReady, showView, syncControls, writeUrl } from "./views.js?v=20270101-50";
-import { openInSlot, slotOf } from "./viewer.js?v=20270101-50";
-import { openHeatmap } from "./heatmap.js?v=20270101-50";
-import { openQuote } from "./quotes.js?v=20270101-50";
-import { needTags } from "./tags.js?v=20270101-50";
-import { loadPicks } from "./favorites.js?v=20270101-50";
-import { needTexts } from "./texts.js?v=20270101-50";
-import "./viewer-touch.js?v=20270101-50";
-import "./dates.js?v=20270101-50";
-import { loadMuseum } from "./museum.js?v=20270101-50";
-import "./emotes.js?v=20270101-50";
-import "./vocaloid.js?v=20270101-50";
-import "./suggest.js?v=20270101-50";
+} from "./gallery.js?v=20270101-51";
+import { shuffleGrid, shuffleList } from "./shuffle.js?v=20270101-51";
+import "./home-activity.js?v=20270101-51";
+import { dayList, daySlot } from "./onthisday.js?v=20270101-51";
+import { loadEarly, timelineCard, tlView } from "./timeline.js?v=20270101-51";
+import { loadLocalMedia, loadSettings, setupAdminToggle, TAGS } from "./owner.js?v=20270101-51";
+import { buildPage, readUrl, renderHero, setWorksReady, showView, syncControls, writeUrl } from "./views.js?v=20270101-51";
+import { openInSlot, slotOf } from "./viewer.js?v=20270101-51";
+import { openHeatmap } from "./heatmap.js?v=20270101-51";
+import { openQuote } from "./quotes.js?v=20270101-51";
+import { needTags } from "./tags.js?v=20270101-51";
+import { loadPicks } from "./favorites.js?v=20270101-51";
+import { needTexts } from "./texts.js?v=20270101-51";
+import "./viewer-touch.js?v=20270101-51";
+import "./dates.js?v=20270101-51";
+import { loadMuseum } from "./museum.js?v=20270101-51";
+import "./emotes.js?v=20270101-51";
+import "./vocaloid.js?v=20270101-51";
+import "./suggest.js?v=20270101-51";
 
 async function boot() {
   buildDateOptions();
@@ -40,7 +40,6 @@ async function boot() {
   try {
     const [res] = await Promise.all([fetch(dataUrl("data/manifest.json")), loadPicks(), loadEarly(), ...TAGS.map((t) => t.load()), /* H marks: loadHMarks(), */ loadSettings(), loadLocalMedia()]);
     setupAdminToggle(res);
-    if (!adminView) setHiddenViews([...hiddenViews, "heatmap"]); // in the admin view only for now
     if (hiddenViews.includes(state.view)) {
       state.view = DEFAULT_VIEW;
       showView();

@@ -121,64 +121,11 @@
   gap: 0.75rem;
 }
 
-.film-options .select select {
-  width: 6.5rem;
-  min-width: 0;
-  height: 2.25rem;
-  font-size: 0.875rem;
-}
-
 .film-options .toggle-btn {
   height: 2.25rem;
   min-width: 8rem; /* the same with either word */
   padding: 0 0.75rem;
   font-size: 0.875rem;
-}
-
-.film-top {
-  width: 7.75rem; /* the widest one, so the slider keeps its length */
-  color: var(--muted);
-  font-size: 0.875rem;
-}
-
-/* A work standing on its country, kept inside the map. */
-.film-pop {
-  --w: 8.75rem;
-  --h: 10.25rem;
-  position: absolute;
-  top: clamp(0px, var(--y) * 100% - var(--h) - 0.375rem, 100% - var(--h));
-  left: clamp(0px, var(--x) * 100% - var(--w) / 2, 100% - var(--w));
-  z-index: 2;
-  width: var(--w);
-  height: var(--h);
-  padding: 0;
-  overflow: hidden;
-  border: 2px solid var(--text);
-  border-radius: 0.5rem;
-  background: var(--surface-2);
-  box-shadow: 0 0.25rem 1rem rgb(0 0 0 / 40%);
-  transform-origin: 50% 100%;
-  cursor: pointer;
-}
-
-.film-pop img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 50% 20%;
-}
-
-.film-pop-artist {
-  position: absolute;
-  inset: auto 0 0;
-  padding: 1rem 0.375rem 0.25rem;
-  background: linear-gradient(transparent, rgb(0 0 0 / 80%));
-  color: #fff;
-  overflow: hidden;
-  font-size: 0.75rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .film-play {
@@ -388,8 +335,7 @@
   transition: width 0.3s;
 }
 
-.heat-region:hover,
-button.heat-row:hover {
+button:is(.heat-region, .heat-row):hover {
   background: var(--surface-2);
 }
 
@@ -411,7 +357,13 @@ button.heat-row:hover {
   justify-content: center;
 }
 
-/* The film is only watched. */
+/* On a zoomed map the hand of the map itself shows. */
+.totals #heat-map [data-place] {
+  cursor: inherit;
+}
+
+/* The film is only watched, and so are a visitor's totals. */
+.totals :is(div.heat-region, .heat-row),
 .film-map svg,
 .film-countries .heat-row {
   cursor: default;
@@ -427,6 +379,153 @@ button.heat-row:hover {
 
 .heat-countries :focus-visible {
   outline-offset: -2px;
+}
+
+.heat-world {
+  position: absolute;
+  top: 0.625rem;
+  right: 0.625rem;
+  z-index: 1;
+  height: 2rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 62.4375rem;
+  background: var(--surface);
+  font-size: 0.8125rem;
+}
+
+@media (min-width: 811px) {
+  .hero:has(~ #view-heatmap:not([hidden])) {
+    padding-top: 1.5rem;
+  }
+}
+
+/* On a smaller map the numbers need the widest sea, under Africa. */
+@media (max-width: 1116px) {
+  .heat-map .heat-legend {
+    bottom: 2px;
+    left: 40%;
+    width: 38%;
+    padding: 0.25rem;
+    line-height: 1.2;
+  }
+}
+
+@media (max-width: 810px) {
+  .heat,
+  .film .heat:has(> .film-countries[hidden]) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.25rem;
+  }
+
+  .heat-countries {
+    height: 16.5rem;
+    min-height: 0;
+  }
+}
+
+/* On a phone the regions are one row that scrolls sideways, out to the screen's edges. */
+@media (max-width: 640px) {
+  #heat-tabs,
+  #heat-by {
+    align-self: flex-start;
+  }
+
+  #heat-sub,
+  #film-title {
+    flex: none;
+    order: 1;
+  }
+
+  .film-options {
+    gap: 0.5rem;
+  }
+
+  .film-options .toggle-btn {
+    min-width: 7rem;
+    padding: 0 0.5rem;
+    font-size: 0.8125rem;
+  }
+
+  .heat-map .heat-legend {
+    padding: 2px 0.25rem;
+    font-size: 0.625rem;
+  }
+
+  .heat-map .heat-legend li::before {
+    height: 0.375rem;
+    margin-bottom: 2px;
+  }
+
+  .heat-map .lit,
+  .heat-map .picked {
+    stroke-width: 0.8;
+  }
+
+  .heat-regions,
+  .heat-region {
+    flex: none;
+    padding: 0.25rem 0.625rem;
+    font-size: 0.8125rem;
+  }
+
+  .heat-region .heat-count {
+    margin-left: 0.375rem;
+  }
+}
+
+/* The admin view's own (js/heatmap-owner.js). */
+.film-options .select select {
+  width: 6.5rem;
+  min-width: 0;
+  height: 2.25rem;
+  font-size: 0.875rem;
+}
+
+.film-top {
+  width: 7.75rem; /* the widest one, so the slider keeps its length */
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+/* A work standing on its country, kept inside the map. */
+.film-pop {
+  --w: 10.5rem;
+  --h: 12.25rem;
+  position: absolute;
+  top: clamp(0px, var(--y) * 100% - var(--h) - 0.375rem, 100% - var(--h));
+  left: clamp(0px, var(--x) * 100% - var(--w) / 2, 100% - var(--w));
+  z-index: 2;
+  width: var(--w);
+  height: var(--h);
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid var(--text);
+  border-radius: 0.5rem;
+  background: var(--surface-2);
+  box-shadow: 0 0.25rem 1rem rgb(0 0 0 / 40%);
+  transform-origin: 50% 100%;
+  cursor: pointer;
+}
+
+.film-pop img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 20%;
+}
+
+.film-pop-artist {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 1rem 0.375rem 0.25rem;
+  background: linear-gradient(transparent, rgb(0 0 0 / 80%));
+  color: #fff;
+  overflow: hidden;
+  font-size: 0.875rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .place {
@@ -466,79 +565,14 @@ button.heat-row:hover {
   color: var(--muted);
 }
 
-.heat-world {
-  position: absolute;
-  top: 0.625rem;
-  right: 0.625rem;
-  z-index: 1;
-  height: 2rem;
-  padding: 0 0.75rem;
-  border: 1px solid var(--border);
-  border-radius: 62.4375rem;
-  background: var(--surface);
-  font-size: 0.8125rem;
-}
-
 .place-more {
   display: block;
   margin: 1.5rem auto 0;
 }
 
-@media (min-width: 811px) {
-  .hero:has(~ #view-heatmap:not([hidden])) {
-    padding-top: 1.5rem;
-  }
-}
-
-/* On a smaller map the numbers need the widest sea, under Africa. */
-@media (max-width: 1116px) {
-  .heat-map .heat-legend {
-    bottom: 2px;
-    left: 40%;
-    width: 38%;
-    padding: 0.25rem;
-    line-height: 1.2;
-  }
-}
-
-@media (max-width: 810px) {
-  .heat,
-  .film .heat:has(> .film-countries[hidden]) {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 1.25rem;
-  }
-
-  .heat-countries {
-    height: 16.5rem;
-    min-height: 0;
-  }
-}
-
-/* On a phone the regions, and a place's artists, are one row that scrolls sideways, out to the screen's edges. */
 @media (max-width: 640px) {
-  #heat-tabs,
-  #heat-by {
-    align-self: flex-start;
-  }
-
-  #heat-sub,
-  #film-title {
-    flex: none;
-    order: 1;
-  }
-
-  .film-options {
-    gap: 0.5rem;
-  }
-
   .film-options .select select {
     width: 5.25rem;
-  }
-
-  .film-options .toggle-btn {
-    min-width: 7rem;
-    padding: 0 0.5rem;
-    font-size: 0.8125rem;
   }
 
   .film-top {
@@ -556,22 +590,6 @@ button.heat-row:hover {
     font-size: 0.625rem;
   }
 
-  .heat-map .heat-legend {
-    padding: 2px 0.25rem;
-    font-size: 0.625rem;
-  }
-
-  .heat-map .heat-legend li::before {
-    height: 0.375rem;
-    margin-bottom: 2px;
-  }
-
-  .heat-map .lit,
-  .heat-map .picked {
-    stroke-width: 0.8;
-  }
-
-  .heat-regions,
   .place-artists {
     flex-wrap: nowrap;
     gap: 0.375rem;
@@ -583,15 +601,5 @@ button.heat-row:hover {
 
   .place-artist {
     flex: none;
-  }
-
-  .heat-region {
-    flex: none;
-    padding: 0.25rem 0.625rem;
-    font-size: 0.8125rem;
-  }
-
-  .heat-region .heat-count {
-    margin-left: 0.375rem;
   }
 }

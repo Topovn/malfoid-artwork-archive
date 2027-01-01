@@ -9,7 +9,7 @@ The fetchers wait on the network and the scans on the processor, so they overlap
       danbooru  fetch_danbooru.py
     doodles   detect_doodles.py, once the WD tags and post texts are in (fetch_tweets.py done)
     final     build_malfoid_gallery.py -> split_pictures.py -> comic_threads.py -> build_museum.py -> build_emotes.py
-              -> build_early.py
+              -> build_early.py -> build_heatmap.py
 
 The FxTwitter fetchers take turns, since each paces its requests only against its own.
 The comic and doodle scans run on the efficiency cores (taskpolicy -b) so the fans stay quiet.
@@ -105,7 +105,7 @@ def main() -> int:
     x_lane.join()
     danbooru_lane.join()
     for script in ("build_malfoid_gallery.py", "split_pictures.py", "comic_threads.py", "build_museum.py", "build_emotes.py",
-                   "build_early.py"):
+                   "build_early.py", "build_heatmap.py"):
         step("final", [PY, tool(script)])
 
     took = f"{(time.monotonic() - start) / 60:.1f} min"
