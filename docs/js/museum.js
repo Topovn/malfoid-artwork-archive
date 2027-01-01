@@ -1,15 +1,15 @@
 // The Hall of Fame page; the walk itself is in museum-scene.js, loaded when the page opens.
-import { $, dataUrl, el, itemByFile, items, state, thumbUrl, tweetLists } from "./state.js?v=20270101-52";
-import { cardLabel, LOOP_UNDER, makeVirtualGrid } from "./cards.js?v=20270101-52";
-import { reduceMotion, topbar } from "./ui.js?v=20270101-52";
-import { currentTheme, setMoreMenu } from "./views.js?v=20270101-52";
-import { openViewer } from "./viewer.js?v=20270101-52";
+import { $, dataUrl, el, itemByFile, items, state, thumbUrl, tweetLists } from "./state.js?v=20270101-70";
+import { cardLabel, LOOP_UNDER, makeVirtualGrid } from "./cards.js?v=20270101-70";
+import { reduceMotion, topbar } from "./ui.js?v=20270101-70";
+import { currentTheme, setMoreMenu } from "./views.js?v=20270101-70";
+import { openViewer } from "./viewer.js?v=20270101-70";
 
 // The works of data/museum.json (tools/build_museum.py), each artist's most liked and a few more, hung in a 3D corridor. The walk
 // starts at the last of them and ends before the most liked. museum-scene.js and three.js load when the page first opens.
 export let museum = null;
 export let museumList = []; // in walking order
-let museumLoops = new Set(); // files of the videos, which play in their frames
+let museumLoops = new Set(); // files of the videos, pages included, which play in their frames
 let museumCuts = new Set(); // those with a short moment of their own for the wall
 let museumPages = {}; // file -> the files of its post's other pictures
 let museumRequest = null;
@@ -56,6 +56,7 @@ uprightPhone.addEventListener("change", () => { // turned, the walk is another l
 });
 let museumStarted = false;
 const museumPicture = (it) => "museum/" + encodeURIComponent(it.f) + ".webp";
+const museumLoop = (it) => (museumLoops.has(it.f) ? "museum/" + encodeURIComponent(it.f) + ".mp4" : "");
 export const museumGrid = makeVirtualGrid({
   container: $("#museum-grid"),
   isActive: () => state.view === "hall-of-fame" && !$("#museum-grid").hidden,
@@ -116,7 +117,7 @@ export async function openMuseum() {
   const section = $("#museum-walk"); // an element named as the address's #hall-of-fame would draw the browser to its top
   section.style.setProperty("--works", list.length);
   try {
-    const { startMuseum } = await import("./museum-scene.js?v=20270101-52");
+    const { startMuseum } = await import("./museum-scene.js?v=20270101-70");
     progress(0.15);
     museum = await startMuseum({
       canvas: $("#museum-canvas"),
@@ -127,11 +128,11 @@ export async function openMuseum() {
         h: it.h,
         label: "@" + it.a,
         urls: [museumPicture(it), thumbUrl(it)],
-        loop: museumLoops.has(it.f) ? "museum/" + encodeURIComponent(it.f) + ".mp4" : "",
+        loop: museumLoop(it),
         wallLoop: museumCuts.has(it.f) ? "museum/" + encodeURIComponent(it.f) + ".wall.mp4" : "",
         inHand: it.s >= LOOP_UNDER && !museumCuts.has(it.f), // a longer video waits to be held
         pages: (museumPages[it.f] || []).map((f) => itemByFile.get(f)).filter(Boolean)
-          .map((p) => ({ w: p.w, h: p.h, urls: [museumPicture(p), thumbUrl(p)] })),
+          .map((p) => ({ w: p.w, h: p.h, urls: [museumPicture(p), thumbUrl(p)], loop: museumLoop(p) })),
       })),
       calm: reduceMotion,
       dark: currentTheme() === "dark",

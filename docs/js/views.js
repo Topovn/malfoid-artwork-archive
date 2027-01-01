@@ -3,31 +3,31 @@ import {
   $, DEFAULT_VIEW, el, fmtDate, FOLLOWER_RANGES, GEM_FILTERS, hiddenViews, itemByFile, items, LIKE_RANGES,
   newSeed, numberFmt, onLocalhost, plural, PRE_REDTENERI, RATING_NAMES, ROLLING_RANGES, state, totalArtists,
   totalWorks, VIEWS, visitorView,
-} from "./state.js?v=20270101-52";
-import { buildHome, homeWall } from "./home.js?v=20270101-52";
-import { reduceMotion, topbar } from "./ui.js?v=20270101-52";
-import { artistPerPage, renderArtists, setArtistSeed } from "./artists.js?v=20270101-52";
+} from "./state.js?v=20270101-70";
+import { buildHome, homeWall } from "./home.js?v=20270101-70";
+import { clamp, reduceMotion, topbar } from "./ui.js?v=20270101-70";
+import { artistPerPage, renderArtists, setArtistSeed } from "./artists.js?v=20270101-70";
 import {
   applyFilters, galleryCards, grid, pageStart, perPage, renderPage, setComicArtistBefore, setGallerySeed,
   setSortBeforeComicArtist, showKind,
-} from "./gallery.js?v=20270101-52";
-import { renderShuffle, shuffleGrid, shuffleList } from "./shuffle.js?v=20270101-52";
-import { buildTimeline, drawChart } from "./home-activity.js?v=20270101-52";
+} from "./gallery.js?v=20270101-70";
+import { renderShuffle, shuffleGrid, shuffleList } from "./shuffle.js?v=20270101-70";
+import { buildTimeline, drawChart } from "./home-activity.js?v=20270101-70";
 import {
   dayDate, dayList, dayShown, daySlot, dayTitleFmt, renderOnThisDay, setDayPick, setDaySeed,
-} from "./onthisday.js?v=20270101-52";
-import { buildTimelineView, scheduleRail, timelineCard, tlView, updateRail } from "./timeline.js?v=20270101-52";
-import { closeViewer, finishLeaving, leavingViewer, openInSlot, slotOf } from "./viewer.js?v=20270101-52";
-import { openHeatmap, HEAT_TABS, heatList, ownerPlaces } from "./heatmap.js?v=20270101-52";
-import { renderQuote } from "./quotes.js?v=20270101-52";
-import { dropUnknownTags, needTags } from "./tags.js?v=20270101-52";
-import { needTexts } from "./texts.js?v=20270101-52";
-import { postedMonths, shiftMonth, thisMonth } from "./dates.js?v=20270101-52";
+} from "./onthisday.js?v=20270101-70";
+import { buildTimelineView, scheduleRail, timelineCard, tlView, updateRail } from "./timeline.js?v=20270101-70";
+import { closeViewer, finishLeaving, leavingViewer, openInSlot, slotOf } from "./viewer.js?v=20270101-70";
+import { openHeatmap, HEAT_TABS, heatList, ownerPlaces } from "./heatmap.js?v=20270101-70";
+import { renderQuote } from "./quotes.js?v=20270101-70";
+import { dropUnknownTags, needTags } from "./tags.js?v=20270101-70";
+import { needTexts } from "./texts.js?v=20270101-70";
+import { postedMonths, shiftMonth, thisMonth } from "./dates.js?v=20270101-70";
 import {
   museum, museumAt, museumGrid, museumList, openMuseum, returnToMuseum, setMuseumAt,
-} from "./museum.js?v=20270101-52";
-import { emoteSets, loadEmotes, renderEmotes } from "./emotes.js?v=20270101-52";
-import { loadVocaloid } from "./vocaloid.js?v=20270101-52";
+} from "./museum.js?v=20270101-70";
+import { emoteSets, loadEmotes, renderEmotes } from "./emotes.js?v=20270101-70";
+import { loadVocaloid } from "./vocaloid.js?v=20270101-70";
 
 const VIEW_TITLES = {
   home: "The Malfoid Artwork Archive",
@@ -198,6 +198,17 @@ new ResizeObserver(() => placeNavPill(false)).observe(navPill.parentElement);
 const compactBar = () => topbar.classList.toggle("compact", window.scrollY > 8);
 window.addEventListener("scroll", compactBar, { passive: true });
 compactBar();
+
+// Back to top shows from the second screen on; its ring fills as the page goes by.
+const toTop = $("#to-top");
+function markProgress() {
+  const room = document.documentElement.scrollHeight - window.innerHeight;
+  toTop.style.setProperty("--progress", room > 0 ? clamp(window.scrollY / room, 0, 1).toFixed(3) : 0);
+  toTop.classList.toggle("on", window.scrollY > window.innerHeight);
+}
+window.addEventListener("scroll", markProgress, { passive: true });
+new ResizeObserver(markProgress).observe(document.body); // works loading in or filtered out change the page's length
+toTop.addEventListener("click", () => window.scrollTo({ top: 0, behavior: reduceMotion.matches ? "instant" : "smooth" }));
 
 // Home carries the stats line, whose "i" opens and closes its coverage note; the choice lasts for the browser tab's visit.
 // Every other page drops the line and shows its note outright. The main site's Gallery, Artists, Shuffle and On This Day have none.

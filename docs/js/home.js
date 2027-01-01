@@ -2,16 +2,16 @@
 import {
   $, adminView, artistRank, artistStats, byAdded, byPage, COMIC_DUBBERS, fmtLikes, GEM_FILTERS, gemTweets, isVideo,
   itemByFile, items, newSeed, randomRank, thumbUrl, tweetLists, WORK_ORDERS,
-} from "./state.js?v=20270101-52";
+} from "./state.js?v=20270101-70";
 import {
   burstRow, cardLabel, clipBadge, DEAL_EASE, dealing, makeHit, picturesReady, setArtistLink, setClip,
   workHref,
-} from "./cards.js?v=20270101-52";
-import { openOnClick, reduceMotion } from "./ui.js?v=20270101-52";
-import { dateRange, setGallerySeed, showGallery } from "./gallery.js?v=20270101-52";
-import { openViewer } from "./viewer.js?v=20270101-52";
-import { makePick, picks, picksEditable, setPick } from "./favorites.js?v=20270101-52";
-import { postedDay } from "./dates.js?v=20270101-52";
+} from "./cards.js?v=20270101-70";
+import { openOnClick, reduceMotion } from "./ui.js?v=20270101-70";
+import { dateRange, setGallerySeed, showGallery } from "./gallery.js?v=20270101-70";
+import { openViewer } from "./viewer.js?v=20270101-70";
+import { makePick, picks, picksEditable, setPick } from "./favorites.js?v=20270101-70";
+import { postedDay } from "./dates.js?v=20270101-70";
 
 const FAME_SIZE = 50; // Hall of Fame: 50 works
 // Like-range shelves, one work per artist: at least the first number of likes and fewer than the second.
@@ -400,10 +400,23 @@ function easeShelvesIn() {
 }
 
 // ---------- Home: the drifting wall ----------
-// Two rows of the owner's favorites behind the title, one per artist, drawn afresh on every load: only works posted
-// from WALL_FROM on, and never one kept from visitors, so the owner's own view hangs nothing they can't see.
+// Two rows of the owner's favorites behind the title, one per artist in each, drawn afresh on every load: only works posted
+// from WALL_FROM on or listed in WALL_OLDER, and never one kept from visitors, so the owner's own view hangs nothing they
+// can't see.
 const WALL_FROM = "2026-09-22";
-const WALL_SIZE = 36;
+const WALL_OLDER = new Set([ // the older favorites the owner chose for the wall
+  "grizz056-1766771258178613565-01.png",
+  "Cruxlake-2021158609170678128-01.jpg",
+  "danbingkelp-1745818185381879951-01.jpg",
+  "pottah__harry-1746054957164564858-01.jpg",
+  "chii_foo-1495283273706409989-02.jpg",
+  "chii_foo-1515528556146991104-01.jpg",
+  "UnderTheSea_5-1915375235601490240-01.jpg",
+  "flameeekernel-1587732973331382274-01.jpg",
+  "QiQi_Miau-1627515696073650176-01.jpg",
+  "forgetmenot_hd-1533156649451819009-01.jpg",
+]);
+const WALL_ROW_MAX = 40;
 const WALL_ROW_MIN = 12; // a short row repeats its works to stay wider than the screen
 export const homeWall = $("#home-wall");
 
@@ -411,21 +424,22 @@ export const homeWall = $("#home-wall");
 homeWall.addEventListener("mousedown", (e) => e.preventDefault());
 
 function buildHomeWall() {
-  const byArtist = new Map();
+  const byArtist = [new Map(), new Map()]; // one per row
   for (const it of seededShuffle(picks.map((f) => itemByFile.get(f)).filter(Boolean), newSeed())) {
-    if (it.z || it.j || postedDay(it) < WALL_FROM || byArtist.has(it._al)) continue;
-    byArtist.set(it._al, it);
+    if (it.z || it.j || (postedDay(it) < WALL_FROM && !WALL_OLDER.has(it.f))) continue;
+    const open = byArtist.filter((row) => row.size < WALL_ROW_MAX && !row.has(it._al));
+    open.sort((a, b) => a.size - b.size)[0]?.set(it._al, it); // the shorter row first
   }
-  const works = [...byArtist.values()].slice(0, WALL_SIZE);
-  homeWall.classList.toggle("empty", works.length < 2);
-  if (works.length < 2) return;
-  const rows = [0, 1].map((r) => works.filter((_, i) => i % 2 === r));
+  const rows = byArtist.map((row) => [...row.values()]);
+  homeWall.classList.toggle("empty", !rows[1].length);
+  if (!rows[1].length) return;
   const list = rows.flat(); // the viewer steps along the top row, then the bottom one
   tweetLists.add(list);
   homeWall.replaceChildren(...rows.map((own) => {
     const row = document.createElement("div");
     row.className = "home-wall-row";
     const set = Array.from({ length: Math.ceil(WALL_ROW_MIN / own.length) }, () => own).flat();
+    row.style.setProperty("--works", set.length); // the drift keeps its pace however many works hang
     // Three copies: the row drifts by one of them and starts over unseen.
     row.append(...[...set, ...set, ...set].map((it) => {
       const a = document.createElement("a");

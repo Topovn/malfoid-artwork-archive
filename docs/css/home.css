@@ -21,11 +21,11 @@
   min-height: 0;
   display: flex;
   width: max-content;
-  animation: wall-drift 190s linear infinite;
+  animation: wall-drift calc(var(--works) * 10.5s) linear infinite;
 }
 
 .home-wall-row:nth-child(2) {
-  animation-duration: 220s;
+  animation-duration: calc(var(--works) * 12.2s);
   animation-direction: reverse;
 }
 

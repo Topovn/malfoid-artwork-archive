@@ -1,7 +1,7 @@
 // The cards works are shown on: the grid that draws only those near the screen, clips, and the shuffle animation.
-import { fmtLikes, kindLabel, linkFor, pickSet, thumbUrl, VIDEO_EXTS } from "./state.js?v=20270101-52";
-import { badge, onScreen, openOnClick, reduceMotion, scaled, topbar } from "./ui.js?v=20270101-52";
-import { makePick, setPick } from "./favorites.js?v=20270101-52";
+import { fmtLikes, kindLabel, linkFor, pickSet, thumbUrl, VIDEO_EXTS } from "./state.js?v=20270101-70";
+import { badge, onScreen, openOnClick, reduceMotion, scaled, topbar } from "./ui.js?v=20270101-70";
+import { makePick, setPick } from "./favorites.js?v=20270101-70";
 
 const CELL_RATIO = 4 / 3; // height / width of a grid cell: the shape that crops the works least
 const OVERSCAN = 2; // rows rendered above and below the viewport
@@ -181,8 +181,17 @@ export function makeVirtualGrid({ container, isActive, onOpen, rowLimit = (total
     node.style.transform = `translate(${x}px, ${y}px)`;
   }
 
+  function recycle(k, n) {
+    // A card scrolled away while it was being dealt leaves its flight behind.
+    const back = n.querySelector(".card-back");
+    if (back) endDeal([n], [back], n.getAnimations({ subtree: true }));
+    n.remove();
+    cardPool.push(n);
+    cards.delete(k);
+  }
+
   function recycleAll() {
-    for (const [k, n] of cards) (n.remove(), cardPool.push(n), cards.delete(k));
+    for (const [k, n] of cards) recycle(k, n);
   }
 
   function firstRowAt(y) {
@@ -211,7 +220,7 @@ export function makeVirtualGrid({ container, isActive, onOpen, rowLimit = (total
       const row = rows[r];
       for (let i = row.start; i < row.end; i++) wantCards.set(i, [(i - row.start) * (cellW + gap), row.y]);
     }
-    for (const [k, n] of cards) if (!wantCards.has(k)) (n.remove(), cardPool.push(n), cards.delete(k));
+    for (const [k, n] of cards) if (!wantCards.has(k)) recycle(k, n);
     const frag = document.createDocumentFragment();
     for (const [i, [x, y]] of wantCards) {
       let n = cards.get(i);
@@ -264,7 +273,7 @@ export function makeVirtualGrid({ container, isActive, onOpen, rowLimit = (total
 // sides. Either takes about 1.1 s. A card turns over by its back, laid over its face, showing or going as it is edge-on.
 export const DEAL_EASE = "cubic-bezier(0.2, 0, 0, 1)";
 export const dealing = new Set(); // the grids and rows being shuffled
-const finished = (anims) => Promise.all(anims.map((a) => a.finished)).catch(() => { });
+const finished = (anims) => Promise.allSettled(anims.map((a) => a.finished));
 // Resolves once the works' thumbnails can be drawn, or after a moment on a slow connection.
 export const picturesReady = (works) => Promise.race([
   Promise.allSettled(works.map((it) => {
@@ -297,50 +306,63 @@ function turnCard(card, back, frames, edge, toBack, timing) {
   ];
 }
 
+// The deck is made of copies of the old cards on a layer fixed to the window, so it stays in sight while the page scrolls;
+// the new cards wait unseen in the grid, and those on screen once the deck has riffled are dealt from it.
 export async function dealGrid(box, ready, swap) {
   dealing.add(box);
-  box.classList.add("dealing");
   const onView = () => [...box.children].filter((c) => onScreen(c.getBoundingClientRect()));
   const step = (cards, total) => total / Math.max(1, cards.length - 1);
-  // The deck lies at the middle of the grid's part on screen; the cards are seen from straight above it.
-  const deckOf = (cards) => {
-    const r = box.getBoundingClientRect();
-    const y = (Math.max(r.top, topbar.offsetHeight) + Math.min(r.bottom, innerHeight)) / 2;
-    box.style.perspectiveOrigin = `50% ${y - r.top}px`;
+  const area = box.getBoundingClientRect();
+  const midX = area.left + area.width / 2;
+  const midY = (Math.max(area.top, topbar.offsetHeight) + Math.min(area.bottom, innerHeight)) / 2;
+  // The cards' ways to the deck, at the middle of the grid's part on screen as the shuffle began; seen from straight above it.
+  const deckOf = (cards, parent) => {
+    const r = parent.getBoundingClientRect();
+    parent.style.perspectiveOrigin = `${midX - r.left}px ${midY - r.top}px`;
     return cards.map((c, i) => {
       const b = c.getBoundingClientRect();
       const lift = i * Math.min(1.5, 12 / cards.length);
       c.style.zIndex = i + 1;
-      return { base: c.style.transform, x: r.left + r.width / 2 - b.left - b.width / 2 + lift, y: y - b.top - b.height / 2 - lift };
+      return { base: c.style.transform, x: midX - b.left - b.width / 2 + lift, y: midY - b.top - b.height / 2 - lift };
     });
   };
   // Grid cards sit in place by their transform, so every move is added to it.
   const at = ({ base }, x, y, z, turn, flip) => ({ transform: `${base} translate3d(${x}px, ${y}px, ${z}px) rotateZ(${turn}deg) rotateY(${flip}deg)` });
 
-  const old = onView();
-  let deck = deckOf(old);
+  const layer = document.createElement("div");
+  layer.className = "deal-layer";
+  layer.inert = true;
+  const old = onView().map((card) => {
+    const b = card.getBoundingClientRect();
+    const copy = card.cloneNode(true);
+    for (const clip of copy.querySelectorAll("video")) clip.remove();
+    copy.querySelector("img").decoding = "sync";
+    copy.style.transform = `translate(${b.left}px, ${b.top}px)`;
+    return copy;
+  });
+  layer.append(...old);
+  box.after(layer);
+  box.classList.add("dealing", "gathered");
+  swap();
+
+  const oldDeck = deckOf(old, layer);
   const oldBacks = addBacks(old);
-  const gather = old.flatMap((c, i) => turnCard(c, oldBacks[i], [at(deck[i], 0, 0, 0, 0, 0), at(deck[i], deck[i].x, deck[i].y, 0, 0, 180)],
+  const gather = old.flatMap((c, i) => turnCard(c, oldBacks[i], [at(oldDeck[i], 0, 0, 0, 0, 0), at(oldDeck[i], oldDeck[i].x, oldDeck[i].y, 0, 0, 180)],
     0.5, true, { duration: 240, delay: i * step(old, 56), easing: "cubic-bezier(0.5, 0, 0.2, 1)" }));
   await finished(gather);
   await ready;
-  endDeal(old, oldBacks, gather);
-
-  swap();
-  const cards = onView();
-  deck = deckOf(cards);
-  const backs = addBacks(cards);
-  const riffle = cards.flatMap((c, i) => {
-    const { x, y } = deck[i];
+  const riffle = old.map((c, i) => {
+    const { x, y } = oldDeck[i];
     const side = i % 2 ? 1 : -1;
-    const home = at(deck[i], x, y, 0, 0, 180);
-    const o = { duration: 230, delay: i * step(cards, 35), fill: "both" };
-    return [
-      c.animate([home, at(deck[i], x + side * c.offsetWidth * 0.56, y, 0, side * 7, 180), home], { ...o, easing: "ease-in-out" }),
-      backs[i].animate({ opacity: [1, 1] }, o),
-    ];
+    const home = at(oldDeck[i], x, y, 0, 0, 180);
+    return c.animate([home, at(oldDeck[i], x + side * c.offsetWidth * 0.56, y, 0, side * 7, 180), home],
+      { duration: 230, delay: i * step(old, 35), fill: "both", easing: "ease-in-out" });
   });
   await finished(riffle);
+
+  const cards = onView();
+  const deck = deckOf(cards, box);
+  const backs = addBacks(cards);
   // The top card of the deck leaves first.
   const out = cards.flatMap((c, i) => {
     const { x, y } = deck[i];
@@ -350,8 +372,10 @@ export async function dealGrid(box, ready, swap) {
       at(deck[i], 0, 0, 0, 0, 0),
     ], 0.55, false, { duration: 320, delay: (cards.length - 1 - i) * step(cards, 160), easing: DEAL_EASE });
   });
+  layer.remove();
+  box.classList.remove("gathered");
   await finished(out);
-  endDeal(cards, backs, [...riffle, ...out]);
+  endDeal(cards, backs, out);
   box.classList.remove("dealing");
   dealing.delete(box);
 }

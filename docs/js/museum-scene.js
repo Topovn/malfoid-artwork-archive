@@ -16,7 +16,8 @@ const LOOK = {
 const SIGHT = 42; // works further than this are lost in the fog, so they aren't drawn
 const KEEP = 70; // pictures further than this are let go, and load again on the way back
 const CANDLE_ROOM = 44; // the candles fill this length of corridor and move along with the visitor
-const VIEW_FROM = 1.9; // how far before a side work the visitor best sees it
+const VIEW_FROM = 3.3; // how far before a side work the visitor best sees it
+const LINGER = 0.1; // the share of a work's scroll spent in front of it, on arriving and again before leaving
 const FINALE_FROM = 5.1; // and where the walk ends, before the last work
 const TURN = 0.45; // seconds to turn a held work to another page
 const REACH = 2, LIFT = 0.65; // a work in the hand is at most this far from the eye, in metres, and takes this long to get there, in seconds
@@ -130,15 +131,17 @@ async function picture(urls) {
   return null;
 }
 
-// Whether WebGL has no graphics card to run on, so the processor works out every pixel. Browsers don't always admit to it
-// when asked, but then the renderer's name tells.
-function drawnByProcessor() {
+// What draws the hall: "processor" without a graphics card, which then works out every pixel, "modest" for the graphics
+// built into Intel's processors, else "card". Browsers don't always admit to the first when asked, but then the renderer's
+// name tells.
+function drawnBy() {
   const gl = document.createElement("canvas").getContext("webgl2", { failIfMajorPerformanceCaveat: true });
-  if (!gl) return true;
+  if (!gl) return "processor";
   const info = gl.getExtension("WEBGL_debug_renderer_info");
   const name = gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER);
   gl.getExtension("WEBGL_lose_context")?.loseContext();
-  return /swiftshader|llvmpipe|basic render/i.test(name);
+  if (/swiftshader|llvmpipe|basic render/i.test(name)) return "processor";
+  return /intel/i.test(name) && !/\barc\b/i.test(name) ? "modest" : "card";
 }
 
 // inSight: an element over the part of the canvas that a phone's address bar leaves in sight.
@@ -147,11 +150,11 @@ function drawnByProcessor() {
 // onProgress(share) follows the loading of the room and the pictures in sight, 0 to 1; all are in place on return.
 // calm: the reduced-motion media query. isPaused: whether something covers the page. onHold(held) tells
 // when a work is taken off the wall and put back; the page must not scroll in between. onEnd(ended) tells when the visitor
-// reaches the last work and leaves it. pages are the other pictures of the same post, [{ w, h, urls }], which a visitor
+// reaches the last work and leaves it. pages are the other pictures of the same post, [{ w, h, urls, loop }], which a visitor
 // holding the work turns to; onPage(page, count) tells which one shows, from 1.
 export async function startMuseum({ canvas, inSight, section, works, calm, dark, isPaused, onHold, onPage, onEnd, onProgress }) {
   // The processor draws the hall small and plain, and only when something changes: no candle flicker, sway or clips.
-  const frugal = drawnByProcessor();
+  const power = drawnBy(), frugal = power === "processor", modest = power === "modest";
   if (frugal) calm = { matches: true };
   const renderer = new WebGLRenderer({ canvas, antialias: !frugal, powerPreference: "high-performance" });
   renderer.toneMapping = ACESFilmicToneMapping;
@@ -160,7 +163,7 @@ export async function startMuseum({ canvas, inSight, section, works, calm, dark,
   scene.fog = new Fog("#000", 7, 34);
   scene.background = new Color();
   const END = -((works.length - 1) * GAP + 7), LEN = START + 6 - END, MID = (START + 6 + END) / 2;
-  const camera = new PerspectiveCamera(58, 1, 0.1, LEN + 10); // the last work shows from the first step
+  const camera = new PerspectiveCamera(58, 1, 0.1, SIGHT);
 
   // ---- Light over the pictures: every work has a lamp, but a point on the walls is lit by the nearest one on either
   // side and by the last work's, so the shader works out just those and any number of lamps costs the same as three.
@@ -208,9 +211,9 @@ export async function startMuseum({ canvas, inSight, section, works, calm, dark,
   const ROOM = 0.7; // the materials' share of the loading
   let scans = 0;
   const scanned = () => onProgress((++scans / 12) * ROOM);
-  const detail = frugal || Math.min(screen.width, screen.height) < 600 ? 1024 : 2048;
+  const detail = frugal || modest || Math.min(screen.width, screen.height) < 600 ? 1024 : 2048;
   const [stone, floor, wood, rug] = await Promise.all(["stone", "floor", "wood", "rug"].map((n) => scan(n, detail, scanned)));
-  const anisotropy = frugal ? 1 : renderer.capabilities.getMaxAnisotropy();
+  const anisotropy = frugal ? 1 : modest ? 4 : renderer.capabilities.getMaxAnisotropy();
   // A material laid out with its own repeats; the pictures behind it are shared.
   const lay = (maps, x, y, more = {}, turned = false) => {
     const own = {};
@@ -321,6 +324,12 @@ export async function startMuseum({ canvas, inSight, section, works, calm, dark,
   const cast = new MeshBasicMaterial({ map: softShade(), transparent: true, depthWrite: false });
   const lampShade = new CylinderGeometry(0.034, 0.034, 0.62, 16).rotateZ(Math.PI / 2);
   const lampArm = new CylinderGeometry(0.009, 0.009, 0.2, 8).rotateX(Math.PI / 2 - 0.5);
+  // The last work, seen from straight ahead all the way, comes out of the fog blurred and sharpens as the visitor nears it.
+  const blurFar = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace("#include <map_fragment>", `#ifdef USE_MAP
+      diffuseColor *= texture2D(map, vMapUv, 5.0 * smoothstep(9.0, 24.0, vFogDepth));
+    #endif`);
+  };
   const hung = works.map((it, i) => {
     const last = i === works.length - 1, side = i % 2 ? 1 : -1;
     const maxH = last ? 3 : 1.55, maxW = last ? 3 : 2.5;
@@ -328,15 +337,15 @@ export async function startMuseum({ canvas, inSight, section, works, calm, dark,
     // The post's pictures, each with a frame of its own shape; the first one hangs.
     const sheets = [it, ...it.pages].map((p) => {
       const k = Math.min(maxH / p.h, maxW / p.w), w = p.w * k, h = p.h * k;
-      return { w, h, urls: p.urls, map: null, art: new PlaneGeometry(w, h), frame: frameGeometry(w, h, grow), wide: w + b * 2, high: h + b * 2 };
+      return { w, h, urls: p.urls, loop: p.loop, map: null, film: null, art: new PlaneGeometry(w, h), frame: frameGeometry(w, h, grow), wide: w + b * 2, high: h + b * 2 };
     });
     const { w, h } = sheets[0];
     const g = new Group();
-    const art = new Mesh(sheets[0].art, new MeshBasicMaterial({ color: BARE, fog: !last, toneMapped: false }));
+    const art = new Mesh(sheets[0].art, new MeshBasicMaterial({ color: BARE, toneMapped: false }));
+    if (last) art.material.onBeforeCompile = blurFar;
     art.position.z = 0.03;
     const frame = new Mesh(sheets[0].frame, goldMat.clone());
     frame.material.onBeforeCompile = goldMat.onBeforeCompile;
-    frame.material.fog = !last; // the last work stays in sight from the first step
     const shadow = new Mesh(new PlaneGeometry((w + b * 2) * 1.52, (h + b * 2) * 1.52), cast.clone());
     shadow.position.set(0, -0.09, 0.012);
     const piece = new Group(); // what comes off the wall
@@ -344,16 +353,14 @@ export async function startMuseum({ canvas, inSight, section, works, calm, dark,
     const lamp = new Mesh(lampShade, goldMat), arm = new Mesh(lampArm, goldMat);
     lamp.position.set(0, h / 2 + b + 0.08, 0.2);
     arm.position.set(0, h / 2 + b + 0.03, 0.1);
-    const label = new Mesh(new PlaneGeometry(1.1, 0.17), new MeshBasicMaterial({
-      map: paint(1320, 204, (c) => {
-        c.scale(2, 2);
-        c.fillStyle = "#c39a45"; c.fillRect(0, 0, 660, 102);
-        c.strokeStyle = "#6b4c12"; c.lineWidth = 5; c.strokeRect(8, 8, 644, 86);
-        c.fillStyle = "#241703"; c.font = "600 50px -apple-system, 'Segoe UI', sans-serif";
-        c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(it.label, 330, 54, 610);
-      }),
-      color: "#cfc4b4", toneMapped: false,
-    }));
+    const name = () => paint(1320, 204, (c) => {
+      c.scale(2, 2);
+      c.fillStyle = "#c39a45"; c.fillRect(0, 0, 660, 102);
+      c.strokeStyle = "#6b4c12"; c.lineWidth = 5; c.strokeRect(8, 8, 644, 86);
+      c.fillStyle = "#241703"; c.font = "600 50px -apple-system, 'Segoe UI', sans-serif";
+      c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(it.label, 330, 54, 610);
+    });
+    const label = new Mesh(new PlaneGeometry(1.1, 0.17), new MeshBasicMaterial({ color: "#cfc4b4", toneMapped: false }));
     label.position.set(0, -h / 2 - b - (last ? 0.2 : 0.15), 0.04);
     g.add(shadow, piece, label, lamp, arm);
     if (last) g.position.set(0, 2.75, END + 0.02);
@@ -362,7 +369,7 @@ export async function startMuseum({ canvas, inSight, section, works, calm, dark,
       g.rotation.y = -side * Math.PI / 2;
     }
     scene.add(g);
-    const work = { index: i, z: g.position.z, side: last ? 0 : side, last, urls: it.urls, loop: it.loop, wallLoop: it.wallLoop, inHand: it.inHand, still: null, video: null, clip: "", group: g, piece, shadow, art, frame, lift: 0, loading: false,
+    const work = { index: i, z: g.position.z, side: last ? 0 : side, last, urls: it.urls, wallLoop: it.wallLoop, inHand: it.inHand, still: null, video: null, clip: "", group: g, label, name, piece, shadow, art, frame, lift: 0, loading: false,
       sheets, page: 0, wanted: 0, turn: 0, next: 0, way: 1, toward: 1 }; // turn: how far along the turn from page to next, 0 when still; toward: which way the next one goes
     art.userData.work = work;
     return work;
@@ -372,6 +379,8 @@ export async function startMuseum({ canvas, inSight, section, works, calm, dark,
   // Pictures load as the visitor comes near and are let go once well behind or ahead, so the walk's length costs no memory.
   async function load(work) {
     work.loading = true;
+    work.label.material.map ||= work.name();
+    work.label.material.needsUpdate = true;
     const map = await picture(work.urls);
     if (map) {
       renderer.initTexture(map);
@@ -387,45 +396,57 @@ export async function startMuseum({ canvas, inSight, section, works, calm, dark,
     video.removeAttribute("src");
     video.load();
   };
+  const film = (clip) => {
+    const video = document.createElement("video");
+    video.muted = video.loop = video.playsInline = true;
+    video.preload = "auto";
+    video.src = clip;
+    return video;
+  };
+  const resting = (work) => (work.page ? work.sheets[work.page].map : work.still); // what its frame shows without a clip
   // The clip takes the place of the picture, or of the clip before it, once it plays; where the browser won't play it, they stay.
   function play(work, clip) {
     if (work.clip === clip) return void work.video.play().catch(() => { });
     const before = work.video;
     if (before && work.art.material.map.image !== before) release(before); // it never came to show
-    const video = work.video = document.createElement("video");
+    const video = work.video = work.sheets[work.page].film ?? film(clip);
     work.clip = clip;
-    video.muted = video.loop = video.playsInline = true;
-    video.addEventListener("playing", () => {
+    video.onplaying = () => {
+      video.onplaying = null;
       if (work.video !== video) return; // let go meanwhile
       const map = new VideoTexture(video);
       map.colorSpace = SRGBColorSpace;
       map.anisotropy = anisotropy;
+      map.needsUpdate = true; // the frame it has now; the next one may be long in coming, and it would show black till then
       const shown = work.art.material.map;
       work.art.material.map = map;
       work.art.material.needsUpdate = true;
-      if (shown !== work.still) {
+      if (shown.isVideoTexture) {
         shown.dispose();
         release(shown.image);
       }
-    }, { once: true });
-    video.src = clip;
+    };
     video.play().catch(() => { });
   }
   // Back to the picture, so the clip starts over next time.
   function stop(work) {
     if (!work.video) return;
-    const shown = work.art.material.map;
-    work.art.material.map = work.still;
-    if (shown !== work.still) {
+    const shown = work.art.material.map, kept = work.sheets[work.page].film; // a page's clip stays ready while the work is in the hand
+    work.art.material.map = resting(work);
+    if (shown.isVideoTexture) {
       shown.dispose();
-      release(shown.image);
+      if (shown.image !== kept) release(shown.image);
     }
-    release(work.video);
+    if (work.video === kept) {
+      kept.pause();
+      kept.currentTime = 0;
+    } else release(work.video);
     work.video = null;
     work.clip = "";
   }
-  // The other pages load once the work is in the hand.
+  // The other pages and their clips load once the work is in the hand.
   async function loadPages(work) {
+    for (const sheet of work.sheets.slice(1)) if (sheet.loop && !calm.matches) sheet.film ??= film(sheet.loop);
     await Promise.all(work.sheets.slice(1).map(async (sheet) => {
       if (sheet.map || sheet.loading) return;
       sheet.loading = true;
@@ -439,11 +460,18 @@ export async function startMuseum({ canvas, inSight, section, works, calm, dark,
     }));
   }
   function show(work, page) {
+    if (page !== work.page) stop(work);
     work.page = page;
     const sheet = work.sheets[page];
     work.art.geometry = sheet.art;
     work.frame.geometry = sheet.frame;
-    if (work.sheets.length > 1) work.art.material.map = page ? sheet.map : work.still;
+    if (work.sheets.length > 1) work.art.material.map = resting(work);
+  }
+  function dropFilms(work) {
+    for (const sheet of work.sheets) {
+      if (sheet.film) release(sheet.film);
+      sheet.film = null;
+    }
   }
   function unload(work) {
     stop(work);
@@ -451,6 +479,8 @@ export async function startMuseum({ canvas, inSight, section, works, calm, dark,
       sheet.map?.dispose();
       sheet.map = null;
     }
+    work.label.material.map.dispose();
+    work.label.material.map = null;
     work.still.dispose();
     work.still = null;
     work.art.material.map = null;
@@ -461,16 +491,17 @@ export async function startMuseum({ canvas, inSight, section, works, calm, dark,
   const tend = () => {
     for (const work of hung) {
       const ahead = z - work.z;
-      work.group.visible = work.last || (ahead > -4 && ahead < SIGHT);
+      work.group.visible = ahead > -4 && ahead < SIGHT;
       const loaded = work.still;
-      if (work.loop && loaded && !calm.matches) {
-        const near = visible && awake && (work.inHand ? work === held : work.group.visible && ahead < 16);
-        const clip = work !== held && work.wallLoop || work.loop;
+      const { loop } = work.sheets[work.page];
+      if (loop && loaded && !calm.matches) {
+        const near = visible && awake && (work.page || work.inHand ? work === held : work.group.visible && ahead < 16);
+        const clip = work !== held && work.wallLoop || loop;
         if (near && (work.clip !== clip || work.video.paused)) play(work, clip);
         else if (!near && work.video && !work.video.paused) work.video.pause();
       }
-      if (!loaded && !work.loading && work.urls.length && (work.last || (ahead > -12 && ahead < SIGHT + 6))) work.arrival = load(work);
-      else if (loaded && !work.last && Math.abs(ahead) > KEEP) unload(work);
+      if (!loaded && !work.loading && work.urls.length && ahead > -12 && ahead < SIGHT + 6) work.arrival = load(work);
+      else if (loaded && Math.abs(ahead) > KEEP) unload(work);
     }
   };
 
@@ -554,8 +585,9 @@ export async function startMuseum({ canvas, inSight, section, works, calm, dark,
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return; // the page is hidden
     // Drawn finer than plain screens show, for smooth edges, within what the graphics card is likely to manage.
-    const full = Math.min(3, Math.max(1.5, devicePixelRatio), Math.sqrt(5e6 / (w * h)));
-    const least = Math.min(1.5, devicePixelRatio, full);
+    const full = modest ? Math.min(devicePixelRatio, Math.sqrt(2.1e6 / (w * h)))
+      : Math.min(3, Math.max(1.5, devicePixelRatio), Math.sqrt(5e6 / (w * h)));
+    const least = Math.min(1.5, devicePixelRatio, full) * (modest ? 0.7 : 1);
     renderer.setPixelRatio(frugal ? Math.min(devicePixelRatio, Math.sqrt((fine ? 2e6 : 4e5) / (w * h)))
       : Math.max(least, (fine ? full : Math.min(2, full)) * ease));
     renderer.setSize(w, h, false);
@@ -572,17 +604,19 @@ export async function startMuseum({ canvas, inSight, section, works, calm, dark,
     const r = section.getBoundingClientRect();
     const p = Math.min(1, Math.max(0, -r.top / (r.height - canvas.clientHeight)));
     const leg = Math.min(hung.length - 1, Math.floor(p * hung.length)), f = p * hung.length - leg;
-    const pace = leg ? 0.06 * f + 0.94 * f * f * f * (f * (6 * f - 15) + 10) : f * (2 - f);
+    const g = Math.min(1, Math.max(0, (f - LINGER) / (1 - 2 * LINGER))); // the walk between two stays in front of a work
+    const pace = leg ? 0.06 * f + 0.94 * g * g * g * (g * (6 * g - 15) + 10) : f * (2 - f);
     return stops[leg] + (stops[leg + 1] - stops[leg]) * pace;
   };
   const place = (t) => {
-    // The gaze leans to each work as it comes up, and the feet step to the other side for a better angle.
+    // The gaze leans to each work as it comes up, only partly and with the feet straight down the rug, as wide swings from
+    // side to side make some visitors sick. An upright window is too narrow for that, so there it turns all the way.
     let lean = 0;
     for (const work of sideWorks) lean += work.side * Math.exp(-(((z - work.z - VIEW_FROM) / 1.35) ** 2));
     const still = calm.matches ? 0 : 1;
-    camera.position.set(-lean * 1.15 + sway.x * 0.12, EYE + Math.sin(z * 2.2) * 0.022 * still, z);
+    camera.position.set(sway.x * 0.12, EYE, z);
     const end = Math.max(0, 1 - (z - walkEnd) / 5);
-    camera.rotation.set(0.03 + end * 0.03 + sway.y * 0.035, -lean * (camera.aspect < 1 ? 1.12 : 0.95) - sway.x * 0.07, 0, "YXZ");
+    camera.rotation.set(0.03 + end * 0.03 + sway.y * 0.035, -lean * (camera.aspect < 1 ? 0.72 : 0.39) - sway.x * 0.07, 0, "YXZ");
     lamps.forEach((l, i) => {
       l.position.set(Math.sin(i * 2) * 0.8, 3.9, Math.max(END + 2, z + l.userData.dz));
       l.intensity = 15 + still * Math.sin(t * 7 + i * 2) * Math.sin(t * 3.1 + i) * 2.5;
@@ -673,6 +707,7 @@ export async function startMuseum({ canvas, inSight, section, works, calm, dark,
       if (!up && !work.lift && !work.turn && !work.page) {
         lifted.delete(work);
         if (work.inHand) stop(work);
+        dropFilms(work);
       }
     }
   };
@@ -730,8 +765,9 @@ export async function startMuseum({ canvas, inSight, section, works, calm, dark,
     if (gap < wait) return;
     const dt = Math.min(0.05, gap / 1000);
     last = now;
-    // Late: a refresh or more after its time. A long gap is mostly a pause, so it counts for little.
-    if (wait === pace) slow = Math.max(0, slow + (gap > Math.max(wait, beat) + 15 ? 1 : -1) * Math.min(0.25, gap / 1000));
+    // Late: a refresh or more after its time. One in three already shows as stutter, so a late one counts double. A long
+    // gap is mostly a pause, so it counts for little.
+    if (wait === pace) slow = Math.max(0, slow + (gap > Math.max(wait, beat) + 15 ? 2 : -1) * Math.min(0.1, gap / 1000));
     pace = wait;
     quiet = settled ? quiet + dt : 0;
     const late = slow > 1 && ease > 0.5 && beat > 0;

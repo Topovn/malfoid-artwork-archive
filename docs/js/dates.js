@@ -1,5 +1,5 @@
 // Days, weeks and months of the date posted. Every date on the site is in UTC, so all visitors see the same ones.
-import { TIMELINE_START } from "./state.js?v=20270101-52";
+import { TIMELINE_START } from "./state.js?v=20270101-70";
 
 export const DAY = 864e5;
 export const keyMs = (k) => Date.parse(k + "T00:00:00Z");

@@ -1157,6 +1157,87 @@ main {
   margin-top: 0.375rem;
 }
 
+/* On a phone the text runs the full width, so it ends above the back to top button. */
+@media (max-width: 640px) {
+  .footer {
+    padding-bottom: 5rem;
+  }
+}
+
+/* Back to top, in a ring that fills with the page's progress (markProgress in js/views.js). */
+.to-top {
+  position: fixed;
+  left: 1rem;
+  bottom: 1rem;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: conic-gradient(var(--accent) calc(var(--progress, 0) * 1turn), var(--border) 0);
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(0.625rem);
+  transition: opacity 0.25s ease, transform 0.25s ease, visibility 0.25s;
+}
+
+.to-top.on {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+}
+
+/* The short pages go without it. The Heatmap is long only for the owner, whose view adds each place's works (#place). */
+html:has(:is(#view-malfoidverse, #view-about, #view-emotes):not([hidden])) .to-top,
+html:has(#view-heatmap:not([hidden])):not(:has(#place)) .to-top {
+  display: none;
+}
+
+/* Vocaloid is long only on a phone. */
+@media (min-width: 641px) {
+  html:has(#view-vocaloid:not([hidden])) .to-top {
+    display: none;
+  }
+}
+
+.to-top::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: var(--surface);
+}
+
+.to-top svg {
+  position: relative;
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 0.2s ease;
+}
+
+@media (hover: hover) {
+  .to-top:hover svg {
+    transform: translateY(-2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .to-top,
+  .to-top svg {
+    transition: none;
+  }
+}
+
 .footer a {
   color: inherit;
   white-space: nowrap;
@@ -1586,28 +1667,35 @@ main {
   }
 }
 
+/* The months have the line under the controls to themselves, and scroll sideways once they outgrow it. */
 #view-onthisday .jump-tabs {
+  order: 2;
+  flex: 0 0 100%;
+  flex-wrap: nowrap;
+  min-width: 0;
   margin: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
 }
 
 #view-onthisday .jump-tabs .toggle-btn {
+  flex: none;
   height: 2.5rem;
 }
-@media (max-width: 640px) {
 
+/* On a phone they share the order's row. */
+@media (max-width: 640px) {
   #view-onthisday .jump-tabs {
+    order: 0;
     flex: 1 1 0;
-    flex-wrap: nowrap;
-    min-width: 0;
-    overflow-x: auto;
     scrollbar-width: none;
   }
 
   #view-onthisday .jump-tabs .toggle-btn {
-    flex: none;
     padding: 0 0.625rem;
   }
 }
+
 @media (max-width: 640px) {
 
   .field-search input {

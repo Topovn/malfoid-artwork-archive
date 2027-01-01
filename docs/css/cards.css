@@ -448,6 +448,20 @@ img[style*="hidden"] + .card-clip {
   perspective: 100rem;
 }
 
+.grid.gathered .card {
+  visibility: hidden;
+}
+
+/* Holds the deck in place on screen while the page scrolls under it, below the top bar */
+.deal-layer {
+  position: fixed;
+  z-index: 15;
+  inset: 0;
+  overflow: hidden;
+  perspective: 100rem;
+  pointer-events: none;
+}
+
 .shelf-card {
   position: relative;
   flex: 0 0 16.875rem;

@@ -26,7 +26,7 @@ main:has(#view-hall-of-fame:not([hidden])) {
 }
 
 .museum {
-  height: calc(100vh + var(--works, 0) * 120vh);
+  height: calc(100vh + var(--works, 0) * 150vh);
   background: #0a0d0c;
 }
 
@@ -320,6 +320,11 @@ html:not(.museum-holding) .museum.ended .museum-restart {
 }
 
 main:has(#view-hall-of-fame:not([hidden])) + .footer {
+  display: none;
+}
+
+/* Scrolling is the walk there, and the hall has its own way back to the start. */
+html:has(#view-hall-of-fame:not([hidden]) > #museum-walk:not([hidden])) .to-top {
   display: none;
 }
 

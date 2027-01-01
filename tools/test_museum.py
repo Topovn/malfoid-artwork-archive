@@ -47,13 +47,20 @@ class MuseumWorksTest(unittest.TestCase):
     def test_takes_works_from_the_least_likes_up(self):
         self.assertEqual(museum_works([work("Ann", "1", 0), work("Bob", "2", -1)]), ["Ann-1-01.jpg"])
 
+    def test_the_owner_hangs_picks_with_fewer_likes(self):
+        items = [work("Ann", "1", 0), work("Bob", "2", -5), work("Bob", "2", -5, i=2), work("Bob", "3", -1), work("Cat", "4", None)]
+        with mock.patch("build_museum.PICKS", {"Bob-2-01.jpg", "Cat-4-01.jpg"}):
+            self.assertEqual(museum_works(items), ["Ann-1-01.jpg", "Bob-2-01.jpg", "Cat-4-01.jpg"])
+
     def test_a_picture_brings_the_other_pictures_of_its_tweet(self):
         items = [work("Ann", "1", 50, i=n) for n in (3, 1, 2)] + [work("Bob", "2", 40)]
         items[0]["f"], items[1]["f"], items[2]["f"] = "a3", "a1", "a2"
         for it in items:
             it.setdefault("x", "jpg")
         self.assertEqual(museum_pages(items, ["a1", items[3]["f"]]), {"a1": ["a2", "a3"]})
-        items[2]["x"] = "mp4"
+        items[2]["x"], items[2]["s"] = "mp4", 2
+        self.assertEqual(museum_pages(items, ["a1"]), {"a1": ["a2", "a3"]})
+        items[2]["s"] = 30
         self.assertEqual(museum_pages(items, ["a1"]), {"a1": ["a3"]})
 
     def test_the_owner_adds_pictures_of_other_posts_that_are_on_the_site(self):
