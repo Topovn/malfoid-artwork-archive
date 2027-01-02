@@ -1148,17 +1148,17 @@ main {
 }
 
 .footer p {
-  max-width: 72ch;
+  max-width: 110ch;
   margin: 0 auto;
-  text-wrap: pretty;
+  text-wrap: balance;
 }
 
 .footer p+p {
   margin-top: 0.375rem;
 }
 
-/* On a phone the text runs the full width, so it ends above the back to top button. */
-@media (max-width: 640px) {
+/* On a narrow screen the text runs the full width, so it ends above the back to top button. */
+@media (max-width: 760px) {
   .footer {
     padding-bottom: 5rem;
   }

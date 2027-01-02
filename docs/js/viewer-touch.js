@@ -1,7 +1,7 @@
 // The viewer's touch gestures: zoom, swipe between pictures, pull to close.
-import { el, thumbUrl } from "./state.js?v=20270102-18";
-import { clamp, reduceMotion } from "./ui.js?v=20270102-18";
-import { closeViewer, onPicture, openInSlot, pictureSize, stepTarget, viewerBase } from "./viewer.js?v=20270102-18";
+import { el, thumbUrl } from "./state.js?v=20270102-20";
+import { clamp, reduceMotion } from "./ui.js?v=20270102-20";
+import { closeViewer, onPicture, openInSlot, pictureSize, stepTarget, viewerBase } from "./viewer.js?v=20270102-20";
 
 // Clicking the dark area around the media closes the viewer. A touch gesture that moved, and any tap
 // in the full-screen view, is handled by the gestures below instead.

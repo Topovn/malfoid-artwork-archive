@@ -3,24 +3,24 @@ import {
   $, artistStats, booruArtistUrl, CONFIG, el, fmtDate, fmtLikes, itemByFile, kindLabel, linkFor, localMedia,
   mediaUrl, numberFmt, pickSet, pieceOf, plural, profileUrl, RATING_NAMES, releaseBase, resolveHandle, state,
   thumbUrl, tweetLists, tweetPages, VIDEO_EXTS, wholes,
-} from "./state.js?v=20270102-18";
-import { workHref } from "./cards.js?v=20270102-18";
-import { badge, onScreen, reduceMotion } from "./ui.js?v=20270102-18";
+} from "./state.js?v=20270102-20";
+import { workHref } from "./cards.js?v=20270102-20";
+import { badge, onScreen, reduceMotion } from "./ui.js?v=20270102-20";
 import {
   applyFilters, galleryCards, grid, pageStart, perPage, renderPage, showGallery,
-} from "./gallery.js?v=20270102-18";
-import { homeWall } from "./home.js?v=20270102-18";
-import { shuffleGrid, shuffleList } from "./shuffle.js?v=20270102-18";
-import { dayList, daySlot } from "./onthisday.js?v=20270102-18";
-import { focusTimelineCard, tlView } from "./timeline.js?v=20270102-18";
-import { TAGS } from "./owner.js?v=20270102-18";
-import { syncControls, writeUrl } from "./views.js?v=20270102-18";
-import { ownerPlaces } from "./heatmap.js?v=20270102-18";
-import { needTags, tagGroups, tagList } from "./tags.js?v=20270102-18";
-import { picksEditable, togglePick } from "./favorites.js?v=20270102-18";
-import { needTexts, renderPostText } from "./texts.js?v=20270102-18";
-import { resetGestures, setSuppressClick, slideStep, suppressClick, tapTimer } from "./viewer-touch.js?v=20270102-18";
-import { museum, museumList, placeMuseumSpot } from "./museum.js?v=20270102-18";
+} from "./gallery.js?v=20270102-20";
+import { homeWall } from "./home.js?v=20270102-20";
+import { shuffleGrid, shuffleList } from "./shuffle.js?v=20270102-20";
+import { dayList, daySlot } from "./onthisday.js?v=20270102-20";
+import { focusTimelineCard, tlView } from "./timeline.js?v=20270102-20";
+import { TAGS } from "./owner.js?v=20270102-20";
+import { syncControls, writeUrl } from "./views.js?v=20270102-20";
+import { ownerPlaces } from "./heatmap.js?v=20270102-20";
+import { needTags, tagGroups, tagList } from "./tags.js?v=20270102-20";
+import { picksEditable, togglePick } from "./favorites.js?v=20270102-20";
+import { needTexts, renderPostText } from "./texts.js?v=20270102-20";
+import { resetGestures, setSuppressClick, slideStep, suppressClick, tapTimer } from "./viewer-touch.js?v=20270102-20";
+import { museum, museumList, placeMuseumSpot } from "./museum.js?v=20270102-20";
 
 const danbooruUrl = (it) => (Number.isInteger(it.b) && it.b > 0 ? `https://danbooru.donmai.us/posts/${it.b}` : "");
 export let viewerList = [];

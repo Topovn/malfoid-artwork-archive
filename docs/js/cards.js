@@ -1,7 +1,7 @@
 // The cards works are shown on: the grid that draws only those near the screen, clips, and the shuffle animation.
-import { fmtLikes, kindLabel, linkFor, pickSet, thumbUrl, VIDEO_EXTS } from "./state.js?v=20270102-18";
-import { badge, onScreen, openOnClick, reduceMotion, scaled, topbar } from "./ui.js?v=20270102-18";
-import { makePick, setPick } from "./favorites.js?v=20270102-18";
+import { fmtLikes, kindLabel, linkFor, pickSet, thumbUrl, VIDEO_EXTS } from "./state.js?v=20270102-20";
+import { badge, onScreen, openOnClick, reduceMotion, scaled, topbar } from "./ui.js?v=20270102-20";
+import { makePick, setPick } from "./favorites.js?v=20270102-20";
 
 const CELL_RATIO = 4 / 3; // height / width of a grid cell: the shape that crops the works least
 const OVERSCAN = 2; // rows rendered above and below the viewport
@@ -306,7 +306,8 @@ function turnCard(card, back, frames, edge, toBack, timing) {
   ];
 }
 
-// The deck is made of copies of the old cards on a layer fixed to the window, so it stays in sight while the page scrolls;
+// The deck is made of copies of the old cards on a layer fixed to the window, so it stays in sight while the page scrolls,
+// at the middle of the grid's part on screen: near the page's end it rises with the grid, clear of the footer;
 // the new cards wait unseen in the grid, and those on screen once the deck has riffled are dealt from it.
 export async function dealGrid(box, ready, swap) {
   dealing.add(box);
@@ -314,9 +315,12 @@ export async function dealGrid(box, ready, swap) {
   const step = (cards, total) => total / Math.max(1, cards.length - 1);
   const area = box.getBoundingClientRect();
   const midX = area.left + area.width / 2;
-  const midY = (Math.max(area.top, topbar.offsetHeight) + Math.min(area.bottom, innerHeight)) / 2;
-  // The cards' ways to the deck, at the middle of the grid's part on screen as the shuffle began; seen from straight above it.
-  const deckOf = (cards, parent) => {
+  const middle = () => {
+    const { top, bottom } = box.getBoundingClientRect();
+    return (Math.max(top, topbar.offsetHeight) + Math.min(bottom, innerHeight)) / 2;
+  };
+  // The cards' ways to the deck, seen from straight above it.
+  const deckOf = (cards, parent, midY) => {
     const r = parent.getBoundingClientRect();
     parent.style.perspectiveOrigin = `${midX - r.left}px ${midY - r.top}px`;
     return cards.map((c, i) => {
@@ -345,7 +349,10 @@ export async function dealGrid(box, ready, swap) {
   box.classList.add("dealing", "gathered");
   swap();
 
-  const oldDeck = deckOf(old, layer);
+  const startY = middle();
+  const oldDeck = deckOf(old, layer, startY);
+  const follow = () => (layer.style.translate = `0 ${middle() - startY}px`);
+  window.addEventListener("scroll", follow, { passive: true });
   const oldBacks = addBacks(old);
   const gather = old.flatMap((c, i) => turnCard(c, oldBacks[i], [at(oldDeck[i], 0, 0, 0, 0, 0), at(oldDeck[i], oldDeck[i].x, oldDeck[i].y, 0, 0, 180)],
     0.5, true, { duration: 240, delay: i * step(old, 56), easing: "cubic-bezier(0.5, 0, 0.2, 1)" }));
@@ -361,7 +368,7 @@ export async function dealGrid(box, ready, swap) {
   await finished(riffle);
 
   const cards = onView();
-  const deck = deckOf(cards, box);
+  const deck = deckOf(cards, box, middle());
   const backs = addBacks(cards);
   // The top card of the deck leaves first.
   const out = cards.flatMap((c, i) => {
@@ -372,6 +379,7 @@ export async function dealGrid(box, ready, swap) {
       at(deck[i], 0, 0, 0, 0, 0),
     ], 0.55, false, { duration: 320, delay: (cards.length - 1 - i) * step(cards, 160), easing: DEAL_EASE });
   });
+  window.removeEventListener("scroll", follow);
   layer.remove();
   box.classList.remove("gathered");
   await finished(out);

@@ -1,8 +1,8 @@
 // The Heatmap page: the world map, and two films of how it filled, each on a tab of its own.
-import { $, adminView, items, nameCollator, numberFmt, state } from "./state.js?v=20270102-18";
-import { clamp, reduceMotion } from "./ui.js?v=20270102-18";
-import { svgEl } from "./home-activity.js?v=20270102-18";
-import { writeUrl } from "./views.js?v=20270102-18";
+import { $, adminView, items, nameCollator, numberFmt, state } from "./state.js?v=20270102-20";
+import { clamp, reduceMotion } from "./ui.js?v=20270102-20";
+import { svgEl } from "./home-activity.js?v=20270102-20";
+import { writeUrl } from "./views.js?v=20270102-20";
 
 // Artists, or their works, by where X says their artists' accounts are based, on the country shapes of
 // tools/build_world.py. X gives some accounts only a region ("East Asia"): any place without a shape is one, and
@@ -79,7 +79,7 @@ export function openHeatmap() {
     const world = await load("data/world.json");
     const based = adminView && (await fetch("data/locations.json")); // a clone has none and sees the totals
     if (based?.ok) {
-      owner = (await import("./heatmap-owner.js?v=20270102-18")).default(ownerKit);
+      owner = (await import("./heatmap-owner.js?v=20270102-20")).default(ownerKit);
       return drawHeatmap(world, owner.placesOf(world, await based.json()));
     }
     drawHeatmap(world, totalPlaces(world, await load("data/heatmap.json")));
