@@ -106,12 +106,18 @@
   cursor: grabbing;
 }
 
+/* Stays on the screen when the map is taller than it. */
 .film-time {
+  position: sticky;
+  bottom: 0;
+  z-index: 3; /* over the film's works */
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem;
-  margin-top: 1rem;
+  margin-top: 0.25rem;
+  padding: 0.75rem 0;
+  background: var(--bg);
 }
 
 .film-options {
@@ -357,10 +363,9 @@ button:is(.heat-region, .heat-row):hover {
   color: inherit;
 }
 
-/* Without its countries, the film grows as far as the screen's height lets it, never smaller than beside them. */
+/* Without its countries, the film takes the whole width. */
 .film .heat:has(> .film-countries[hidden]) {
-  grid-template-columns: minmax(0, max((100% - 18.25rem) * 0.95, min(100%, (100svh - 18.125rem) * 1000 / 459)));
-  justify-content: center;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 /* On a zoomed map the hand of the map itself shows. */
@@ -418,8 +423,7 @@ button:is(.heat-region, .heat-row):hover {
 }
 
 @media (max-width: 810px) {
-  .heat,
-  .film .heat:has(> .film-countries[hidden]) {
+  .heat {
     grid-template-columns: minmax(0, 1fr);
     gap: 1.25rem;
   }
@@ -495,8 +499,8 @@ button:is(.heat-region, .heat-row):hover {
 
 /* A work standing on its country, kept inside the map. */
 .film-pop {
-  --w: 10.5rem;
-  --h: 12.25rem;
+  --w: 12rem;
+  --h: 14rem;
   position: absolute;
   top: clamp(0px, var(--y) * 100% - var(--h) - 0.375rem, 100% - var(--h));
   left: clamp(0px, var(--x) * 100% - var(--w) / 2, 100% - var(--w));

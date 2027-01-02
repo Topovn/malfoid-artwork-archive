@@ -1,5 +1,5 @@
 // Small pieces of interface several pages use: badges, page numbers, size sliders, Show more.
-import { $, avatarKeys, el, state } from "./state.js?v=20270102-20";
+import { $, avatarKeys, el, state } from "./state.js?v=20270102-21";
 
 // Rows a long month of On This Day starts with, and rows each Show more adds; the Timeline's last days start with twice as many.
 const MORE_ROWS = { first: 4, step: 10 };

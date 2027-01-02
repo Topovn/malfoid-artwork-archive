@@ -1,9 +1,9 @@
 // The Vocaloid page.
-import { $, DEFAULT_VIEW, isSafeUrl, state } from "./state.js?v=20270102-20";
-import { openOnClick } from "./ui.js?v=20270102-20";
-import { buildJumpStrip, scheduleRail, updateJumpStrip } from "./timeline.js?v=20270102-20";
-import { showView, writeUrl } from "./views.js?v=20270102-20";
-import { openViewer } from "./viewer.js?v=20270102-20";
+import { $, DEFAULT_VIEW, isSafeUrl, state } from "./state.js?v=20270102-21";
+import { openOnClick } from "./ui.js?v=20270102-21";
+import { buildJumpStrip, scheduleRail, updateJumpStrip } from "./timeline.js?v=20270102-21";
+import { showView, writeUrl } from "./views.js?v=20270102-21";
+import { openViewer } from "./viewer.js?v=20270102-21";
 
 // The owner's 31 daily Vocaloid drawings (tools/build_vocaloid.py), one cell per day with its X post and songs.
 // A drawing opens in the viewer, which steps through the days. For now the page shows only in the admin view;
