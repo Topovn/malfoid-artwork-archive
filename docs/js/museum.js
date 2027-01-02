@@ -1,12 +1,12 @@
 // The Hall of Fame page; the walk itself is in museum-scene.js, loaded when the page opens.
-import { $, dataUrl, el, itemByFile, items, state, thumbUrl, tweetLists } from "./state.js?v=20270102-21";
-import { cardLabel, LOOP_UNDER, makeVirtualGrid } from "./cards.js?v=20270102-21";
-import { reduceMotion, topbar } from "./ui.js?v=20270102-21";
-import { currentTheme, setMoreMenu } from "./views.js?v=20270102-21";
-import { openViewer } from "./viewer.js?v=20270102-21";
+import { $, dataUrl, el, itemByFile, items, state, thumbUrl, tweetLists } from "./state.js?v=20270103-02";
+import { cardLabel, LOOP_UNDER, makeVirtualGrid } from "./cards.js?v=20270103-02";
+import { reduceMotion, topbar } from "./ui.js?v=20270103-02";
+import { currentTheme, setMoreMenu } from "./views.js?v=20270103-02";
+import { openViewer } from "./viewer.js?v=20270103-02";
 
-// The works of data/museum.json (tools/build_museum.py), each artist's most liked and a few more, hung in a 3D corridor. The walk
-// starts at the last of them and ends before the most liked. museum-scene.js and three.js load when the page first opens.
+// The works of data/museum.json (tools/build_museum.py), ranked by views, likes and bookmarks, hung in a 3D corridor. The walk
+// starts at the last of them and ends before the first. museum-scene.js and three.js load when the page first opens.
 export let museum = null;
 export let museumList = []; // in walking order
 let museumLoops = new Set(); // files of the videos, pages included, which play in their frames
@@ -101,6 +101,13 @@ export function placeMuseumSpot(index) {
   return box;
 }
 
+// One of these shows while the hall loads.
+const LOADING_TIPS = [
+  "Did you know the paintings are clickable?",
+  "Did you know this works on both themes?",
+  "Ranking is based on Views + Likes + Bookmarks in a formula",
+];
+
 export async function openMuseum() {
   if (museumStarted || !items.length) return;
   museumStarted = true;
@@ -110,6 +117,7 @@ export async function openMuseum() {
     bar.firstElementChild.style.transform = `scaleX(${share})`;
     bar.setAttribute("aria-valuenow", Math.round(share * 100));
   };
+  loading.querySelector(".museum-tip").textContent = LOADING_TIPS[Math.floor(Math.random() * LOADING_TIPS.length)];
   loading.hidden = false;
   progress(0.05);
   const list = await loadMuseum();
@@ -121,7 +129,7 @@ export async function openMuseum() {
   const section = $("#museum-walk"); // an element named as the address's #hall-of-fame would draw the browser to its top
   section.style.setProperty("--works", list.length);
   try {
-    const { startMuseum } = await import("./museum-scene.js?v=20270102-21");
+    const { startMuseum } = await import("./museum-scene.js?v=20270103-02");
     progress(0.15);
     museum = await startMuseum({
       canvas: $("#museum-canvas"),
@@ -148,6 +156,9 @@ export async function openMuseum() {
       onPage: (page, count) => {
         $("#museum-page").hidden = count < 2;
         $("#museum-page").textContent = `${page} / ${count}`;
+      },
+      onNumber: (number) => {
+        $("#museum-number").textContent = `#${number}`;
       },
       onEnd: (ended) => section.classList.toggle("ended", ended),
       onProgress: (share) => progress(0.15 + share * 0.85),

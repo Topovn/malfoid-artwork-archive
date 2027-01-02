@@ -2,16 +2,16 @@
 import {
   $, adminView, artistRank, artistStats, byAdded, byPage, COMIC_DUBBERS, fmtLikes, GEM_FILTERS, gemTweets, isVideo,
   itemByFile, items, newSeed, randomRank, thumbUrl, tweetLists, WORK_ORDERS,
-} from "./state.js?v=20270102-21";
+} from "./state.js?v=20270103-02";
 import {
   burstRow, cardLabel, clipBadge, DEAL_EASE, dealing, makeHit, picturesReady, setArtistLink, setClip,
   workHref,
-} from "./cards.js?v=20270102-21";
-import { openOnClick, reduceMotion } from "./ui.js?v=20270102-21";
-import { dateRange, setGallerySeed, showGallery } from "./gallery.js?v=20270102-21";
-import { openViewer } from "./viewer.js?v=20270102-21";
-import { makePick, picks, picksEditable, setPick } from "./favorites.js?v=20270102-21";
-import { postedDay } from "./dates.js?v=20270102-21";
+} from "./cards.js?v=20270103-02";
+import { openOnClick, reduceMotion } from "./ui.js?v=20270103-02";
+import { dateRange, setGallerySeed, showGallery } from "./gallery.js?v=20270103-02";
+import { openViewer } from "./viewer.js?v=20270103-02";
+import { makePick, picks, picksEditable, setPick } from "./favorites.js?v=20270103-02";
+import { postedDay } from "./dates.js?v=20270103-02";
 
 const FAME_SIZE = 50; // Hall of Fame: 50 works
 // Like-range shelves, one work per artist: at least the first number of likes and fewer than the second.

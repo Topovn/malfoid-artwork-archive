@@ -1,9 +1,9 @@
 // The lines beside the site's name.
-import { $, resolveHandle, state } from "./state.js?v=20270102-21";
+import { $, resolveHandle, state } from "./state.js?v=20270103-02";
 
 // The site icon's speech bubble. These artists' gallery pages and the Museum have their own line; everywhere else shows the usual one.
 const ARTIST_QUOTES = {
-  topovn: "You are viewing the artworks from the creator of this site himself, Potter",
+  topovn: "You are viewing the artworks from the developer of this site himself, Potter",
   yunayuispink: "Thank you Yunayu 🩷",
   redteneri: "The one who started it all",
 };

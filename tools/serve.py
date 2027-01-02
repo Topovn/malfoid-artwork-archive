@@ -99,9 +99,8 @@ from media_folder import MediaIndex, can_ask, choose_folder, pick_folder, save_f
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "docs"  # serve only the published site, never tools/ or the working caches
 FULL = FULL_SITE  # the full copy, laid out like docs/
-FULL_FILES = {"/data/manifest.json", "/data/texts.json", "/data/tags.json", "/data/early.json", "/data/museum.json",
-              "/data/locations.json"}
-FULL_FALLBACK = ("/thumbs/", "/clips/", "/early/", "/museum/")
+FULL_FILES = {"/data/manifest.json", "/data/texts.json", "/data/tags.json", "/data/early.json", "/data/locations.json"}
+FULL_FALLBACK = ("/thumbs/", "/clips/", "/early/")
 AVATAR_PREFIX = "/avatars/"  # pictures docs/avatars/ lacks come from the private H_AVATARS
 PICKS = SITE / "data" / "picks.json"
 COMICS = ROOT / "data" / "comics.json"  # the owner's Comic corrections; private, applied by the next build

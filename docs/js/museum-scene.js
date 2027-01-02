@@ -8,7 +8,8 @@ import {
 } from "../vendor/three.js?v=20261226-02";
 
 const START = 5; // where the walk begins; it goes towards negative z
-const HALF = 3, SPRING = 3.5, GAP = 5.5, EYE = 2.05; // half width, wall height, spacing between works, eye height
+const HALF = 3, SPRING = 3.5, GAP = 4.5, EYE = 2.05; // half width, wall height, spacing between works, eye height
+const VIEW_FROM = 4.2; // how far before a side work the visitor stands to see it, so that hardly a turn of the gaze takes it in
 const LOOK = {
   dark: { fog: "#0c0a07", rug: "#23805f", ambient: "#d8bda4", stone: "#f3e2cd" },
   light: { fog: "#120a07", rug: "#c42a30", ambient: "#d8bda4", stone: "#f3e2cd" },
@@ -19,6 +20,9 @@ const CANDLE_ROOM = 44; // the candles fill this length of corridor and move alo
 const LINGER = 0.1; // the share of a work's scroll spent in front of it, on arriving and again before leaving
 const CHASE = 11.4; // how fast the walk follows the scroll, per second; less than half that when it is a work or more behind
 const FINALE_FROM = 5.1; // and where the walk ends, before the last work
+const GLANCE = 0.12; // how far the gaze turns to a work by itself, in radians
+const AROUND = 0.375, AROUND_PACE = 1.6; // how far the mouse turns the gaze, in radians, and how fast it follows, per second
+const DRAG = 0.5, DRAG_PACE = 14; // and the same for a finger
 const TURN = 0.45; // seconds to turn a held work to another page
 const REACH = 2, LIFT = 0.65; // a work in the hand is at most this far from the eye, in metres, and takes this long to get there, in seconds
 
@@ -159,14 +163,13 @@ function drawnBy() {
 // and loop is a clip that plays over and over in place of the picture, if any; wallLoop takes its turn while the work hangs.
 // onProgress(share) follows the loading of the room and the pictures in sight, 0 to 1; all are in place on return.
 // calm: the reduced-motion media query. isPaused: whether something covers the page. onHold(held) tells
-// when a work is taken off the wall and put back; the page must not scroll in between. onEnd(ended) tells when the visitor
+// when a work is taken off the wall and put back; the page must not scroll in between. onNumber(number) tells which work the visitor is at, counting down to 1 for the last. onEnd(ended) tells when the visitor
 // reaches the last work and leaves it. pages are the other pictures of the same post, [{ w, h, urls, loop }], which a visitor
 // holding the work turns to; onPage(page, count) tells which one shows, from 1.
-export async function startMuseum({ canvas, inSight, section, works, calm, dark, isPaused, onHold, onPage, onEnd, onProgress }) {
+export async function startMuseum({ canvas, inSight, section, works, calm, dark, isPaused, onHold, onPage, onNumber, onEnd, onProgress }) {
   // The processor draws the hall small and plain, and only when something changes: no candle flicker, sway or clips.
   const power = drawnBy(), frugal = power === "processor", modest = power === "modest";
   if (frugal) calm = { matches: true };
-  const VIEW_FROM = calm.matches ? 3.3 : 1.9; // how far before a side work the visitor best sees it; further for a gaze that turns less
   const renderer = new WebGLRenderer({ canvas, antialias: !frugal, powerPreference: "high-performance" });
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.15;
@@ -623,6 +626,11 @@ export async function startMuseum({ canvas, inSight, section, works, calm, dark,
   const mouse = new Vector2(9, 9), sway = new Vector2(), ray = new Raycaster();
   let phone = null; // where a phone's tilt looks, -1 to 1 each way like the pointer; null without one
   const gaze = () => phone ?? (mouse.x < 2 ? mouse : null);
+  // The mouse looks around: little near the middle and more towards the sides. A finger drags the view sideways instead, and
+  // it stays there until the visitor walks on. Both rest while a work is held.
+  let glance = 0, byMouse = false; // the turn so far, in radians to the right; whether the pointer is a mouse
+  let drag = null, dragged = 0; // the finger dragging the view: { id, x, from }; and the turn it asks for
+  const glanceTo = () => (held ? glance : byMouse ? (mouse.x < 2 ? AROUND * mouse.x * Math.abs(mouse.x) : 0) : dragged);
   ray.far = 24; // a work must be near enough to make out
   let hot = null;
   const resize = () => {
@@ -653,23 +661,25 @@ export async function startMuseum({ canvas, inSight, section, works, calm, dark,
     return stops[leg] + (stops[leg + 1] - stops[leg]) * pace;
   };
   const place = (t) => {
-    // At a stroll the gaze turns to each work as it comes up, and the feet step to the other side for a better angle. Wide
-    // swings make some visitors sick, so with reduced motion it turns only partly, with the feet straight down the rug.
+    // At a stroll the gaze turns a little to each work as it comes up, while the feet stay on the middle of the rug. Wide
+    // swings make visitors sick, so the rest of the turning is left to them.
     let lean = 0;
     for (const work of sideWorks) lean += work.side * Math.exp(-(((z - work.z - VIEW_FROM) / 1.35) ** 2));
     lean *= 1 - rush;
-    const narrow = camera.aspect < 1, turned = calm.matches ? (narrow ? 0.72 : 0.39) : narrow ? 1.12 : 0.95;
+    const turned = camera.aspect < 1 ? 0.35 : GLANCE; // a narrow view needs more to reach the walls
     const still = calm.matches ? 0 : 1;
-    camera.position.set(sway.x * 0.12 - lean * 1.15 * still, EYE, z);
+    camera.position.set(0, EYE, z);
     const end = Math.max(0, 1 - (z - walkEnd) / 5);
-    camera.rotation.set(0.03 + end * 0.03 + sway.y * 0.035, -lean * turned - sway.x * 0.07, 0, "YXZ");
+    camera.rotation.set(0.03 + end * 0.03 + sway.y * 0.035, -lean * turned - glance - sway.x * 0.07, 0, "YXZ");
     lamps.forEach((l, i) => {
       l.position.set(Math.sin(i * 2) * 0.8, 3.9, Math.max(END + 2, z + l.userData.dz));
       l.intensity = 15 + still * Math.sin(t * 7 + i * 2) * Math.sin(t * 3.1 + i) * 2.5;
     });
   };
-  let ended = false;
+  let ended = false, number = 0;
   const arrive = () => {
+    const ahead = stops.slice(2).filter((stop) => z > stop + GAP / 2).length; // the next work takes over halfway to it
+    if (ahead + 1 !== number) onNumber(number = ahead + 1);
     if (ended === z - walkEnd < 0.1) return;
     ended = !ended;
     onEnd(ended);
@@ -806,7 +816,9 @@ export async function startMuseum({ canvas, inSight, section, works, calm, dark,
     if (aimed) hover();
     const to = goal(), moving = Math.max(Math.abs(to - z), Math.abs(to - lead)) > 0.001 || rush > 0.01;
     const settled = !moving && !reaching();
-    const lively = !settled || !fine || dirty || (!calm.matches && gaze() && sway.distanceTo(gaze()) > 0.01);
+    if (moving && !drag) dragged = 0;
+    const looking = (gaze() && sway.distanceTo(gaze()) > 0.01) || Math.abs(glanceTo() - glance) > 0.003;
+    const lively = !settled || !fine || dirty || (!calm.matches && looking);
     if (!lively && (calm.matches || !awake)) return; // nothing changes, or nobody is watching the candles
     const wait = lively ? WALKING : STANDING, gap = now - last;
     if (gap < wait) return;
@@ -844,6 +856,7 @@ export async function startMuseum({ canvas, inSight, section, works, calm, dark,
     }
     dirty = false;
     if (!calm.matches && gaze()) sway.lerp(gaze(), 1 - Math.exp(-7 * dt));
+    if (!calm.matches) glance += (glanceTo() - glance) * (1 - Math.exp(-(drag ? DRAG_PACE : AROUND_PACE) * dt));
     flameMat.uniforms.time.value = t;
     tend();
     bob(t);
@@ -856,6 +869,7 @@ export async function startMuseum({ canvas, inSight, section, works, calm, dark,
   const aim = (e) => {
     const r = canvas.getBoundingClientRect();
     mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2);
+    byMouse = e.pointerType === "mouse";
     aimed = true;
   };
   canvas.addEventListener("pointermove", aim);
@@ -889,6 +903,18 @@ export async function startMuseum({ canvas, inSight, section, works, calm, dark,
   canvas.addEventListener("click", () => {
     if (!calm.matches) window.DeviceOrientationEvent?.requestPermission?.().catch(() => { });
   }, { once: true });
+
+  // A finger dragged sideways takes the wall along with it; up and down it scrolls, and the browser cancels the pointer.
+  canvas.addEventListener("pointerdown", (e) => {
+    drag = e.isPrimary && e.pointerType !== "mouse" && !held && !calm.matches ? { id: e.pointerId, x: e.clientX, from: glance } : null;
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    if (e.pointerId !== drag?.id) return;
+    const across = 2 * Math.atan(Math.tan((camera.fov * Math.PI) / 360) * camera.aspect); // the angle the canvas shows
+    dragged = Math.min(DRAG, Math.max(-DRAG, drag.from + ((drag.x - e.clientX) / canvas.clientWidth) * across));
+    if (Math.abs(e.clientX - drag.x) > 10) swiped = true; // no click
+  });
+  for (const end of ["pointerup", "pointercancel"]) canvas.addEventListener(end, (e) => { if (e.pointerId === drag?.id) drag = null; });
 
   // A swipe turns the held work's pages too.
   let from = null, swiped = false;

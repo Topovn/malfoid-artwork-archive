@@ -3,31 +3,31 @@ import {
   $, DEFAULT_VIEW, el, fmtDate, FOLLOWER_RANGES, GEM_FILTERS, hiddenViews, itemByFile, items, LIKE_RANGES,
   newSeed, numberFmt, onLocalhost, plural, PRE_REDTENERI, RATING_NAMES, ROLLING_RANGES, state, totalArtists,
   totalWorks, VIEWS, visitorView,
-} from "./state.js?v=20270102-21";
-import { buildHome, homeWall } from "./home.js?v=20270102-21";
-import { clamp, reduceMotion, topbar } from "./ui.js?v=20270102-21";
-import { artistPerPage, renderArtists, setArtistSeed } from "./artists.js?v=20270102-21";
+} from "./state.js?v=20270103-02";
+import { buildHome, homeWall } from "./home.js?v=20270103-02";
+import { clamp, reduceMotion, topbar } from "./ui.js?v=20270103-02";
+import { artistPerPage, renderArtists, setArtistSeed } from "./artists.js?v=20270103-02";
 import {
   applyFilters, galleryCards, grid, pageStart, perPage, renderPage, setComicArtistBefore, setGallerySeed,
   setSortBeforeComicArtist, showKind,
-} from "./gallery.js?v=20270102-21";
-import { renderShuffle, shuffleGrid, shuffleList } from "./shuffle.js?v=20270102-21";
-import { buildTimeline, drawChart } from "./home-activity.js?v=20270102-21";
+} from "./gallery.js?v=20270103-02";
+import { renderShuffle, shuffleGrid, shuffleList } from "./shuffle.js?v=20270103-02";
+import { buildTimeline, drawChart } from "./home-activity.js?v=20270103-02";
 import {
   dayDate, dayList, dayShown, daySlot, dayTitleFmt, renderOnThisDay, setDayPick, setDaySeed,
-} from "./onthisday.js?v=20270102-21";
-import { buildTimelineView, scheduleRail, timelineCard, tlView, updateRail } from "./timeline.js?v=20270102-21";
-import { closeViewer, finishLeaving, leavingViewer, openInSlot, slotOf } from "./viewer.js?v=20270102-21";
-import { openHeatmap, HEAT_TABS, heatList, ownerPlaces } from "./heatmap.js?v=20270102-21";
-import { renderQuote } from "./quotes.js?v=20270102-21";
-import { dropUnknownTags, needTags } from "./tags.js?v=20270102-21";
-import { needTexts } from "./texts.js?v=20270102-21";
-import { postedMonths, shiftMonth, thisMonth } from "./dates.js?v=20270102-21";
+} from "./onthisday.js?v=20270103-02";
+import { buildTimelineView, scheduleRail, timelineCard, tlView, updateRail } from "./timeline.js?v=20270103-02";
+import { closeViewer, finishLeaving, leavingViewer, openInSlot, slotOf } from "./viewer.js?v=20270103-02";
+import { openHeatmap, HEAT_TABS, heatList, ownerPlaces } from "./heatmap.js?v=20270103-02";
+import { renderQuote } from "./quotes.js?v=20270103-02";
+import { dropUnknownTags, needTags } from "./tags.js?v=20270103-02";
+import { needTexts } from "./texts.js?v=20270103-02";
+import { postedMonths, shiftMonth, thisMonth } from "./dates.js?v=20270103-02";
 import {
   museum, museumAt, museumGrid, museumList, openMuseum, returnToMuseum, setMuseumAt,
-} from "./museum.js?v=20270102-21";
-import { emoteSets, loadEmotes, renderEmotes } from "./emotes.js?v=20270102-21";
-import { loadVocaloid } from "./vocaloid.js?v=20270102-21";
+} from "./museum.js?v=20270103-02";
+import { emoteSets, loadEmotes, renderEmotes } from "./emotes.js?v=20270103-02";
+import { loadVocaloid } from "./vocaloid.js?v=20270103-02";
 
 const VIEW_TITLES = {
   home: "The Malfoid Artwork Archive",

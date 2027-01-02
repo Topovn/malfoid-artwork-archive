@@ -1,11 +1,11 @@
 // The Heatmap's admin view: where each artist is based, a place's works, and the films' pop-ups and speeds.
 // heatmap.js loads it with the artists' places, which only tools/serve.py has: they are never published.
-import * as S from "./state.js?v=20270102-21";
-import { makeVirtualGrid } from "./cards.js?v=20270102-21";
-import { profilePicture, reduceMotion } from "./ui.js?v=20270102-21";
-import { showGallery } from "./gallery.js?v=20270102-21";
-import { writeUrl } from "./views.js?v=20270102-21";
-import { openViewer } from "./viewer.js?v=20270102-21";
+import * as S from "./state.js?v=20270103-02";
+import { makeVirtualGrid } from "./cards.js?v=20270103-02";
+import { profilePicture, reduceMotion } from "./ui.js?v=20270103-02";
+import { showGallery } from "./gallery.js?v=20270103-02";
+import { writeUrl } from "./views.js?v=20270103-02";
+import { openViewer } from "./viewer.js?v=20270103-02";
 
 const { $, artistStats, COMIC_DUBBERS, nameCollator, state, thumbUrl, tweetLead, tweetLists, WORK_ORDERS } = S;
 let kit = null; // what heatmap.js lends
